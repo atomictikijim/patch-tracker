@@ -1,31 +1,31 @@
 # Google Sheets reporting pilot (Apps Script)
 
-The ingest half of [`WEB_REPORTING_PLAN.md`](../../WEB_REPORTING_PLAN.md), drafted as a working
-Apps Script web app so one upload can be tested from a phone before any app-side sync code exists.
+The ingest + reporting half of [`WEB_REPORTING_PLAN.md`](../../WEB_REPORTING_PLAN.md), working
+end-to-end from a phone before any app-side sync code exists.
 
-**What this does:** receives a finalized session as JSON and merges it into one spreadsheet,
-idempotently, scoped to the rep who sent it.
+**What this does:** receives a finalized session as JSON, merges it into one spreadsheet
+idempotently, and keeps a **Report** tab totalling patches issued and their cost by session and
+patch type.
 
-**What this does not do (yet):** compute costs, render reports, or talk to the apps. `Prices`,
-`Voids` and the report formulas are laid out but empty — see "Next steps" at the bottom.
+**What this does not do (yet):** talk to the apps. There is no `SyncClient` on either platform
+yet — the upload is tested from the phone's browser.
 
 ---
 
 ## Three Apps Script constraints that shaped this code
 
-These are hard platform limits, not choices. They are the reason the payload looks the way it
-does, so read them before changing the contract.
+Hard platform limits, not choices. Read them before changing the contract.
 
 1. **`doPost(e)` cannot see request headers.** Google closed the feature request
    ([issuetracker 67764685](https://issuetracker.google.com/issues/67764685)) as unlikely to be
-   implemented. An `Authorization: Bearer …` header never arrives. **The token therefore travels
-   as a `token` field in the JSON body** — on both hosts, so the app keeps one code path.
+   implemented. An `Authorization: Bearer …` header never arrives. **The token travels as a
+   `token` field in the JSON body** — on both hosts, so the app keeps one code path.
 2. **Responses always have HTTP status 200.** `ContentService` cannot set 401/400/429. Success and
    failure are carried by the JSON body instead: always check **`ok`**, never the HTTP status.
 3. **A POST is answered with a 302** to a one-time `script.googleusercontent.com` URL that serves
    the body over GET. A client that refuses redirects on POST, or resends the POST to that URL,
-   fails. Both `HttpURLConnection` and `URLSession` follow this by default — verify it on device
-   before trusting a sync button.
+   fails. `HttpURLConnection` and `URLSession` follow this by default — verify it on device before
+   trusting a sync button.
 
 ---
 
@@ -33,44 +33,41 @@ does, so read them before changing the contract.
 
 1. Create a new Google Sheet. Name it something like `Patch Tracker — League Reports`.
 2. **Extensions → Apps Script**. Delete the starter `myFunction`, paste [`Code.gs`](Code.gs).
-3. Add the manifest: in the editor, **Project Settings → "Show `appsscript.json` manifest file"**,
-   then paste [`appsscript.json`](appsscript.json). (`ANYONE_ANONYMOUS` is what lets a phone POST
-   without a Google sign-in.)
+3. Add the manifest: **Project Settings → "Show `appsscript.json` manifest file"**, then paste
+   [`appsscript.json`](appsscript.json). (`ANYONE_ANONYMOUS` is what lets a phone POST without a
+   Google sign-in.)
 4. Save, then run **`initSheet`** once from the editor and approve the authorization prompt. It
-   creates every tab and header, then mints the first rep token.
+   creates every tab and header and mints the first rep token.
 5. Open **Execution log** and copy the token it printed. It is shown **once** — only its SHA-256
-   hash is stored. If you lose it, run `addRep('Name')` to mint another.
-6. **Deploy → New deployment → Web app**, with:
-   - Execute as: **Me**
-   - Who has access: **Anyone**
-   Copy the `/exec` URL.
+   hash is stored. Lost it? Run `addRep('Name')` to mint another.
+6. **Deploy → New deployment → Web app**: Execute as **Me**, access **Anyone**. Copy the `/exec`
+   URL.
 7. Open that URL **on the phone**. It's the test page.
 
 ## Test one upload from a phone
 
 1. On the phone, open the `/exec` URL.
-2. In the text box, replace `PASTE-YOUR-TOKEN-HERE` with the token from step 5.
-3. Tap **Send test upload**. The JSON result appears in the browser, e.g.
+2. Replace `PASTE-YOUR-TOKEN-HERE` in the text box with the token from step 5.
+3. Tap **Send test upload**. A JSON result appears, e.g.
    `{"ok":true,"reporterId":"rep-…","sessionKey":"summer 2026","lines":4,…}`.
 4. Check the Sheet: one row in **Sessions**, four in **Lines**.
 
-**Idempotency check:** tap Send again without changing anything. `Sessions` should still hold
-exactly one row for that `syncId` and `Lines` the same four — a resend replaces that rep's rows
-rather than appending. Change the `syncId` and you get a second session, as you should.
+**Idempotency check:** tap Send again without changing anything. `Sessions` should still hold one
+row for that `syncId` and `Lines` the same four — a resend replaces that rep's rows rather than
+appending. Change the `syncId` and you get a second upload, as you should.
 
-The same payload is in [`fixture-session.json`](fixture-session.json), which is also what the
-test page is pre-filled with. From a computer:
+The test page is pre-filled from `FIXTURE_JSON` in `Code.gs` — the single copy of the fixture, so
+it can't drift from the tests. From a computer, the same body posts with:
 
 ```bash
-curl -sS -L -X POST "$EXEC_URL" \
-  -H 'Content-Type: application/json' \
-  --data-binary @fixture-session.json
+curl -sS -L -X POST "$EXEC_URL" -H 'Content-Type: application/json' \
+  --data '{"schema":1,"token":"YOUR_TOKEN","syncId":"11111111-1111-4111-8111-111111111111","platform":"android","appVersionName":"1.0","appVersionCode":8,"session":{"name":"Summer 2026","createdDate":"2026-05-01","exportedAt":"2026-07-20"},"awards":[{"playerNumber":"12345","division":"012","dateEarned":"2026-06-02","patches":[{"name":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false}]}]}'
 ```
 
 `-L` matters: without it you'll see the 302 and no body.
 
-Expect `"unpriced"` to list all four patch names until you fill in the **Prices** tab — that's
-intended, it's the owner's to-do list, not an error.
+`"unpriced"` will list patch names until you fill the **Prices** tab — that's the owner's to-do
+list, not an error.
 
 ---
 
@@ -78,24 +75,61 @@ intended, it's the owner's to-do list, not an error.
 
 | Tab | Purpose |
 | --- | --- |
-| `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`. Never store a plaintext token here. |
+| `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`. Never stores a plaintext token. |
 | `Sessions` | One row per **upload** — `syncId`, `reporterId`, `sessionName`, `sessionKey`, `createdDate`, `exportedAt`, `uploadedAt`, `lineCount`, `platform`, `appVersion`. Several reps uploading the same league session produce several rows sharing one `sessionKey`. |
-| `Lines` | One row per patch line. Group by `sessionKey` for league-level reports; `reporterId` says who recorded it. |
-| `Prices` | `patchName`, `unitCostCents`, `effectiveFrom`. **Integer cents.** Empty means "unpriced". |
-| `SessionMap` | `rawName` → `canonicalName`. Maps "summer" / "Summer '26" onto one league session. |
+| `Lines` | One row per patch line, plus `rowKey` (`reporterId\|syncId\|lineIndex`) which is how Voids finds it. |
+| `Prices` | `patchName`, `unitCostCents`, `effectiveFrom`. **Integer cents — 500 means $5.00.** |
+| `SessionMap` | `rawName` → `canonicalName`, so "summer" and "Summer '26" land on one league session. |
 | `Voids` | `rowKey`, `voidedAt`, `voidedBy`, `note`. Excludes a line from cost without deleting it. |
+| `Report` | **Generated** by `refreshReport()`. Don't hand-edit — it is rewritten on every upload. |
 
 ### Why `Voids` is a separate tab
 
 An upload **rewrites** `Sessions` and `Lines` for that reporter's `syncId`. A `voided` column
-would therefore be silently cleared the next time that rep re-sent the session. Keeping voids in
-their own tab, keyed by `reporterId|syncId|lineIndex`, survives every re-upload — and never
-deletes the audit trail on a sheet that drives money.
+would be silently cleared the next time that rep re-sent the session. Keeping voids in their own
+tab, keyed by `rowKey`, survives every re-upload — and never deletes the audit trail on a sheet
+that drives money.
+
+## The Report tab
+
+Rewritten automatically after each upload, and on demand via **Patch Tracker → Refresh report**
+(the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
+
+It has two blocks:
+
+```
+Session      Patch type            Issued  Unit cost  Cost     Unpriced
+summer 2026  8-Ball on the Break   1       $5.00      $5.00
+summer 2026  9-Ball on the Break   1       $3.00      $3.00
+Total                              2                  $8.00
+
+By session   Issued  Cost    Unpriced
+summer 2026  2       $8.00
+```
+
+**What is counted:** patches actually issued — awarded at the time, or a still-owed patch that has
+since been given a `fulfilledDate`.
+
+**What is excluded, deliberately:**
+
+| Excluded | Why |
+| --- | --- |
+| Raffle-opted lines (`optedForRaffle`) | The player took the raffle instead of the patch, so no patch and no cost. |
+| Still-owed lines (no date) | A liability, not spend. They appear in the report on the day they're fulfilled. |
+| Rows listed in `Voids` | The owner's "ignore this one" marker, e.g. a cross-rep duplicate. |
+| Lines with no price | Counted in the **Unpriced** column instead of being silently costed at zero, so a total can't look complete when it isn't. |
+
+**Pricing** is per line: the `Prices` row with the latest `effectiveFrom` on or before that line's
+`dateEarned`. A blank `effectiveFrom` means "since forever", so a dated price supersedes it — that
+is what you want when you fill prices in for the first time and later start dating them. Cost is
+summed in integer cents and shown in dollars, so totals never drift. **Unit cost** shows `varies`
+when a price changed mid-session; the cost total is still exact because each line used its own
+price.
 
 ## Managing reps
 
 - **Add:** run `addRep('Dana')` from the editor; copy the token it prints.
-- **Remove:** `revokeRep('rep-1a2b3c4d')`. Their existing rows stay; future uploads get
+- **Remove:** `revokeRep('rep-1a2b3c4d')`. Their rows stay; future uploads get
   `{"ok":false,"error":"unknown_token"}`.
 - One token per rep, **never a shared league token** — rows must be attributable, and one rep's
   resend must not be able to touch another's data.
@@ -104,11 +138,12 @@ deletes the audit trail on a sheet that drives money.
 
 | `ok` | `error` | Meaning |
 | --- | --- | --- |
-| `true` | — | Stored. `lines`, `skippedAwards`, `unpriced`, `sessionReporters` returned. |
+| `true` | — | Stored. Returns `lines`, `skippedAwards`, `unpriced`. |
 | `false` | `unknown_token` | Token missing, wrong, or revoked. |
 | `false` | `schema_unsupported` | Payload `schema` is not `1`. |
 | `false` | `invalid_json` / `empty_body` / `payload_too_large` | Malformed or > 200 KB. |
-| `false` | `invalid_date` | A date isn't a real `yyyy-MM-dd` day (`2026-02-31` is rejected). |
+| `false` | `missing_syncId` / `missing_session_name` / `missing_patch_name` | A required field is blank. |
+| `false` | `invalid_date` | Not a real `yyyy-MM-dd` day (`2026-02-31` is rejected). |
 | `false` | `invalid_player_number` / `invalid_division` | Must be 5 digits / 3 digits (or blank). |
 | `false` | `busy` | Another upload held the script lock for 30 s. Retry. |
 | `false` | `server_error` | Unexpected — check **Executions** in the Apps Script editor. |
@@ -116,18 +151,22 @@ deletes the audit trail on a sheet that drives money.
 ## Troubleshooting
 
 - **Blank page or "not found"** — the deployment URL changed. Re-copy it from
-  **Deploy → Manage deployments** (each *new* deployment gets a new URL; edit the existing one to
+  **Deploy → Manage deployments** (a *new* deployment gets a new URL; edit the existing one to
   keep the same URL).
 - **A change to `Code.gs` didn't take effect** — you must deploy a **new version**; editing the
   script doesn't update the live web app.
-- **Rows appear but no photos/names** — by design. See the plan's "Data protection" section.
+- **"No issued patches yet" on the Report tab** — nothing has been issued yet, or every line is
+  raffle-opted, still owed, or voided. That's the correct answer, not a bug.
+- **Cost is blank and `Unpriced` is high** — fill in `Prices` (in cents), then
+  **Patch Tracker → Refresh report**.
+- **Report looks stale** — it only recomputes on upload or when you pick the menu item.
+- **Re-ran `initSheet` on a sheet with old data** — headers are rewritten, so reset the sheet
+  rather than mixing layouts.
 
 ## Next steps (not built)
 
-1. A `Report` tab: `QUERY`/`SUMIFS` over `Lines` grouped by `sessionKey` and `patchName`, excluding
-   `optedForRaffle` and any `Voids` rows.
-2. Price lookup with `effectiveFrom` so a re-price doesn't rewrite past seasons.
-3. The "possible duplicates" view: same `playerNumber` + `patchName` + `division` + `dateEarned`
-   from two different `reporterId`s.
-4. App-side `SyncClient` (Android `HttpURLConnection`, iOS `URLSession`) — token in body, follow the
-   302, check `ok`.
+1. The "possible duplicates" view: same `playerNumber` + `patchName` + `division` + `dateEarned`
+   from two different `reporterId`s — then void the duplicate in `Voids`.
+2. App-side `SyncClient` (Android `HttpURLConnection`, iOS `URLSession`) — token in body, follow
+   the 302, check `ok`.
+3. A per-player statement, once the league wants one.

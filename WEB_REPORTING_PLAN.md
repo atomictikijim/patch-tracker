@@ -8,7 +8,9 @@ Companion to the apps documented in `CLAUDE.md` / `FEATURES.md`. This plan cover
 web side and the app-side contract it needs; the app's own cost features are a separate, earlier
 slice (see "Phases" below).
 
-**Status:** planning only. Nothing here is implemented, and no host has been chosen.
+**Status:** plan of record. The Google pilot in `web/apps-script/` implements the ingest contract
+and the issued/cost report below; neither app has sync code yet, and the host choice is still the
+owner's to confirm.
 
 ---
 
@@ -43,11 +45,14 @@ reports exist, so it is designed before the host.
 
 ### Payload
 
-`POST {ingestUrl}` — `Content-Type: application/json`, `Authorization: Bearer <device-token>`
+`POST {ingestUrl}` — `Content-Type: application/json`, with the device token in the body as
+`"token"` (see the rules table: Apps Script cannot read request headers, so a bearer header
+would not work on the recommended host).
 
 ```json
 {
   "schema": 1,
+  "token": "<device-token>",
   "syncId": "6f1c2a9e-...",
   "platform": "android",
   "appVersionName": "1.0",
@@ -149,7 +154,7 @@ server and any future app-side summary must match them.
 | **Patches issued** | Lines where `!optedForRaffle && (awardedAtTime || fulfilledDate != null)`. Counted by `dateEarned`. |
 | **Outstanding liability** | Lines where `!optedForRaffle && !awardedAtTime && fulfilledDate == null` — promised, not yet handed over. |
 | **Raffle** | `optedForRaffle` lines. **No physical patch, no cost.** Reported separately, never in the spend total. |
-| **Cost** | `issued × unit price effective on dateEarned`. Late price entry therefore still reconciles. |
+| **Cost** | The sum of each line's unit price effective on its own `dateEarned`, so a mid-season price change stays exact. Late price entry therefore still reconciles. |
 | **Repeat** | Within `(playerNumber, division, patchName, session)` ordered by `(dateEarned, line index)`, everything after the first. Computed server-side only — the app's own repeat rules already disagree between its list and its backup review, so a third implementation is not welcome. |
 | **Unpriced** | A patch name with no price row on or before its `dateEarned`. Surfaced as a task list, not silently costed at zero. |
 
@@ -167,6 +172,10 @@ subtraction.
 6. **Sessions** — which sessions have arrived, when, line counts, and **which reps have reported each one** ("3 of 4").
 7. **Possible duplicates** — same player + patch + division + date reported by two different reps in one session; owner voids or confirms.
 8. **CSV export** of every one of the above (the accountant does not log into dashboards).
+
+The pilot in `web/apps-script/` already produces the count-and-cost core of #1–#2 (issued and
+cost by session and patch type, with per-session subtotals) and the unpriced task list. The
+division/team/player views, the duplicates report and CSV export are still to build.
 
 ---
 
@@ -219,20 +228,22 @@ Whichever is chosen, **the apps do not change** — they know one URL and one to
 | --- | --- |
 | `Devices` | `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked` |
 | `Sessions` | `syncId`, `reporterId`, `sessionName`, `sessionKey`, `createdDate`, `exportedAt`, `uploadedAt`, `lineCount`, `platform`, `appVersion` |
-| `Lines` | `syncId`, `reporterId`, `sessionKey`, `playerNumber`, `division`, `dateEarned`, `patchName`, `awardedAtTime`, `fulfilledDate`, `optedForRaffle`, `lineIndex` |
+| `Lines` | `syncId`, `reporterId`, `sessionKey`, `playerNumber`, `division`, `dateEarned`, `patchName`, `awardedAtTime`, `fulfilledDate`, `optedForRaffle`, `lineIndex`, `rowKey` |
 | `Prices` | `patchName`, `unitCostCents`, `effectiveFrom` |
 | `SessionMap` | `rawName`, `canonicalName` — owner-curated, maps rep-typed session names onto one league session |
 | `Voids` | `rowKey` (`reporterId\|syncId\|lineIndex`), `voidedAt`, `voidedBy`, `note` — excludes a line from cost without deleting it |
+| `Report` | **Generated** by `refreshReport()`: issued counts and cost by session and patch type, plus per-session subtotals. Rewritten on upload and from a menu item; never hand-edited. |
 
 `Lines` is one row per patch line (not per award) so aggregates are plain formulas/pivots. At
 roughly 20 sessions × a few hundred lines per year, this stays trivially small for a decade.
 
 ### Apps Script endpoints
 
-- `doPost(e)` — `/exec` ingest. Checks `Authorization` header, hashes and looks up the token in
-  `Devices`, rejects if unknown/revoked, validates `schema`/dates/size, then **deletes that reporter's existing `Lines` and `Sessions` rows for that `syncId` and appends the new ones** (the wholesale replace, scoped to one rep), and stamps `lastUploadAt`.
-- `doGet(e)` — optional `?report=summary&season=...` returning JSON, for a Sites-embedded chart.
-  Most reports should simply be Sheet formulas/pivots, which the owner can edit.
+- `doPost(e)` — `/exec` ingest. Takes the token from the JSON body, hashes it and looks it up in
+  `Devices`, rejects if unknown/revoked, validates `schema`/dates/size, then **deletes that reporter's existing `Lines` and `Sessions` rows for that `syncId` and appends the new ones** (the wholesale replace, scoped to one rep), stamps `lastUploadAt`, and refreshes the `Report` tab.
+- `doGet(e)` — serves a phone-friendly test page that POSTs the fixture, so one upload can be
+  proven from a device before any app-side client exists. It doubles as the connectivity check
+  for a new deployment.
 
 Deployment must be **"execute as: me"** + **"who has access: anyone"** — a phone cannot complete
 Google OAuth — which makes the device token the *only* gate. Hence: long random token, hashed at

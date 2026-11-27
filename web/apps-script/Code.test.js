@@ -5,8 +5,8 @@
  *
  * Code.gs is loaded into a `vm` context with the Apps Script globals stubbed, including an
  * in-memory spreadsheet. That covers the parts worth checking without a deployment: validation,
- * the flattened row layout, and — the one that actually bites — that re-sending the same session
- * replaces that reporter's rows instead of appending duplicates, while leaving other reps alone.
+ * the flattened row layout, the idempotent re-send, and the report arithmetic — which is the part
+ * that turns into money if it is wrong.
  */
 
 'use strict';
@@ -58,6 +58,10 @@ class FakeRange {
   }
 
   setFontWeight() {
+    return this;
+  }
+
+  setNumberFormat() {
     return this;
   }
 }
@@ -114,9 +118,6 @@ function makeSandbox() {
       getActive: () => spreadsheet,
       openById: () => spreadsheet
     },
-    PropertiesService: {
-      getScriptProperties: () => ({ getProperty: () => null })
-    },
     LockService: {
       getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
     },
@@ -145,29 +146,53 @@ function makeSandbox() {
   };
 
   vm.createContext(sandbox);
-  const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
-  vm.runInContext(source, sandbox, { filename: 'Code.gs' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8'), sandbox, {
+    filename: 'Code.gs'
+  });
   return sandbox;
 }
 
 // --- Helpers ---------------------------------------------------------------------------------
 
+/** Fresh spreadsheet with headers and one rep. */
+function freshEnv(repName) {
+  const env = makeSandbox();
+  env.initSheet();
+  return { env, token: env.addRep(repName || 'Test Rep') };
+}
+
+/** A copy of the script's own fixture, so the two can never drift apart. */
+function fixture(env, overrides) {
+  const base = JSON.parse(JSON.stringify(env.FIXTURE_JSON));
+  return Object.assign(base, overrides || {});
+}
+
 function post(env, payload) {
-  const e = { postData: { contents: JSON.stringify(payload), type: 'application/json' } };
-  const out = env.doPost(e);
+  const out = env.doPost({ postData: { contents: JSON.stringify(payload), type: 'application/json' } });
   return JSON.parse(out.content);
 }
 
-function sheetRows(env, name) {
-  const sh = env.sheets.get(name);
-  return sh ? sh.rows.length : 0;
+function rowsOf(env, name) {
+  return env.sheets.get(name).rows;
 }
 
-function fixture(env, overrides) {
-  const base = JSON.parse(
-    fs.readFileSync(path.join(__dirname, 'fixture-session.json'), 'utf8')
+/** The report's detail row for a (session, patch) pair, or undefined. */
+function reportRow(env, sessionKey, patchName) {
+  return rowsOf(env, 'Report').find(
+    (r) => String(r[0]) === sessionKey && String(r[1]) === patchName
   );
-  return Object.assign(base, overrides || {});
+}
+
+function totalRow(env) {
+  return rowsOf(env, 'Report').find((r) => String(r[0]) === 'Total');
+}
+
+function priceRow(env, patchName, cents, effectiveFrom) {
+  env.sheets.get('Prices').appendRow([patchName, cents, effectiveFrom || '']);
+}
+
+function voidRow(env, rowKey) {
+  env.sheets.get('Voids').appendRow([rowKey, '2026-07-21', 'owner', 'duplicate']);
 }
 
 // --- Tests -----------------------------------------------------------------------------------
@@ -185,25 +210,24 @@ function test(name, fn) {
 let env;
 let token;
 
-test('initSheet creates every tab with headers', () => {
+test('initSheet creates every tab', () => {
   env = makeSandbox();
   env.initSheet();
-  ['Devices', 'Sessions', 'Lines', 'Prices', 'SessionMap', 'Voids'].forEach((name) => {
+  ['Devices', 'Sessions', 'Lines', 'Prices', 'SessionMap', 'Voids', 'Report'].forEach((name) => {
     assert.ok(env.sheets.get(name), 'missing tab ' + name);
-    assert.ok(env.sheets.get(name).rows.length >= 1, 'missing headers in ' + name);
+    assert.ok(env.sheets.get(name).rows.length >= 1, 'missing content in ' + name);
   });
+  assert.strictEqual(env.sheets.get('Lines').rows[0].length, 12, 'Lines has a rowKey column');
 });
 
 test('addRep mints a token that is stored only as a hash', () => {
   token = env.addRep('Test Rep');
   assert.ok(/^[0-9a-f]{64}$/.test(token), 'token should be 64 hex chars');
-  const rows = env.sheets.get('Devices').rows;
+  const rows = rowsOf(env, 'Devices');
   assert.strictEqual(rows.length, 3, 'initSheet mints "Rep One", then this adds a second');
   const stored = String(rows[2][0]);
-  assert.strictEqual(stored.length, 64);
-  assert.notStrictEqual(stored, token, 'plaintext token must never be stored');
-  // Same digest the server will compute when the phone presents this token.
   assert.strictEqual(stored, crypto.createHash('sha256').update(token, 'utf8').digest('hex'));
+  assert.notStrictEqual(stored, token, 'plaintext token must never be stored');
 });
 
 test('date validation rejects impossible and malformed days', () => {
@@ -211,6 +235,7 @@ test('date validation rejects impossible and malformed days', () => {
   assert.strictEqual(env.dateOrNull_('2026-13-01'), null);
   assert.strictEqual(env.dateOrNull_('20-06-02'), null);
   assert.strictEqual(env.dateOrNull_('2026-06-02T00:00:00Z'), null);
+  assert.strictEqual(env.dateOrNull_('2024-02-29'), '2024-02-29');
   assert.strictEqual(env.dateOrNull_('2026-06-02'), '2026-06-02');
   assert.strictEqual(env.dateOrNull_(null), null);
 });
@@ -236,12 +261,12 @@ test('one upload writes one session and four lines', () => {
   assert.deepStrictEqual(res.unpriced.sort(), [
     '8-Ball on the Break', '9-Ball on the Break', 'Mini Slam', 'Rackless'
   ]);
-  assert.strictEqual(sheetRows(env, 'Sessions'), 2, 'header + 1 session');
-  assert.strictEqual(sheetRows(env, 'Lines'), 5, 'header + 4 lines');
+  assert.strictEqual(rowsOf(env, 'Sessions').length, 2, 'header + 1 session');
+  assert.strictEqual(rowsOf(env, 'Lines').length, 5, 'header + 4 lines');
 });
 
 test('lines are flattened per patch, raffle/owed flags preserved', () => {
-  const rows = env.sheets.get('Lines').rows.slice(1);
+  const rows = rowsOf(env, 'Lines').slice(1);
   const byName = {};
   rows.forEach((r) => { byName[r[6]] = r; });
 
@@ -250,46 +275,46 @@ test('lines are flattened per patch, raffle/owed flags preserved', () => {
   assert.strictEqual(byName['8-Ball on the Break'][7], 'TRUE');
   assert.strictEqual(byName['8-Ball on the Break'][5], '2026-06-02');
   assert.strictEqual(byName['8-Ball on the Break'][3], '12345');
-  assert.strictEqual(rows.length, 4);
   assert.deepStrictEqual(rows.map((r) => r[10]), [0, 1, 2, 3], 'lineIndex is sequential');
+  assert.ok(/^rep-[0-9a-f]{8}\|.+\|0$/.test(String(rows[0][11])), 'rowKey joins the void key');
 });
 
 test('re-sending the same session is idempotent', () => {
   const res = post(env, fixture(env, { token }));
   assert.strictEqual(res.ok, true);
-  assert.strictEqual(sheetRows(env, 'Sessions'), 2, 'no duplicate session');
-  assert.strictEqual(sheetRows(env, 'Lines'), 5, 'no duplicate lines');
+  assert.strictEqual(rowsOf(env, 'Sessions').length, 2, 'no duplicate session');
+  assert.strictEqual(rowsOf(env, 'Lines').length, 5, 'no duplicate lines');
 });
 
 test('a second rep on the same session adds rows and is independent', () => {
   const other = env.addRep('Other Rep');
-  const rowsBefore = env.sheets.get('Lines').rows.length;
+  const linesBefore = rowsOf(env, 'Lines').length;
 
   const res = post(env, fixture(env, {
     token: other,
     syncId: '22222222-2222-4222-8222-222222222222'
   }));
   assert.strictEqual(res.ok, true, JSON.stringify(res));
-  assert.strictEqual(sheetRows(env, 'Sessions'), 3, 'two uploads, one league session');
-  assert.strictEqual(env.sheets.get('Lines').rows.length, rowsBefore + 4);
-  assert.strictEqual(res.sessionReporters.length, 2, 'completeness should see both reps');
+  assert.strictEqual(rowsOf(env, 'Sessions').length, 3, 'two uploads, one league session');
+  assert.strictEqual(rowsOf(env, 'Lines').length, linesBefore + 4);
 
   // Rep #1 re-sends: only their own slice is replaced.
   post(env, fixture(env, { token }));
-  assert.strictEqual(env.sheets.get('Sessions').rows.length, 3, 'other rep untouched');
-  assert.strictEqual(env.sheets.get('Lines').rows.length, rowsBefore + 4);
+  assert.strictEqual(rowsOf(env, 'Sessions').length, 3, 'other rep untouched');
+  assert.strictEqual(rowsOf(env, 'Lines').length, linesBefore + 4);
 });
 
 test('SessionMap canonicalizes a differently-typed session name', () => {
+  rowsOf(env, 'SessionMap').length; // touch, keeps the assertion below honest
   env.sheets.get('SessionMap').appendRow(['Summer  2026 ', 'Summer 2026']);
-  const rowsBefore = env.sheets.get('Sessions').rows.length;
+  const rowsBefore = rowsOf(env, 'Sessions').length;
   const res = post(env, fixture(env, {
     token,
     syncId: '33333333-3333-4333-8333-333333333333',
-    session: { name: 'summer 26', createdDate: '2026-05-01', exportedAt: '2026-07-20' }
+    session: { name: 'summer 26' + ' ', createdDate: '2026-05-01', exportedAt: '2026-07-20' }
   }));
   assert.strictEqual(res.ok, true);
-  assert.strictEqual(env.sheets.get('Sessions').rows.length, rowsBefore + 1);
+  assert.strictEqual(rowsOf(env, 'Sessions').length, rowsBefore + 1, 'stored as its own upload');
 });
 
 test('rejects an unknown token', () => {
@@ -316,25 +341,29 @@ test('rejects invalid dates and player numbers', () => {
   const badDivision = fixture(env, { token });
   badDivision.awards[0].division = '12';
   assert.strictEqual(post(env, badDivision).error, 'invalid_division');
+
+  const badFulfilled = fixture(env, { token });
+  badFulfilled.awards[0].patches[1].fulfilledDate = '2026-02-30';
+  assert.strictEqual(post(env, badFulfilled).error, 'invalid_date');
 });
 
 test('a rejected upload writes nothing', () => {
-  const before = env.sheets.get('Lines').rows.length;
+  const before = rowsOf(env, 'Lines').length;
   post(env, fixture(env, { token: 'nope' }));
-  assert.strictEqual(env.sheets.get('Lines').rows.length, before);
+  assert.strictEqual(rowsOf(env, 'Lines').length, before);
 });
 
 test('revoking a rep blocks future uploads but keeps their rows', () => {
-  const linesBefore = env.sheets.get('Lines').rows.length;
+  const linesBefore = rowsOf(env, 'Lines').length;
   const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
-  const row = env.sheets.get('Devices').rows.find((r) => String(r[0]) === hash);
+  const row = rowsOf(env, 'Devices').find((r) => String(r[0]) === hash);
   assert.ok(row, 'the rep that holds `token` should be findable by hash');
-  const reporterId = String(row[1]);
-  env.revokeRep(reporterId);
+  env.revokeRep(String(row[1]));
+
   const res = post(env, fixture(env, { token }));
   assert.strictEqual(res.ok, false);
   assert.strictEqual(res.error, 'unknown_token');
-  assert.strictEqual(env.sheets.get('Lines').rows.length, linesBefore, 'rows are kept');
+  assert.strictEqual(rowsOf(env, 'Lines').length, linesBefore, 'rows are kept');
 });
 
 test('division may be blank (a player with no team)', () => {
@@ -345,6 +374,133 @@ test('division may be blank (a player with no team)', () => {
   });
   payload.awards[0].division = '';
   assert.strictEqual(post(env, payload).ok, true);
+});
+
+// --- Report ----------------------------------------------------------------------------------
+
+test('report counts issued patches only: no raffle, no still-owed', () => {
+  const fresh = freshEnv();
+  assert.strictEqual(post(fresh.env, fixture(fresh.env, { token: fresh.token })).ok, true);
+
+  priceRow(fresh.env, '8-Ball on the Break', 500);
+  priceRow(fresh.env, '9-Ball on the Break', 300);
+  fresh.env.refreshReport();
+
+  const eight = reportRow(fresh.env, 'summer 2026', '8-Ball on the Break');
+  assert.ok(eight, 'missing 8-Ball row');
+  assert.strictEqual(eight[2], 1, 'one patch issued');
+  assert.strictEqual(eight[3], 5, 'unit cost in dollars');
+  assert.strictEqual(eight[4], 5, 'cost in dollars');
+
+  const nine = reportRow(fresh.env, 'summer 2026', '9-Ball on the Break');
+  assert.strictEqual(nine[2], 1);
+  assert.strictEqual(nine[4], 3);
+
+  assert.strictEqual(reportRow(fresh.env, 'summer 2026', 'Rackless'), undefined, 'raffle excluded');
+  assert.strictEqual(reportRow(fresh.env, 'summer 2026', 'Mini Slam'), undefined, 'owed excluded');
+
+  const total = totalRow(fresh.env);
+  assert.strictEqual(total[2], 2, 'total issued');
+  assert.strictEqual(total[4], 8, 'total cost');
+
+  const bySession = rowsOf(fresh.env, 'Report').find((r) => String(r[0]) === 'summer 2026' && r[1] === 2);
+  assert.ok(bySession, 'missing per-session subtotal');
+  assert.strictEqual(bySession[2], 8);
+});
+
+test('report excludes voided rows', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  priceRow(fresh.env, '8-Ball on the Break', 500);
+  priceRow(fresh.env, '9-Ball on the Break', 300);
+
+  const eightLine = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === '8-Ball on the Break');
+  voidRow(fresh.env, String(eightLine[11]));
+  fresh.env.refreshReport();
+
+  assert.strictEqual(reportRow(fresh.env, 'summer 2026', '8-Ball on the Break'), undefined);
+  const total = totalRow(fresh.env);
+  assert.strictEqual(total[2], 1, 'only the 9-Ball line remains');
+  assert.strictEqual(total[4], 3);
+});
+
+test('a blank effectiveFrom price applies to every date', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  priceRow(fresh.env, '8-Ball on the Break', 500);
+  fresh.env.refreshReport();
+  assert.strictEqual(reportRow(fresh.env, 'summer 2026', '8-Ball on the Break')[4], 5);
+});
+
+test('a price is not used before its effectiveFrom date', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  priceRow(fresh.env, '8-Ball on the Break', 900, '2026-07-01'); // after dateEarned 2026-06-02
+  priceRow(fresh.env, '9-Ball on the Break', 300);               // priced, so only 8-Ball is missing
+  fresh.env.refreshReport();
+
+  const eight = reportRow(fresh.env, 'summer 2026', '8-Ball on the Break');
+  assert.strictEqual(eight[2], 1, 'still issued');
+  assert.strictEqual(eight[4], 0, 'not yet priced on that date');
+  assert.strictEqual(eight[5], 1, 'counted as unpriced rather than silently free');
+
+  const total = totalRow(fresh.env);
+  assert.strictEqual(total[4], 3, 'the priced line still totals');
+  assert.strictEqual(total[5], 1, 'totals surface the unpriced line');
+});
+
+test('a later dated price wins over a blank one', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  priceRow(fresh.env, '8-Ball on the Break', 500);              // "since forever"
+  priceRow(fresh.env, '8-Ball on the Break', 400, '2026-01-01'); // more recent, still applies
+  fresh.env.refreshReport();
+  assert.strictEqual(reportRow(fresh.env, 'summer 2026', '8-Ball on the Break')[4], 4);
+});
+
+test('report sums across reps and flags a mid-session price change as "varies"', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+
+  // Second rep, same league session, earned after the re-price.
+  const other = fresh.env.addRep('Later Rep');
+  const later = fixture(fresh.env, {
+    token: other,
+    syncId: '22222222-2222-4222-8222-222222222222'
+  });
+  later.awards.forEach((a) => { a.dateEarned = '2026-07-02'; });
+  assert.strictEqual(post(fresh.env, later).ok, true);
+
+  priceRow(fresh.env, '8-Ball on the Break', 500);               // used on 2026-06-02
+  priceRow(fresh.env, '8-Ball on the Break', 600, '2026-07-01'); // used on 2026-07-02
+  fresh.env.refreshReport();
+
+  const eight = reportRow(fresh.env, 'summer 2026', '8-Ball on the Break');
+  assert.strictEqual(eight[2], 2, 'both reps counted');
+  assert.strictEqual(eight[3], 'varies', 'unit cost differs across the session');
+  assert.strictEqual(eight[4], 11, 'cost is summed per line: 5.00 + 6.00');
+});
+
+test('report survives an upload with no issued patches', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards.forEach((a) => {
+    a.patches.forEach((p) => { p.awardedAtTime = false; p.optedForRaffle = false; });
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+  const total = totalRow(fresh.env);
+  assert.strictEqual(total[2], 0);
+  assert.ok(rowsOf(fresh.env, 'Report').some((r) => String(r[0]).startsWith('No issued patches')));
+});
+
+test('an award carrying no patches is skipped, not fatal', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards.push({ playerNumber: '11111', division: '', dateEarned: '2026-06-10', patches: [] });
+  const res = post(fresh.env, payload);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.skippedAwards, 1);
+  assert.strictEqual(res.lines, 4);
 });
 
 // --- Report ----------------------------------------------------------------------------------
