@@ -57,7 +57,19 @@ Otherwise the Android app has **no pending action** — pick from "Suggested nex
 - ~~**Bulk player import**~~ — done 2026-07-05: CSV upload for both Players and Teams (see log below).
 - **Keeping the patch catalog current** — APA occasionally adds or retires patches. `DefaultPatchTypes.SEEDS` (the catalog) and `PatchIcons.ICON_SPECS` (the icon-per-category map) are the two places to update; the catalog re-seeds automatically on next app open, and an unmapped `iconKey` just falls back to a generic icon, so this is a non-breaking, low-risk update path.
 
+### Web reporting repository (planned — see `WEB_REPORTING_PLAN.md`)
+
+- **Owner decision: pick a host before W3** — Google Sheets + Apps Script pilot (recommended), WordPress.com plugin, or a Cloudflare Worker + D1. Nothing in the app depends on the choice: it holds one upload URL + one device token. Note **Google Sites cannot receive uploads at all** (page builder, no server code); on Google the ingest must be an Apps Script Web App appending to a Sheet.
+- **W2 first, and network-free** — `PatchType.unitCostCents`, a cost summary on Session detail, costs in the exported `session.json`, and a CSV report export. That is ~90% of the owner's value with no infrastructure, and it forces the price/raffle/date decisions while the historical record is still small.
+- **`fallbackToDestructiveMigration()` must go before the cost column ships** — the column needs a real `MIGRATION_13_14`, and the current catch-all would silently erase award history if that migration were wrong.
+- **Freeze the ingest contract** — idempotent on a new `Session.syncId` (never the per-device `Session.id`), dates as `yyyy-MM-dd` calendar days, patch types referenced by unique `name`, and no prices / photos / player names / phone / email in the payload.
+
 ## Log
+
+### 2026-11-27
+
+- **Planned the web reporting repository (planning only — no app code, schema, or host touched).** Added [`WEB_REPORTING_PLAN.md`](WEB_REPORTING_PLAN.md), covering: the ingest contract (a finalized session POSTed to one endpoint, idempotent on a new `Session.syncId`, dates as calendar days, patch types by unique name, no prices/photos/names/contact info leaving the device); the report definitions the whole feature hinges on (issued vs outstanding liability vs raffle vs cost vs repeat vs unpriced); a host evaluation with facts verified in November 2026 — **Google Sites cannot receive uploads at all** (page builder, no server-side code, so the ingest has to be a separate Apps Script Web App appending to a Sheet) and **WordPress.com has allowed plugins on every paid plan since 2026-04-02** (Personal ~$4/mo annual; Business $25 adds MySQL/phpMyAdmin + staging); a recommendation to pilot on Sheets + Apps Script with the WordPress plugin as the promotion path, the ingest contract staying identical either way; a five-phase plan putting W2 (app-side costs, no network) first; and the open questions for the owner (host, report audience, per-division vs per-type pricing, list vs actual purchase cost, currency).
+- **Revised the plan for multi-rep uploads** (same day, per user request): several reps can upload into the same league session. Idempotency was already per-device-per-session, so only the grouping key and replace scope change — reports group by a normalized `sessionKey` instead of `syncId`, a resend replaces only that rep's rows, and `reporterId` is added to every row (per-rep tokens become mandatory rather than optional). Two new owner-facing chores are now in the plan: a *Possible duplicates* report plus a `voided` column (cross-rep double entry cannot be auto-merged, since a legitimate repeat is indistinguishable), and a curated `SessionMap` tab so "Summer 2026" / "summer" don't arrive as two seasons. Also documented that Sheets permissions are per file, so sharing the sheet with reps exposes the cost columns.
 
 ### 2026-07-22 (latest)
 

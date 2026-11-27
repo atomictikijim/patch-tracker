@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "syncId": "11111111-1111-4111-8111-111111111111",
+  "token": "PASTE-YOUR-TOKEN-HERE",
+  "platform": "android",
+  "appVersionName": "1.0",
+  "appVersionCode": 8,
+  "session": {
+    "name": "Summer 2026",
+    "createdDate": "2026-05-01",
+    "exportedAt": "2026-07-20"
+  },
+  "awards": [
+    {
+      "playerNumber": "12345",
+      "division": "012",
+      "dateEarned": "2026-06-02",
+      "patches": [
+        {
+          "name": "8-Ball on the Break",
+          "awardedAtTime": true,
+          "fulfilledDate": null,
+          "optedForRaffle": false
+        },
+        {
+          "name": "Mini Slam",
+          "awardedAtTime": false,
+          "fulfilledDate": null,
+          "optedForRaffle": false
+        }
+      ]
+    },
+    {
+      "playerNumber": "67890",
+      "division": "012",
+      "dateEarned": "2026-06-09",
+      "patches": [
+        {
+          "name": "Rackless",
+          "awardedAtTime": false,
+          "fulfilledDate": null,
+          "optedForRaffle": true
+        },
+        {
+          "name": "9-Ball on the Break",
+          "awardedAtTime": true,
+          "fulfilledDate": null,
+          "optedForRaffle": false
+        }
+      ]
+    }
+  ]
+}
