@@ -68,11 +68,12 @@ class SyncPayloadTest {
 
     @Test
     fun buildsTheShapeTheEndpointExpects() {
+        // One award entry (same eventId) carrying three patch lines — the shape the report expects.
         val json = build(
             listOf(
                 line(1, "8-Ball on the Break"),
-                line(2, "Mini Slam", awardedAtTime = false, fulfilledDate = LocalDate.of(2026, 6, 9)),
-                line(3, "Rackless", awardedAtTime = false, optedForRaffle = true)
+                line(1, "Mini Slam", awardedAtTime = false, fulfilledDate = LocalDate.of(2026, 6, 9)),
+                line(1, "Rackless", awardedAtTime = false, optedForRaffle = true)
             )
         )
 

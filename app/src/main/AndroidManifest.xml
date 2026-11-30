@@ -5,6 +5,10 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- "Sync now" posts a finalized session to the league's Apps Script report over HTTPS. Without
+         this the upload fails on the device (EPERM from the socket layer), not at build time. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Only needed to save an exported photo into the shared gallery on Android 9 and below;
          Android 10+ (scoped storage) needs no permission for a MediaStore insert. -->
     <uses-permission

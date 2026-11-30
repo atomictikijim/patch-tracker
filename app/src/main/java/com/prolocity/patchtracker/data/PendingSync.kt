@@ -31,6 +31,5 @@ object PendingSync {
 
     fun clear(context: Context, sessionId: Long) {
         file(context, sessionId).delete()
-        Unit
     }
 }
