@@ -51,9 +51,29 @@ workflows:
     name: Android Instrumented Tests (emulator)
     instance_type: linux_x2
     max_build_duration: 40
+    # Only this workflow auto-fires; the others stay manual. Scope is set by the changeset filter
+    # below, so a docs-, iOS- or web-only push to main still starts nothing here.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+      cancel_previous_builds: true
     environment:
       vars:
         GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dorg.gradle.parallel=true -Dorg.gradle.daemon=true"
+    # Changeset filtering skips the whole build (no emulator boot, no Gradle run) when nothing
+    # Android-related moved; codemagic.yaml is always watched, so edits to this workflow still run.
+    when:
+      changeset:
+        includes:
+          - 'app/'
+          - 'gradle/'
+          - 'gradle.properties'
+          - 'build.gradle.kts'
+          - 'settings.gradle.kts'
+          - 'gradlew'
+          - 'gradlew.bat'
     scripts:
       # The only place app/src/androidTest actually runs: Migration13To14Test (the 13→14 schema
       # upgrade) and ExampleInstrumentedTest. Codemagic's Linux machines ship an Android emulator

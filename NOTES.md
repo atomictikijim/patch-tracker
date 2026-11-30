@@ -700,7 +700,7 @@ What that cannot cover: `SessionDetailView`, `SessionListView`, `SyncSettingsVie
 
 **Resolution / decision:**
 
-- **A separate `android-instrumented-tests` workflow, not another step on `debug-build`.** Emulator boot plus `connectedAndroidTest` adds several minutes to whatever carries it, and `debug-build` is the fast changeset-filtered feedback loop; the instrumented run also needs a longer `max_build_duration` than the build workflows. All workflows in this repo are manual-trigger-only (2026-07-19), so a separate workflow costs nothing in trigger noise.
+- **A separate `android-instrumented-tests` workflow, not another step on `debug-build`.** Emulator boot plus `connectedAndroidTest` adds several minutes to whatever carries it, and `debug-build` is the fast changeset-filtered feedback loop; the instrumented run also needs a longer `max_build_duration` than the build workflows. It started manual-trigger-only like every other workflow (2026-07-19), but a test nobody starts never proves anything, so it now carries a push trigger of its own (see the later 2026-11-30 entry) — which is exactly why it is separate from `debug-build` rather than bolted onto it.
 - **Linux only.** macOS build machines cannot run an Android emulator (Apple's Virtualization API has no nested virtualization), so the emulator step is deliberately not shared with the iOS workflows.
 - **Launch the preinstalled AVD named `emulator`.** Codemagic's Linux images ship exactly one AVD called `emulator`; `emulator -list-avds` is echoed into the log so a renamed image shows up as a wrong name rather than a mystery timeout. The docs sample still says `cd $ANDROID_HOME/tools`, which is stale on current images, so the script resolves the binary via `command -v` with a `$ANDROID_SDK_ROOT/{emulator,tools}` PATH fallback.
 - **Wait for `sys.boot_completed`, not just `adb wait-for-device`.** `adb wait-for-device` returns as soon as the device answers on the socket, minutes before Android is up; `connectedAndroidTest` at that point fails to install the APK. The wait is bounded (`timeout 300`) and dumps `emulator-boot.log` on expiry, so a boot failure is visible instead of hanging until Codemagic's own timeout.
@@ -710,3 +710,24 @@ What that cannot cover: `SessionDetailView`, `SessionListView`, `SyncSettingsVie
 **Not proven:** the workflow has not been triggered — this VM has no Codemagic access and no emulator. First manual run is the proof, and the things most likely to need a nudge are the AVD name and the emulator boot timeout, which is why both are logged rather than assumed.
 
 **Related metadata:** `codemagic.yaml` (`android-instrumented-tests`), `app/src/androidTest/java/com/prolocity/patchtracker/data/Migration13To14Test.kt`, `app/schemas/com.prolocity.patchtracker.data.AppDatabase/{13,14}.json`.
+
+### 2026-11-30 — `android-instrumented-tests` gets a push trigger scoped to Android paths
+
+**Type:** Decision
+
+**What happened:** The workflow that actually runs `Migration13To14Test` was manual-trigger-only, like every Codemagic workflow here since 2026-07-19. That left the only automated proof of the 13→14 upgrade dependent on someone remembering to click it — in practice the test was still never executed. Triggering the emulator on *every* push is the opposite failure: docs, iOS and web commits would each pay for an emulator boot plus a Gradle instrumented run, which is the cost the separate workflow was created to avoid.
+
+**Resolution / decision:**
+
+- **`triggering: events: [push]` on `main` only**, so work on a short-lived branch doesn't fire emulator builds.
+- **The scope comes from a workflow-level `when: changeset:`, not from the trigger.** Codemagic's `triggering` block has no path filter at all (only events, branch/tag patterns and `cancel_previous_builds`); `when.changeset` is the native mechanism, and at workflow level it skips the entire build instead of running it and skipping steps — so an out-of-scope push costs nothing here.
+- **`includes` is an allow-list of what can actually break the Android build:** `app/` (main, androidTest and the exported schemas), `gradle/`, `gradle.properties`, `build.gradle.kts`, `settings.gradle.kts`, `gradlew`, `gradlew.bat`. Everything else — `ios/`, `web/`, `docs/`, the Markdown logs — is out of scope by omission, so no exclusion list has to be maintained.
+- **`codemagic.yaml` is always watched by Codemagic**, so editing this workflow still runs it even though it isn't in `includes` (and the docs' `when.changeset` note is the reason that's safe to rely on).
+- **`cancel_previous_builds: true`** so a burst of pushes leaves one emulator run instead of a queue of them.
+- **A deliberately narrow reversal of the 2026-07-19 "all workflows manual" decision.** `debug-build`, `release-build`, `ios-ci` and `native-ios-unsigned` keep no `triggering` block. If manual-only is ever restored wholesale, this is the one workflow to reconcile.
+
+**Two Codemagic behaviours to expect on the first run** (both documented, neither a bug): the first build after a changeset filter is added always runs regardless of contents, because it establishes the baseline later pushes are compared against; and push triggering needs the repository webhook to exist in the app's Codemagic settings (`Settings → Webhooks → Create webhook`) — the yaml only says what to do when a webhook arrives.
+
+**Not proven:** this workspace cannot reach Codemagic, so the trigger has not been observed firing. What was checked is structural: the document validates against Codemagic's published JSON schema, and both step scripts pass `bash -n`.
+
+**Related metadata:** `codemagic.yaml` (`android-instrumented-tests`), `PROGRESS.md`.
