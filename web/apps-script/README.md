@@ -94,17 +94,25 @@ like `Dana · 012`:
 Dana · 012
 Refreshed 2026-07-21T18:04:11Z · patches given out · raffle, still-owed and voided lines excluded
 
-Session      Patch type            Issued  Cost     Unpriced
-summer 2026  8-Ball on the Break   3       $15.00
-summer 2026  9-Ball on the Break   1       $3.00
-summer 2026  Mini Slam             1       $5.00    1
-Total                               5       $23.00   1
+Session      Patch type            Issued
+summer 2026  8-Ball on the Break   3
+summer 2026  9-Ball on the Break   1
+summer 2026  Mini Slam             1
+Total                               5
 ```
 
 One row per patch type per session, so a rep who covers several sessions sees them stacked, and
 the same three exclusions apply as everywhere else: raffle lines, still-owed lines and anything
-voided in `Voids` are not "given out". Cost uses the same per-line effective price as the Report,
-so the numbers agree.
+voided in `Voids` are not "given out".
+
+**Counts only — no cost and no unpriced column.** A rep's tab is the one that gets handed around,
+so it says nothing about money; the league Report keeps the spend.
+
+> **This is not access control.** Sheets permissions are per *file*, not per tab. If you share the
+> spreadsheet so a rep can read their own tab, they can also open the Report tab and every other
+> rep's tab. Keeping cost off the rep tabs limits accidental disclosure, nothing more. To actually
+> keep spend private, keep the league Report in a second spreadsheet that imports from this one,
+> or don't share the file.
 
 Tabs are created on the first upload that includes that rep and division, and **removed on refresh
 when they have nothing left to show** (e.g. every line voided). The script remembers only the names

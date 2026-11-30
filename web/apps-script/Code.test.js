@@ -604,11 +604,11 @@ test('gives every rep and division its own tab totalling what they gave out', ()
   const rows = repTab(fresh.env, 'Test Rep', '012');
   assert.ok(rows, 'missing the "Test Rep · 012" tab');
   assert.ok(String(rows[0][0]).startsWith('Test Rep'), 'tab is titled with the rep');
+  assert.deepStrictEqual(rows[3].slice(0, 3), ['Session', 'Patch type', 'Issued']);
 
   const eight = rows.find((r) => String(r[1]) === '8-Ball on the Break');
   assert.strictEqual(String(eight[0]), 'summer 2026', 'grouped by session');
   assert.strictEqual(eight[2], 1, 'issued count');
-  assert.strictEqual(eight[3], 5, 'cost');
 
   const names = rows.map((r) => String(r[1]));
   assert.ok(names.includes('9-Ball on the Break'));
@@ -617,7 +617,16 @@ test('gives every rep and division its own tab totalling what they gave out', ()
 
   const total = rows.find((r) => String(r[0]) === 'Total');
   assert.strictEqual(total[2], 2);
-  assert.strictEqual(total[3], 8);
+
+  // Counts only: a cost column would need a fourth cell, so three columns is the contract.
+  rows.forEach((r) => {
+    assert.strictEqual(r.length, 3, 'rep tab must not carry cost: ' + JSON.stringify(r));
+  });
+
+  // The spend is still in the league Report, just not on the tab that gets shared.
+  assert.strictEqual(
+    reportRow(fresh.env, 'summer 2026', '8-Ball on the Break')[4], 5, 'cost stays in the Report'
+  );
 });
 
 test('keeps each division in its own tab', () => {

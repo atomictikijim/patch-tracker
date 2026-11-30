@@ -451,9 +451,8 @@ function refreshReport() {
 
   var prices = readPrices_();
   var voids = readVoids_();
-  var groups = {};
+  var cells = {}; // one tally per (session, patch), carrying the per-rep split
   var duplicateGroups = {};
-  var byRepDivision = {};
 
   for (var r = 1; r < values.length; r++) {
     var row = values[r];
@@ -486,19 +485,33 @@ function refreshReport() {
     var issued = truthy_(row[col.awardedAtTime]) || String(row[col.fulfilledDate] || '').trim() !== '';
     if (!issued) continue;
     var key = sessionKey + '\u0000' + patchName;
-    var group = groups[key];
+    var group = cells[key];
     if (!group) {
-      group = groups[key] = {
+      group = cells[key] = {
         sessionKey: sessionKey,
         patchName: patchName,
         issued: 0,
         cents: 0,
         unpriced: 0,
-        units: {}
+        units: {},
+        reps: {}
+      };
+    }
+
+    // The per-rep split lives inside the same tally: the Report reads the league totals, the rep
+    // tabs read this, so there is only ever one pass over the lines.
+    var repKey = String(row[col.reporterId]) + '|' + String(row[col.division]);
+    var rep = group.reps[repKey];
+    if (!rep) {
+      rep = group.reps[repKey] = {
+        reporterId: String(row[col.reporterId]),
+        division: String(row[col.division]),
+        issued: 0
       };
     }
 
     group.issued++;
+    rep.issued++;
     var unit = priceFor_(prices, patchName, String(row[col.dateEarned]));
     if (unit === null) {
       group.unpriced++;
@@ -506,34 +519,9 @@ function refreshReport() {
       group.cents += unit;
       group.units[unit] = true;
     }
-
-    // The same numbers again, scoped to one rep and one division, for that rep's own tab.
-    var bucketKey = JSON.stringify([String(row[col.reporterId]), String(row[col.division])]);
-    var bucket = byRepDivision[bucketKey];
-    if (!bucket) {
-      bucket = byRepDivision[bucketKey] = {
-        reporterId: String(row[col.reporterId]),
-        division: String(row[col.division]),
-        cells: {}
-      };
-    }
-    var cellKey = JSON.stringify([sessionKey, patchName]);
-    var cell = bucket.cells[cellKey];
-    if (!cell) {
-      cell = bucket.cells[cellKey] = {
-        sessionKey: sessionKey,
-        patchName: patchName,
-        issued: 0,
-        cents: 0,
-        unpriced: 0
-      };
-    }
-    cell.issued++;
-    if (unit === null) cell.unpriced++;
-    else cell.cents += unit;
   }
 
-  var detail = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) {
+  var detail = Object.keys(cells).map(function (k) { return cells[k]; }).sort(function (a, b) {
     if (a.sessionKey !== b.sessionKey) return a.sessionKey < b.sessionKey ? -1 : 1;
     return a.patchName < b.patchName ? -1 : a.patchName > b.patchName ? 1 : 0;
   });
@@ -559,7 +547,7 @@ function refreshReport() {
   var names = reporterNames_();
   writeReport_(detail, flagged.length);
   writeDuplicates_(duplicateLines, names);
-  writeRepTabs_(byRepDivision, names);
+  writeRepTabs_(cells, names);
 }
 
 function writeReport_(detail, duplicateCount) {
@@ -694,11 +682,34 @@ function compare_(a, b) {
  * the whole league. Created on demand; a refresh removes tabs this script created that no longer
  * have anything to show, and never touches a tab it did not make.
  */
-function writeRepTabs_(byRepDivision, names) {
+function writeRepTabs_(cells, names) {
   var ss = spreadsheet_();
   var previous = generatedRepTabs_();
   var used = {};
   var current = [];
+  var byRepDivision = {};
+
+  // The same tallies the Report reads, pivoted the other way: one bucket per (rep, division).
+  Object.keys(cells).forEach(function (k) {
+    var cell = cells[k];
+    Object.keys(cell.reps).forEach(function (repKey) {
+      var rep = cell.reps[repKey];
+      var bucketKey = rep.reporterId + '|' + rep.division;
+      var bucket = byRepDivision[bucketKey];
+      if (!bucket) {
+        bucket = byRepDivision[bucketKey] = {
+          reporterId: rep.reporterId,
+          division: rep.division,
+          rows: []
+        };
+      }
+      bucket.rows.push({
+        sessionKey: cell.sessionKey,
+        patchName: cell.patchName,
+        issued: rep.issued
+      });
+    });
+  });
 
   var buckets = Object.keys(byRepDivision).map(function (k) { return byRepDivision[k]; });
   buckets.sort(function (a, b) {
@@ -724,42 +735,38 @@ function writeRepTabs_(byRepDivision, names) {
 }
 
 function writeRepTab_(sh, bucket, names) {
-  var rows = Object.keys(bucket.cells)
-    .map(function (k) { return bucket.cells[k]; })
-    .sort(function (a, b) {
-      return compare_(a.sessionKey, b.sessionKey) || compare_(a.patchName, b.patchName);
-    });
+  var rows = bucket.rows.sort(function (a, b) {
+    return compare_(a.sessionKey, b.sessionKey) || compare_(a.patchName, b.patchName);
+  });
 
-  var width = 5;
+  // Counts only, never money: a rep's tab is the one that gets shared, and cost is league-private.
+  var width = 3;
   var out = [
-    [reporterLabel_(bucket.reporterId, names) + ' · ' + (bucket.division || 'no division'), '', '', '', ''],
+    [reporterLabel_(bucket.reporterId, names) + ' · ' + (bucket.division || 'no division'), '', ''],
     [
       'Refreshed ' + new Date().toISOString() +
         ' · patches given out · raffle, still-owed and voided lines excluded',
-      '', '', '', ''
+      '', ''
     ],
-    ['', '', '', '', ''],
-    ['Session', 'Patch type', 'Issued', 'Cost', 'Unpriced']
+    ['', '', ''],
+    ['Session', 'Patch type', 'Issued']
   ];
 
-  var total = { issued: 0, cents: 0, unpriced: 0 };
+  var total = 0;
   rows.forEach(function (row) {
-    out.push([row.sessionKey, row.patchName, row.issued, row.cents / 100, row.unpriced || '']);
-    total.issued += row.issued;
-    total.cents += row.cents;
-    total.unpriced += row.unpriced;
+    out.push([row.sessionKey, row.patchName, row.issued]);
+    total += row.issued;
   });
 
-  if (!rows.length) out.push(['Nothing given out yet.', '', '', '', '']);
-  out.push(['', '', '', '', '']);
-  out.push(['Total', '', total.issued, total.cents / 100, total.unpriced || '']);
+  if (!rows.length) out.push(['Nothing given out yet.', '', '']);
+  out.push(['', '', '']);
+  out.push(['Total', '', total]);
 
   sh.clearContents();
   sh.getRange(1, 1, out.length, width).setValues(out);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   sh.getRange(4, 1, 1, width).setFontWeight('bold');
   sh.setFrozenRows(1);
-  if (rows.length) sh.getRange(5, 4, rows.length, 1).setNumberFormat(CURRENCY_FORMAT);
 }
 
 /** "Dana · 012", sanitized for Sheets' tab-name rules and de-duplicated across reps. */

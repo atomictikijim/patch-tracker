@@ -237,7 +237,8 @@ Whichever is chosen, **the apps do not change** — they know one URL and one to
 | `Report` | **Generated** by `refreshReport()`: issued counts and cost by session and patch type, plus per-session subtotals. Rewritten on upload and from a menu item; never hand-edited. |
 
 Plus **one generated tab per (rep, division)**, named `Rep Name · 012`, totalling what that rep
-gave out for that division by patch type and session. Created on demand and removed on refresh when
+gave out for that division by patch type and session — **counts only, no cost**, since that is the
+tab most likely to be shared. Created on demand and removed on refresh when
 empty, so the tab count follows the league's shape rather than growing forever.
 
 `Lines` is one row per patch line (not per award) so aggregates are plain formulas/pivots. At
