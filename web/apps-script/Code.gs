@@ -20,6 +20,7 @@ var SHEETS = {
   prices: 'Prices',
   sessionMap: 'SessionMap',
   voids: 'Voids',
+  duplicates: 'Duplicates',
   report: 'Report'
 };
 
@@ -447,18 +448,38 @@ function refreshReport() {
   var prices = readPrices_();
   var voids = readVoids_();
   var groups = {};
+  var duplicateGroups = {};
 
   for (var r = 1; r < values.length; r++) {
     var row = values[r];
     if (!row || String(row[col.rowKey] || '') === '') continue;
-    if (truthy_(row[col.optedForRaffle])) continue;
+    if (truthy_(row[col.optedForRaffle])) continue; // raffle: no patch, no cost, not a duplicate
 
-    var issued = truthy_(row[col.awardedAtTime]) || String(row[col.fulfilledDate] || '').trim() !== '';
-    if (!issued) continue;
-    if (voids[String(row[col.rowKey])]) continue;
+    var rowKey = String(row[col.rowKey]);
+    if (voids[rowKey]) continue; // the owner already reviewed this line
 
     var sessionKey = String(row[col.sessionKey]);
     var patchName = String(row[col.patchName]);
+
+    // Cross-rep double entry: same player, patch, division and day, in one league session. Two
+    // breaks by one player look exactly like a duplicate entry, so this never merges — it only
+    // lists the candidates for the owner to void.
+    var dupKey = JSON.stringify([
+      sessionKey, patchName, String(row[col.playerNumber]),
+      String(row[col.division]), String(row[col.dateEarned])
+    ]);
+    (duplicateGroups[dupKey] = duplicateGroups[dupKey] || []).push({
+      sessionKey: sessionKey,
+      patchName: patchName,
+      playerNumber: String(row[col.playerNumber]),
+      division: String(row[col.division]),
+      dateEarned: String(row[col.dateEarned]),
+      reporterId: String(row[col.reporterId]),
+      rowKey: rowKey
+    });
+
+    var issued = truthy_(row[col.awardedAtTime]) || String(row[col.fulfilledDate] || '').trim() !== '';
+    if (!issued) continue;
     var key = sessionKey + '\u0000' + patchName;
     var group = groups[key];
     if (!group) {
@@ -487,17 +508,39 @@ function refreshReport() {
     return a.patchName < b.patchName ? -1 : a.patchName > b.patchName ? 1 : 0;
   });
 
-  writeReport_(detail);
+  var flagged = [];
+  Object.keys(duplicateGroups).forEach(function (k) {
+    var lines = duplicateGroups[k];
+    var reps = {};
+    lines.forEach(function (line) { reps[line.reporterId] = true; });
+    if (Object.keys(reps).length > 1) flagged.push(lines); // two different reps == worth a look
+  });
+
+  var duplicateLines = [];
+  flagged.forEach(function (lines) { duplicateLines.push.apply(duplicateLines, lines); });
+  duplicateLines.sort(function (a, b) {
+    return compare_(a.sessionKey, b.sessionKey) ||
+      compare_(a.patchName, b.patchName) ||
+      compare_(a.playerNumber, b.playerNumber) ||
+      compare_(a.dateEarned, b.dateEarned) ||
+      compare_(a.reporterId, b.reporterId);
+  });
+
+  writeReport_(detail, flagged.length);
+  writeDuplicates_(duplicateLines, reporterNames_());
 }
 
-function writeReport_(detail) {
+function writeReport_(detail, duplicateCount) {
   var sh = sheet_(SHEETS.report);
   var width = 6;
   var out = [
     ['Patch Tracker — report', '', '', '', '', ''],
     [
       'Refreshed ' + new Date().toISOString() +
-        ' · Prices are in cents (500 = $5.00); this report shows dollars',
+        ' · Prices are in cents (500 = $5.00); this report shows dollars · ' +
+        (duplicateCount
+          ? duplicateCount + ' possible duplicate(s) — see the Duplicates tab'
+          : 'no possible duplicates'),
       '', '', '', '', ''
     ],
     ['', '', '', '', '', ''],
@@ -555,6 +598,63 @@ function writeReport_(detail) {
   if (sessionCount > 0) {
     sh.getRange(sessionFirstRow, 3, sessionCount, 1).setNumberFormat(CURRENCY_FORMAT);
   }
+}
+
+/**
+ * Rewrites the Duplicates tab: lines that share a session, player, patch, division and day with a
+ * line from a different rep. One row per involved line, so the fix is copying a rowKey into the
+ * Voids tab — never an automatic merge.
+ */
+function writeDuplicates_(lines, names) {
+  var sh = sheet_(SHEETS.duplicates);
+  var width = 7;
+  var out = [
+    ['Possible duplicates', '', '', '', '', '', ''],
+    [
+      'Same player, patch, division and date reported by two different reps in one session. ' +
+        'Keep one line and copy the other rowKey into the Voids tab, then refresh.',
+      '', '', '', '', '', ''
+    ],
+    ['', '', '', '', '', '', ''],
+    ['Session', 'Patch type', 'Player', 'Division', 'Date earned', 'Reported by', 'Row key']
+  ];
+
+  if (!lines.length) {
+    out.push(['No possible duplicates.', '', '', '', '', '', '']);
+  }
+
+  lines.forEach(function (line) {
+    out.push([
+      line.sessionKey,
+      line.patchName,
+      line.playerNumber,
+      line.division,
+      line.dateEarned,
+      names[line.reporterId] || line.reporterId,
+      line.rowKey
+    ]);
+  });
+
+  sh.clearContents();
+  sh.getRange(1, 1, out.length, width).setValues(out);
+  sh.getRange(1, 1, 1, width).setFontWeight('bold');
+  sh.getRange(4, 1, 1, width).setFontWeight('bold');
+  sh.setFrozenRows(1);
+}
+
+/** reporterId -> reporterName, so duplicates show a name rather than a generated id. */
+function reporterNames_() {
+  var values = sheet_(SHEETS.devices).getDataRange().getValues();
+  var names = {};
+  for (var i = 1; i < values.length; i++) {
+    var id = String(values[i][1] || '');
+    if (id) names[id] = String(values[i][2] || id);
+  }
+  return names;
+}
+
+function compare_(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** patchName -> [{ unitCostCents, effectiveFrom }], keyed by normalized name. */

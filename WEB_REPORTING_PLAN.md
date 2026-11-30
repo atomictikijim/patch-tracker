@@ -174,8 +174,9 @@ subtraction.
 8. **CSV export** of every one of the above (the accountant does not log into dashboards).
 
 The pilot in `web/apps-script/` already produces the count-and-cost core of #1–#2 (issued and
-cost by session and patch type, with per-session subtotals) and the unpriced task list. The
-division/team/player views, the duplicates report and CSV export are still to build.
+cost by session and patch type, with per-session subtotals), the unpriced task list and #7 (the
+possible-duplicates view, which lists the candidate lines and leaves the void to the owner). The
+division/team/player views and CSV export are still to build.
 
 ---
 
@@ -232,6 +233,7 @@ Whichever is chosen, **the apps do not change** — they know one URL and one to
 | `Prices` | `patchName`, `unitCostCents`, `effectiveFrom` |
 | `SessionMap` | `rawName`, `canonicalName` — owner-curated, maps rep-typed session names onto one league session |
 | `Voids` | `rowKey` (`reporterId\|syncId\|lineIndex`), `voidedAt`, `voidedBy`, `note` — excludes a line from cost without deleting it |
+| `Duplicates` | **Generated**: same player, patch, division and date reported by two different reps in one session, one row per involved line with its `rowKey` so the owner can void the extra |
 | `Report` | **Generated** by `refreshReport()`: issued counts and cost by session and patch type, plus per-session subtotals. Rewritten on upload and from a menu item; never hand-edited. |
 
 `Lines` is one row per patch line (not per award) so aggregates are plain formulas/pivots. At

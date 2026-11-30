@@ -503,7 +503,81 @@ test('an award carrying no patches is skipped, not fatal', () => {
   assert.strictEqual(res.lines, 4);
 });
 
-// --- Report ----------------------------------------------------------------------------------
+// --- Duplicates ------------------------------------------------------------------------------
+
+/** Duplicates-tab data rows (skipping title, note, blank and header). */
+function duplicateRows(env) {
+  return rowsOf(env, 'Duplicates').slice(4).filter((r) => String(r[0]) !== '');
+}
+
+function twoRepsSameSession() {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  const other = fresh.env.addRep('Second Rep');
+  post(fresh.env, fixture(fresh.env, {
+    token: other,
+    syncId: '22222222-2222-4222-8222-222222222222'
+  }));
+  return fresh;
+}
+
+test('flags the same player/patch/division/date from two different reps', () => {
+  const fresh = twoRepsSameSession();
+  const rows = duplicateRows(fresh.env);
+
+  // The fixture has one awarded 8-Ball, one owed Mini Slam and one awarded 9-Ball per rep;
+  // Rackless is raffle-opted, so it is excluded by design.
+  assert.strictEqual(rows.length, 6, 'three pairs, one row per involved line');
+  const patches = rows.map((r) => String(r[1])).sort();
+  assert.deepStrictEqual(patches, [
+    '8-Ball on the Break', '8-Ball on the Break',
+    '9-Ball on the Break', '9-Ball on the Break',
+    'Mini Slam', 'Mini Slam'
+  ]);
+  assert.ok(!patches.includes('Rackless'), 'raffle lines are not duplicates');
+
+  // Each pair names the rep that reported it, and carries a rowKey usable in Voids.
+  assert.strictEqual(new Set(rows.map((r) => String(r[5]))).size, 2, 'both reps named');
+  assert.strictEqual(String(rows[0][6]).split('|').length, 3, 'rowKey has three parts');
+  assert.strictEqual(String(rows[0][2]), '12345');
+  assert.strictEqual(String(rows[0][4]), '2026-06-02');
+
+  const note = String(rowsOf(fresh.env, 'Report')[1][0]);
+  assert.ok(note.includes('3 possible duplicate'), 'report points at the tab: ' + note);
+});
+
+test('does not flag one rep re-sending their own awards', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  post(fresh.env, fixture(fresh.env, {
+    token: fresh.token,
+    syncId: '22222222-2222-4222-8222-222222222222'
+  }));
+  assert.ok(
+    duplicateRows(fresh.env).some((r) => String(r[0]) === 'No possible duplicates.'),
+    'a repeat within one rep is the app\'s Repeat flag, not a cross-rep duplicate'
+  );
+});
+
+test('voiding the extra line clears the duplicate', () => {
+  const fresh = twoRepsSameSession();
+  duplicateRows(fresh.env)
+    .filter((r) => String(r[5]) === 'Second Rep')
+    .forEach((r) => voidRow(fresh.env, String(r[6])));
+  fresh.env.refreshReport();
+
+  assert.ok(
+    duplicateRows(fresh.env).some((r) => String(r[0]) === 'No possible duplicates.'),
+    'every pair resolved, so nothing is left to review'
+  );
+  const note = String(rowsOf(fresh.env, 'Report')[1][0]);
+  assert.ok(note.includes('no possible duplicates'), note);
+
+  // And the voided lines are out of the cost report too.
+  assert.strictEqual(rowsOf(fresh.env, 'Report').some((r) => String(r[0]) === 'Total' && r[2] === 6), false);
+});
+
+// --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;
 results.forEach(([status, name, message]) => {

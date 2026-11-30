@@ -82,6 +82,7 @@ list, not an error.
 | `SessionMap` | `rawName` → `canonicalName`, so "summer" and "Summer '26" land on one league session. |
 | `Voids` | `rowKey`, `voidedAt`, `voidedBy`, `note`. Excludes a line from cost without deleting it. |
 | `Report` | **Generated** by `refreshReport()`. Don't hand-edit — it is rewritten on every upload. |
+| `Duplicates` | **Generated.** Same player, patch, division and date reported by two different reps in one session — one row per involved line, with the `rowKey` to void. |
 
 ### Why `Voids` is a separate tab
 
@@ -94,6 +95,7 @@ that drives money.
 
 Rewritten automatically after each upload, and on demand via **Patch Tracker → Refresh report**
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
+That one menu item rewrites both the Report and the Duplicates tabs.
 
 It has two blocks:
 
@@ -125,6 +127,26 @@ is what you want when you fill prices in for the first time and later start dati
 summed in integer cents and shown in dollars, so totals never drift. **Unit cost** shows `varies`
 when a price changed mid-session; the cost total is still exact because each line used its own
 price.
+
+## The Duplicates tab
+
+Generated on the same refresh. It lists every line that shares a league session, player number,
+patch type, division and date with a line from a **different** rep:
+
+```
+Session      Patch type            Player  Division  Date earned  Reported by  Row key
+summer 2026  8-Ball on the Break   12345   012       2026-06-02   Rep One      rep-1a2b3c4d|11111111-…|0
+summer 2026  8-Ball on the Break   12345   012       2026-06-02   Second Rep   rep-9e8f7a6b|22222222-…|0
+```
+
+To resolve one: keep the line you trust and copy the **other** `rowKey` into `Voids`, then refresh.
+The pair disappears from both tabs, and the voided line drops out of the cost total.
+
+Nothing is merged automatically. Two genuine breaks by one player in one session look exactly
+like a double entry, so this stays a human decision — the tab only narrows down where to look.
+Note what it deliberately does *not* flag: raffle-opted lines (no patch, no cost), already-voided
+lines, and repeats **within** one rep (that is the app's own `Repeat` flag). The Report's header
+line tells you how many duplicate groups are waiting.
 
 ## Managing reps
 
@@ -165,8 +187,6 @@ price.
 
 ## Next steps (not built)
 
-1. The "possible duplicates" view: same `playerNumber` + `patchName` + `division` + `dateEarned`
-   from two different `reporterId`s — then void the duplicate in `Voids`.
-2. App-side `SyncClient` (Android `HttpURLConnection`, iOS `URLSession`) — token in body, follow
+1. App-side `SyncClient` (Android `HttpURLConnection`, iOS `URLSession`) — token in body, follow
    the 302, check `ok`.
-3. A per-player statement, once the league wants one.
+2. A per-player statement, once the league wants one.
