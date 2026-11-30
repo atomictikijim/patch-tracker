@@ -56,6 +56,11 @@ struct SessionListView: View {
                     .accessibilityLabel("Open backup for review")
             }
             ToolbarItem(placement: .primaryAction) {
+                // League Reporting (the report URL and this device's token) — the iOS counterpart
+                // of the Android Settings dialog's reporting section.
+                SyncSettingsAction()
+            }
+            ToolbarItem(placement: .primaryAction) {
                 HelpAction(title: "Sessions", sections: ["Sessions", "Data & backups"])
             }
             ToolbarItem(placement: .primaryAction) {

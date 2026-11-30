@@ -1,0 +1,311 @@
+import XCTest
+@testable import PatchTracker
+
+/// The upload body is the one thing that has to match `web/apps-script/Code.gs` exactly, and the
+/// one thing that cannot be re-derived once it is wrong in the wild: a stored session that carries
+/// the wrong field name uploads nothing useful. These tests pin the shape, pin what must NOT be in
+/// it, and pin that a nil fulfilment date serializes as an explicit null like the Android client.
+final class SyncPayloadTests: XCTestCase {
+
+    private func patch(
+        _ name: String,
+        awardedAtTime: Bool = true,
+        fulfilledDate: String? = nil,
+        optedForRaffle: Bool = false
+    ) -> SyncPatch {
+        SyncPatch(
+            name: name,
+            awardedAtTime: awardedAtTime,
+            fulfilledDate: fulfilledDate,
+            optedForRaffle: optedForRaffle
+        )
+    }
+
+    private func body(awards: [SyncAward]) -> SyncPayloadBody {
+        SyncPayload.makeBody(
+            syncId: "sync-abc",
+            sessionName: "Summer 2026",
+            createdDate: "2026-05-01",
+            exportedAt: "2026-07-20",
+            appVersionName: "1.0",
+            appVersionCode: 8,
+            awards: awards
+        )
+    }
+
+    private func json(_ body: SyncPayloadBody) throws -> [String: Any] {
+        let text = try XCTUnwrap(SyncPayload.encode(body))
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+    }
+
+    func testBodyCarriesTheShapeTheEndpointExpects() throws {
+        let encoded = try json(body(awards: [
+            SyncAward(
+                playerNumber: "12345",
+                division: "012",
+                dateEarned: "2026-06-02",
+                patches: [
+                    patch("8-Ball on the Break"),
+                    patch("Mini Slam", awardedAtTime: false, fulfilledDate: "2026-06-09"),
+                    patch("Rackless", awardedAtTime: false, optedForRaffle: true)
+                ]
+            )
+        ]))
+
+        XCTAssertEqual(encoded["schema"] as? Int, SyncPayload.schema)
+        XCTAssertEqual(encoded["syncId"] as? String, "sync-abc")
+        XCTAssertEqual(encoded["platform"] as? String, "ios")
+        XCTAssertEqual(encoded["appVersionName"] as? String, "1.0")
+        XCTAssertEqual(encoded["appVersionCode"] as? Int, 8)
+
+        let session = try XCTUnwrap(encoded["session"] as? [String: Any])
+        XCTAssertEqual(session["name"] as? String, "Summer 2026")
+        XCTAssertEqual(session["createdDate"] as? String, "2026-05-01")
+        XCTAssertEqual(session["exportedAt"] as? String, "2026-07-20")
+
+        let awards = try XCTUnwrap(encoded["awards"] as? [[String: Any]])
+        XCTAssertEqual(awards.count, 1)
+        XCTAssertEqual(awards[0]["playerNumber"] as? String, "12345")
+        XCTAssertEqual(awards[0]["division"] as? String, "012")
+        XCTAssertEqual(awards[0]["dateEarned"] as? String, "2026-06-02")
+
+        let patches = try XCTUnwrap(awards[0]["patches"] as? [[String: Any]])
+        XCTAssertEqual(patches.count, 3)
+        XCTAssertEqual(patches[0]["name"] as? String, "8-Ball on the Break")
+        XCTAssertEqual(patches[1]["fulfilledDate"] as? String, "2026-06-09")
+        XCTAssertEqual(patches[2]["optedForRaffle"] as? Bool, true)
+    }
+
+    func testBodyCarriesNothingButTheContract() throws {
+        let award = SyncAward(
+            playerNumber: "12345", division: "012", dateEarned: "2026-06-02", patches: [patch("Rackless")]
+        )
+        let encoded = try json(body(awards: [award]))
+
+        XCTAssertEqual(
+            Set(encoded.keys),
+            ["schema", "syncId", "platform", "appVersionName", "appVersionCode", "session", "awards"]
+        )
+        let session = try XCTUnwrap(encoded["session"] as? [String: Any])
+        XCTAssertEqual(Set(session.keys), ["name", "createdDate", "exportedAt"])
+
+        let awardJSON = try XCTUnwrap((encoded["awards"] as? [[String: Any]])?.first)
+        XCTAssertEqual(Set(awardJSON.keys), ["playerNumber", "division", "dateEarned", "patches"])
+
+        let patchJSON = try XCTUnwrap((awardJSON["patches"] as? [[String: Any]])?.first)
+        XCTAssertEqual(
+            Set(patchJSON.keys),
+            ["name", "awardedAtTime", "fulfilledDate", "optedForRaffle"]
+        )
+
+        let text = try XCTUnwrap(SyncPayload.encode(body(awards: [award])))
+        XCTAssertFalse(text.contains("token"), "the token is added by SyncClient at send time")
+        XCTAssertFalse(text.contains("cost"), "prices are the server's job")
+    }
+
+    func testFulfilledDateSerializesAsExplicitNull() throws {
+        let text = try XCTUnwrap(SyncPayload.encode(body(awards: [
+            SyncAward(playerNumber: "12345", division: "012", dateEarned: "2026-06-02", patches: [patch("Rackless")])
+        ])))
+        XCTAssertTrue(text.contains("\"fulfilledDate\":null"), text)
+    }
+
+    func testSeparateAwardsStaySeparate() throws {
+        let encoded = try json(body(awards: [
+            SyncAward(
+                playerNumber: "12345", division: "012", dateEarned: "2026-06-02",
+                patches: [patch("8-Ball on the Break")]
+            ),
+            SyncAward(
+                playerNumber: "67890", division: "012", dateEarned: "2026-06-09",
+                patches: [patch("9-Ball on the Break")]
+            )
+        ]))
+
+        let awards = try XCTUnwrap(encoded["awards"] as? [[String: Any]])
+        XCTAssertEqual(awards.count, 2)
+        XCTAssertEqual(awards[1]["playerNumber"] as? String, "67890")
+        XCTAssertEqual(awards[1]["dateEarned"] as? String, "2026-06-09")
+    }
+}
+
+/// A stub transport: answers every request through `handler`, recording what was sent so a test
+/// can assert the token travelled in the body.
+final class MockURLProtocol: URLProtocol {
+    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+
+    private static let lock = NSLock()
+    private static var recorded: [URLRequest] = []
+
+    static var requests: [URLRequest] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recorded
+    }
+
+    static func record(_ request: URLRequest) {
+        lock.lock()
+        recorded.append(request)
+        lock.unlock()
+    }
+
+    static func reset() {
+        lock.lock()
+        recorded = []
+        lock.unlock()
+        handler = nil
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        MockURLProtocol.record(request)
+        guard let handler = MockURLProtocol.handler else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+        do {
+            let (response, data) = try handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+/// Covers the three behaviours that are easy to get subtly wrong: the POST answered with a 302
+/// (Apps Script always does this), success carried in the body rather than the status code, and the
+/// token arriving in the body because request headers never reach `doPost`.
+final class SyncClientTests: XCTestCase {
+    private let endpoint = "https://script.google.com/macros/s/test/exec"
+
+    override func setUp() {
+        super.setUp()
+        MockURLProtocol.reset()
+    }
+
+    override func tearDown() {
+        MockURLProtocol.reset()
+        super.tearDown()
+    }
+
+    private func makeClient() -> SyncClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        return SyncClient(endpointURL: endpoint, session: URLSession(configuration: configuration))
+    }
+
+    private func respond(
+        _ request: URLRequest,
+        code: Int,
+        body: String,
+        headers: [String: String]? = nil
+    ) -> (HTTPURLResponse, Data) {
+        let url = request.url ?? URL(string: "https://example.invalid")!
+        let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers)!
+        return (response, Data(body.utf8))
+    }
+
+    /// `URLRequest.httpBody` is often nil inside a `URLProtocol` (the body lives in
+    /// `httpBodyStream`), so read whichever one is present.
+    private func bodyData(of request: URLRequest) -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        let bufferSize = 4096
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
+        defer { buffer.deallocate() }
+        while true {
+            let read = stream.read(buffer, maxLength: bufferSize)
+            if read <= 0 { break }
+            data.append(buffer, count: read)
+        }
+        return data
+    }
+
+    func testFollowsTheRedirectAndReportsSuccess() async throws {
+        MockURLProtocol.handler = { request in
+            if request.url?.host == "script.google.com" {
+                return self.respond(
+                    request,
+                    code: 302,
+                    body: "",
+                    headers: ["Location": "https://script.googleusercontent.com/macros/echo?x=1"]
+                )
+            }
+            return self.respond(request, code: 200, body: #"{"ok":true,"lines":4,"unpriced":["Rackless"]}"#)
+        }
+
+        let result = await makeClient().upload(payload: #"{"schema":1,"syncId":"s1"}"#, token: "tok-123")
+
+        // The 302 carries no body, so success can only come from the redirect target.
+        XCTAssertEqual(result, SyncResult.uploaded(lineCount: 4, unpriced: ["Rackless"]))
+        XCTAssertGreaterThanOrEqual(MockURLProtocol.requests.count, 2, "expected the POST and then the redirected GET")
+        XCTAssertEqual(MockURLProtocol.requests.last?.url?.host, "script.googleusercontent.com")
+
+        let post = try XCTUnwrap(MockURLProtocol.requests.first)
+        XCTAssertEqual(post.httpMethod, "POST")
+        // The token must be in the body: Apps Script's doPost cannot read headers at all.
+        let body = String(data: bodyData(of: post), encoding: .utf8) ?? ""
+        XCTAssertTrue(body.contains("\"token\":\"tok-123\""), "token missing from body: \(body)")
+        XCTAssertTrue(body.contains("\"syncId\":\"s1\""), "payload field lost: \(body)")
+    }
+
+    func testReadsFailureFromTheBodyNotTheStatus() async {
+        MockURLProtocol.handler = { request in
+            self.respond(request, code: 200, body: #"{"ok":false,"error":"unknown_token"}"#)
+        }
+
+        let result = await makeClient().upload(payload: #"{"schema":1}"#, token: "bad")
+
+        XCTAssertEqual(result, SyncResult.rejected(error: "unknown_token", detail: nil))
+    }
+
+    func testTreatsANonJsonAnswerAsUnreachable() async {
+        MockURLProtocol.handler = { request in
+            self.respond(request, code: 200, body: "<!doctype html><html>Sign in</html>")
+        }
+
+        let result = await makeClient().upload(payload: #"{"schema":1}"#, token: "t")
+
+        switch result {
+        case .unreachable:
+            break
+        default:
+            XCTFail("expected unreachable, got \(result)")
+        }
+    }
+
+    func testReportsAnHttpErrorRatherThanCallingItSuccess() async {
+        MockURLProtocol.handler = { request in
+            self.respond(request, code: 500, body: "boom")
+        }
+
+        let result = await makeClient().upload(payload: #"{"schema":1}"#, token: "t")
+
+        switch result {
+        case .unreachable:
+            break
+        default:
+            XCTFail("expected unreachable, got \(result)")
+        }
+    }
+
+    func testRefusesToSendWithoutAURL() async {
+        let result = await SyncClient(endpointURL: "   ").upload(payload: #"{"schema":1}"#, token: "t")
+
+        switch result {
+        case .unreachable:
+            break
+        default:
+            XCTFail("expected unreachable, got \(result)")
+        }
+    }
+}

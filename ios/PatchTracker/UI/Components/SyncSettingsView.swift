@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// A top-bar gear that opens the League Reporting settings sheet, following the
+/// `AboutAction`/`HelpAction` convention. Lives on the Sessions tab, since that is where a
+/// finished session is sent from.
+struct SyncSettingsAction: View {
+    @State private var showingSettings = false
+
+    var body: some View {
+        Button {
+            showingSettings = true
+        } label: {
+            Image(systemName: "gearshape")
+        }
+        .accessibilityLabel("League reporting settings")
+        .sheet(isPresented: $showingSettings) {
+            SyncSettingsView()
+        }
+    }
+}
+
+/// The Report URL and this device's token. Mirrors the Android Settings dialog's "League
+/// Reporting" section, minus the SD-card option that only exists on Android.
+struct SyncSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var endpointURL = SyncSettings.endpointURL
+    @State private var token = SyncSettings.token
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("https://script.google.com/macros/s/…/exec", text: $endpointURL)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("This device's token", text: $token)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("League Reporting")
+                } footer: {
+                    Text("Both come from the league owner. The token identifies this phone to the " +
+                         "league report — one per rep, never a shared one. Leave both blank to keep " +
+                         "everything on this device.")
+                }
+            }
+            .navigationTitle("League Reporting")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        SyncSettings.endpointURL = endpointURL
+                        SyncSettings.token = token
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}

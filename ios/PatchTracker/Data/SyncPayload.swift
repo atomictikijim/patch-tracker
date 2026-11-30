@@ -1,0 +1,161 @@
+import Foundation
+
+/// One patch line in the league-report wire format. Field names are the contract with
+/// `web/apps-script/Code.gs` and match the Android client's `SyncPayload` exactly.
+struct SyncPatch: Codable, Equatable {
+    let name: String
+    let awardedAtTime: Bool
+    let fulfilledDate: String?
+    let optedForRaffle: Bool
+
+    init(name: String, awardedAtTime: Bool, fulfilledDate: String?, optedForRaffle: Bool) {
+        self.name = name
+        self.awardedAtTime = awardedAtTime
+        self.fulfilledDate = fulfilledDate
+        self.optedForRaffle = optedForRaffle
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, awardedAtTime, fulfilledDate, optedForRaffle
+    }
+
+    /// Written out by hand so a nil date serializes as an explicit `null` instead of being
+    /// omitted. The endpoint treats a missing key and `null` identically, but the Android client
+    /// sends `null`, and keeping the two platforms byte-comparable is worth the six lines.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(awardedAtTime, forKey: .awardedAtTime)
+        if let fulfilledDate {
+            try container.encode(fulfilledDate, forKey: .fulfilledDate)
+        } else {
+            try container.encodeNil(forKey: .fulfilledDate)
+        }
+        try container.encode(optedForRaffle, forKey: .optedForRaffle)
+    }
+}
+
+/// One award entry (a player earning one or more patches on a date, in a division), flattened for
+/// upload. `playerNumber`/`division` are trimmed, matching the Android payload.
+struct SyncAward: Codable, Equatable {
+    let playerNumber: String
+    let division: String
+    let dateEarned: String
+    let patches: [SyncPatch]
+}
+
+struct SyncSessionInfo: Codable, Equatable {
+    let name: String
+    let createdDate: String
+    let exportedAt: String
+}
+
+/// The whole upload body. Deliberately carries no player names, phone numbers, emails, photos or
+/// prices: the league already has the roster, player number plus division identify a player for
+/// reporting, and the server prices each line at report time so a stale phone cannot
+/// under-report spend. The token is added by `SyncClient` at send time, never stored here.
+struct SyncPayloadBody: Codable, Equatable {
+    let schema: Int
+    let syncId: String
+    let platform: String
+    let appVersionName: String
+    let appVersionCode: Int
+    let session: SyncSessionInfo
+    let awards: [SyncAward]
+}
+
+/// Builds the JSON body the league reporting endpoint accepts — the iOS counterpart of the
+/// Android `SyncPayload`, and the same contract (see `web/apps-script/README.md`).
+enum SyncPayload {
+    /// Bumped in lockstep with the Android client and `SUPPORTED_SCHEMA` in `Code.gs`.
+    static let schema = 1
+    static let platform = "ios"
+
+    /// Pure builder, taking already-resolved values (ISO dates, trimmed identifiers) so the wire
+    /// format can be unit-tested without a SwiftData `ModelContainer` — the same split as
+    /// `SessionBackup.buildData`/`resolve`.
+    static func makeBody(
+        syncId: String,
+        sessionName: String,
+        createdDate: String,
+        exportedAt: String,
+        appVersionName: String,
+        appVersionCode: Int,
+        awards: [SyncAward]
+    ) -> SyncPayloadBody {
+        SyncPayloadBody(
+            schema: schema,
+            syncId: syncId,
+            platform: platform,
+            appVersionName: appVersionName,
+            appVersionCode: appVersionCode,
+            session: SyncSessionInfo(name: sessionName, createdDate: createdDate, exportedAt: exportedAt),
+            awards: awards
+        )
+    }
+
+    static func encode(_ body: SyncPayloadBody) -> String? {
+        guard let data = try? JSONEncoder().encode(body) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// The upload body for a session, ready to be written to disk at export time. Built from the
+    /// same live award events the `.zip` backup is written from, so an upload and an exported
+    /// file can never disagree about what was given out.
+    static func build(for session: Session, syncId: String, exportedAt: Date = DateOnly.today()) -> String? {
+        encode(
+            makeBody(
+                syncId: syncId,
+                sessionName: session.name,
+                createdDate: DateOnly.isoString(session.createdDate),
+                exportedAt: DateOnly.isoString(exportedAt),
+                appVersionName: appVersionName,
+                appVersionCode: appVersionCode,
+                awards: awards(for: session)
+            )
+        )
+    }
+
+    /// Flattens a session's award events into the upload's award list. Sorted by date, then player
+    /// number, then division — and patches by name — so the same session always serializes the
+    /// same way, which keeps a retried upload's line order (and therefore the server's row keys)
+    /// stable.
+    static func awards(for session: Session) -> [SyncAward] {
+        session.events
+            .sorted { lhs, rhs in
+                if lhs.dateEarned != rhs.dateEarned { return lhs.dateEarned < rhs.dateEarned }
+                let left = lhs.player?.playerNumber ?? ""
+                let right = rhs.player?.playerNumber ?? ""
+                if left != right { return left < right }
+                return lhs.division < rhs.division
+            }
+            .map { event in
+                SyncAward(
+                    playerNumber: (event.player?.playerNumber ?? "").trimmingCharacters(in: .whitespaces),
+                    division: event.division.trimmingCharacters(in: .whitespaces),
+                    dateEarned: DateOnly.isoString(event.dateEarned),
+                    patches: event.lines
+                        .sorted { ($0.patchType?.name ?? "") < ($1.patchType?.name ?? "") }
+                        .compactMap { line in
+                            guard let name = line.patchType?.name, !name.isEmpty else { return nil }
+                            return SyncPatch(
+                                name: name,
+                                awardedAtTime: line.awardedAtTime,
+                                fulfilledDate: line.fulfilledDate.map(DateOnly.isoString),
+                                optedForRaffle: line.optedForRaffle
+                            )
+                        }
+                )
+            }
+            // An entry with no patch lines reports nothing; the endpoint skips those too.
+            .filter { !$0.patches.isEmpty }
+    }
+
+    static var appVersionName: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    }
+
+    static var appVersionCode: Int {
+        Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
+    }
+}

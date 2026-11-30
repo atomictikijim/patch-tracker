@@ -21,8 +21,8 @@ struct ZipDocument: FileDocument {
 }
 
 /// Session management: rename, set current, clear awards, export/finalize (with owed-patch
-/// carry-forward into the current session), and delete. Ported from the Android
-/// `SessionDetailScreen`.
+/// carry-forward into the current session), sync to the league report, and delete. Ported from
+/// the Android `SessionDetailScreen`.
 struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -38,6 +38,9 @@ struct SessionDetailView: View {
     @State private var showingExportBlocked = false
     @State private var exportDocument: ZipDocument?
     @State private var showingExporter = false
+    @State private var hasPendingUpload = false
+    @State private var isSyncing = false
+    @State private var syncMessage: String?
 
     // Exporting carries this session's still-owed patches into the app's current session. That
     // needs a *different* current session to move them into — if this session is itself the
@@ -47,6 +50,8 @@ struct SessionDetailView: View {
     }
 
     private var awardCount: Int { session.events.count }
+
+    private var syncConfigured: Bool { SyncSettings.isConfigured }
 
     var body: some View {
         List {
@@ -77,9 +82,37 @@ struct SessionDetailView: View {
                 }
                 .disabled(awardCount == 0)
             }
+
+            if session.isFinalized {
+                Section {
+                    Button {
+                        Task { await syncNow() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isSyncing {
+                                ProgressView().controlSize(.small)
+                                Text("Uploading…")
+                            } else {
+                                Text(hasPendingUpload ? "Sync now" : "Nothing to sync")
+                            }
+                        }
+                    }
+                    .disabled(!hasPendingUpload || isSyncing || !syncConfigured)
+
+                    if let syncMessage {
+                        Text(syncMessage)
+                            .font(.footnote)
+                    }
+                } header: {
+                    Text("League Report")
+                } footer: {
+                    Text(syncFooter)
+                }
+            }
         }
         .navigationTitle(session.name)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { refreshPendingUpload() }
         .toolbar {
             if !session.isFinalized {
                 ToolbarItem(placement: .primaryAction) {
@@ -135,7 +168,7 @@ struct SessionDetailView: View {
             contentType: .zip,
             defaultFilename: "PatchTracker_\(session.name)_\(DateOnly.isoString(DateOnly.today()))"
         ) { result in
-            if case .success = result { finalizeAfterExport() }
+            if case .success = result { prepareUploadThenFinalize() }
             exportDocument = nil
         }
     }
@@ -171,6 +204,27 @@ struct SessionDetailView: View {
         showingExporter = true
     }
 
+    /// Keeps the league upload body for when the rep taps Sync now, then finalizes.
+    ///
+    /// The body has to be built *here*, before `finalizeAfterExport` runs: finalizing deletes this
+    /// session's awarded lines (only the still-owed ones carry into the next session), so the
+    /// award events read below are the last complete copy. Only the first export writes it —
+    /// re-exporting an already-finalized session would otherwise replace a waiting upload with the
+    /// few carried-over lines that remain.
+    private func prepareUploadThenFinalize() {
+        let syncId = session.syncId ?? UUID().uuidString
+        let payload = session.isFinalized ? nil : SyncPayload.build(for: session, syncId: syncId)
+
+        finalizeAfterExport()
+
+        if let payload {
+            session.syncId = syncId
+            try? context.save()
+            PendingSync.save(payload, syncId: syncId)
+            refreshPendingUpload()
+        }
+    }
+
     /// The backup already holds the full record (owed + awarded); now clear the awarded lines and
     /// carry the owed ones into the current session, then lock this session. Unlike the Android
     /// finalize call (fire-and-forget from a ViewModel `Job`), `SessionFinalize.apply` is a plain
@@ -180,6 +234,64 @@ struct SessionDetailView: View {
         SessionFinalize.apply(session: session, target: carryTarget, context: context)
         let referenced = Set((try? context.fetch(FetchDescriptor<PatchAwardEvent>()))?.compactMap(\.photoPath) ?? [])
         PhotoStorage.cleanUpOrphanedAwardPhotos(referencedFileNames: referenced)
+    }
+
+    private func refreshPendingUpload() {
+        guard let syncId = session.syncId else {
+            hasPendingUpload = false
+            return
+        }
+        hasPendingUpload = PendingSync.exists(syncId: syncId)
+    }
+
+    private var syncFooter: String {
+        if !syncConfigured {
+            return "Add the league's report URL and your token under League Reporting (the gear on the Sessions tab) first."
+        }
+        if hasPendingUpload {
+            return "Sends this session's patch lines to the league report. Safe to retry — a repeat replaces this session instead of adding a second copy."
+        }
+        // Also covers a session finalized before reporting existed, which has no waiting body —
+        // so this must not claim it was uploaded.
+        return "Nothing left to send for this session: it has already been uploaded, or it was finalized before reporting was set up."
+    }
+
+    /// Uploads the waiting body and clears it only on success, so a failed attempt can be retried.
+    @MainActor
+    private func syncNow() async {
+        guard let syncId = session.syncId, let payload = PendingSync.load(syncId: syncId) else {
+            hasPendingUpload = false
+            syncMessage = "Nothing left to upload for this session."
+            return
+        }
+
+        isSyncing = true
+        syncMessage = nil
+
+        let result = await SyncClient(endpointURL: SyncSettings.endpointURL)
+            .upload(payload: payload, token: SyncSettings.token)
+
+        switch result {
+        case .uploaded(let lineCount, let unpriced):
+            PendingSync.clear(syncId: syncId)
+            hasPendingUpload = false
+            var message: String
+            if lineCount == 1 {
+                message = "Uploaded 1 patch line."
+            } else {
+                message = "Uploaded \(lineCount) patch lines."
+            }
+            if !unpriced.isEmpty {
+                message += " No price set yet for: \(unpriced.joined(separator: ", "))."
+            }
+            syncMessage = message
+        case .rejected(let error, _):
+            syncMessage = "The league report rejected this upload (\(error))."
+        case .unreachable(let message):
+            syncMessage = "Couldn't reach the league report: \(message)"
+        }
+
+        isSyncing = false
     }
 
     private func handleDeleteTap() {
@@ -193,6 +305,7 @@ struct SessionDetailView: View {
     }
 
     private func deleteSession() {
+        if let syncId = session.syncId { PendingSync.clear(syncId: syncId) }
         context.delete(session)
         try? context.save()
         dismiss()

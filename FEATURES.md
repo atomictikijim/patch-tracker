@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.15 · last updated 2026-11-30
+Version 0.1.16 · last updated 2026-11-30
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
@@ -294,7 +294,8 @@ the next session first — otherwise the owed patches would have nowhere to go.
 ### Syncing to the league report
 
 If the league owner has set up the online report and given this phone a token, a
-**finalized** session's screen shows a **Sync now** button.
+**finalized** session's screen shows a **Sync now** button — the same on Android
+and on iPhone/iPad.
 
 - **Exporting prepares the upload.** Exporting a session also gets its upload
   ready, so you can export now and sync later. The prepared upload waits on the
@@ -318,7 +319,8 @@ If the report URL and token aren't set, everything stays on the device.
 
 ## Settings
 
-The **gear icon** on the Patches tab opens Settings:
+The **gear icon** opens Settings — on Android it's on the Patches tab, on
+iPhone/iPad it's on the Sessions tab:
 
 - **Store new award photos on SD card** — when the device has a removable SD
   card, this switch sends newly captured/edited award photos there instead of
@@ -339,6 +341,8 @@ The **gear icon** on the Patches tab opens Settings:
 
 ## Data & backups
 
-- All data lives on the device.
+- All data lives on the device unless a report URL and token are set and you tap
+  **Sync now** (see "Syncing to the league report" above) — nothing is ever
+  uploaded on its own.
 - The only backup/restore path is per-session **Export** and **Review** described
   above. Exporting a session is how you preserve a completed round.
