@@ -21,9 +21,11 @@ enum SyncResult: Equatable {
 ///  2. success has to be read from the body's `ok` field, because the endpoint always answers
 ///     HTTP 200 and cannot set a status code;
 ///  3. a POST is answered with a 302 to a one-time `script.googleusercontent.com` URL that serves
-///     the body over GET. `URLSession` follows that by itself (and, per RFC 9110, turns the
-///     follow-up into a GET without the body), so unlike the Android `HttpURLConnection` client
-///     there is nothing to walk by hand here — the request that finally answers carries the body.
+///     the body over GET. That hop is walked here by hand, the same shape as the Android client:
+///     URLSession's automatic following works on Apple platforms but is invisible to a test and
+///     is not implemented the same way by other Foundation builds, whereas an explicit walk is
+///     verifiable — and if a platform does follow the redirect anyway, the loop simply sees the
+///     200 and parses it.
 struct SyncClient {
     let endpointURL: String
     private let session: URLSession
@@ -37,38 +39,58 @@ struct SyncClient {
 
     func upload(payload: String, token: String) async -> SyncResult {
         let trimmedURL = endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedURL.isEmpty else { return .unreachable("No reporting URL is set") }
+        guard !trimmedURL.isEmpty else { return .unreachable(message: "No reporting URL is set") }
         guard let url = URL(string: trimmedURL) else {
-            return .unreachable("The reporting URL isn't a valid address")
+            return .unreachable(message: "The reporting URL isn't a valid address")
         }
         let scheme = url.scheme?.lowercased() ?? ""
         guard scheme == "https" || scheme == "http" else {
-            return .unreachable("The reporting URL must start with https://")
+            return .unreachable(message: "The reporting URL must start with https://")
         }
         // The token is added here rather than in SyncPayload so the copy waiting on disk holds no
         // secret. An unparseable pending file is not a network problem, hence its own message.
         guard let body = Self.addingToken(to: payload, token: token) else {
-            return .unreachable("Saved upload is not valid JSON")
+            return .unreachable(message: "Saved upload is not valid JSON")
         }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 20
+        request.timeoutInterval = Self.timeout
         request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpBody = body
 
         do {
-            let (data, response) = try await session.data(for: request)
+            var (data, response) = try await session.data(for: request, delegate: Self.redirectBlocker)
+            var hops = 0
+            while let http = response as? HTTPURLResponse, (300...308).contains(http.statusCode) {
+                guard hops < Self.maxRedirects else {
+                    return .unreachable(
+                        message: "The endpoint redirected more than \(Self.maxRedirects) times"
+                    )
+                }
+                guard let location = http.value(forHTTPHeaderField: "Location"),
+                      let next = URL(string: location, relativeTo: http.url) else {
+                    return .unreachable(message: "The endpoint redirected without a Location")
+                }
+                // Apps Script's one-time URL serves the answer over GET, so this hop has no body.
+                var hop = URLRequest(url: next.absoluteURL)
+                hop.httpMethod = "GET"
+                hop.timeoutInterval = Self.timeout
+                hop.setValue("application/json", forHTTPHeaderField: "Accept")
+                (data, response) = try await session.data(for: hop, delegate: Self.redirectBlocker)
+                hops += 1
+            }
+
             guard let http = response as? HTTPURLResponse else {
-                return .unreachable("Unexpected response from the reporting endpoint")
+                return .unreachable(message: "Unexpected response from the reporting endpoint")
             }
             guard (200...299).contains(http.statusCode) else {
-                return .unreachable("HTTP \(http.statusCode) from the reporting endpoint")
+                return .unreachable(message: "HTTP \(http.statusCode) from the reporting endpoint")
             }
             return Self.parse(data)
         } catch {
-            return .unreachable(Self.message(for: error))
+            return .unreachable(message: Self.message(for: error))
         }
     }
 
@@ -85,8 +107,8 @@ struct SyncClient {
     private static func parse(_ data: Data) -> SyncResult {
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             return .unreachable(
-                "The endpoint did not return JSON — check the /exec URL and that the deployment " +
-                "grants access to anyone"
+                message: "The endpoint did not return JSON — check the /exec URL and that the deployment " +
+                    "grants access to anyone"
             )
         }
 
@@ -100,6 +122,26 @@ struct SyncClient {
         let unpriced = object["unpriced"] as? [String] ?? []
         return .uploaded(lineCount: lineCount, unpriced: unpriced)
     }
+
+    // MARK: - Redirects
+
+    /// Stops `URLSession` following a redirect on its own so `upload` can walk the hop explicitly
+    /// and refuse a loop. Returning nil hands the 3xx response back unchanged.
+    private final class RedirectBlocker: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest,
+            completionHandler: @escaping (URLRequest?) -> Void
+        ) {
+            completionHandler(nil)
+        }
+    }
+
+    private static let redirectBlocker = RedirectBlocker()
+    private static let maxRedirects = 3
+    private static let timeout: TimeInterval = 20
 
     private static func message(for error: Error) -> String {
         guard let urlError = error as? URLError else { return error.localizedDescription }

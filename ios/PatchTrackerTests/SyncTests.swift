@@ -249,6 +249,7 @@ final class SyncClientTests: XCTestCase {
         XCTAssertEqual(result, SyncResult.uploaded(lineCount: 4, unpriced: ["Rackless"]))
         XCTAssertGreaterThanOrEqual(MockURLProtocol.requests.count, 2, "expected the POST and then the redirected GET")
         XCTAssertEqual(MockURLProtocol.requests.last?.url?.host, "script.googleusercontent.com")
+        XCTAssertEqual(MockURLProtocol.requests.last?.httpMethod, "GET", "the one-time URL is fetched, not posted to")
 
         let post = try XCTUnwrap(MockURLProtocol.requests.first)
         XCTAssertEqual(post.httpMethod, "POST")
@@ -293,6 +294,26 @@ final class SyncClientTests: XCTestCase {
         switch result {
         case .unreachable:
             break
+        default:
+            XCTFail("expected unreachable, got \(result)")
+        }
+    }
+
+    func testGivesUpOnARedirectLoop() async {
+        MockURLProtocol.handler = { request in
+            self.respond(
+                request,
+                code: 302,
+                body: "",
+                headers: ["Location": "https://script.google.com/macros/s/test/exec"]
+            )
+        }
+
+        let result = await makeClient().upload(payload: #"{"schema":1}"#, token: "t")
+
+        switch result {
+        case .unreachable(let message):
+            XCTAssertTrue(message.contains("redirected"), message)
         default:
             XCTFail("expected unreachable, got \(result)")
         }
