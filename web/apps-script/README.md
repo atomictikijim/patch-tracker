@@ -195,6 +195,28 @@ line tells you how many duplicate groups are waiting.
 - One token per rep, **never a shared league token** — rows must be attributable, and one rep's
   resend must not be able to touch another's data.
 
+## Checks that run without a Google account
+
+Two Node scripts — no deployment, no Google login:
+
+```bash
+node web/apps-script/Code.test.js        # the endpoint itself: validation, rows, report maths
+node web/apps-script/verify-clients.js   # the two phone clients' real payloads, end to end
+```
+
+`Code.test.js` loads `Code.gs` into a `vm` with the Google globals stubbed (that sandbox lives in
+`harness.js`, shared with the second script), so it can check validation, the idempotent re-send,
+the report arithmetic, duplicates, voids and the per-rep tabs. `verify-clients.js` takes the dumps
+in `fixtures/` — produced by the shipping serializers, not retyped here — and pushes them through
+the same `Code.gs`: both are accepted, what lands in `Lines` and `Report` is asserted, a re-send
+replaces rather than doubles, and a cross-rep duplicate is voided by the `rowKey` a client actually
+produced.
+
+`fixtures/android-payload.json` came from the Android `SyncPayload.build`;
+`fixtures/ios-payload.json` from `SyncPayload.makeBody` + `SyncPayload.awards(for:)` compiled
+straight from the iOS source. Regenerate them whenever a payload field changes (how, is recorded at
+the top of `verify-clients.js`) — otherwise the check is testing last week's clients.
+
 ## Response reference
 
 | `ok` | `error` | Meaning |
@@ -226,6 +248,9 @@ line tells you how many duplicate groups are waiting.
 
 ## Next steps (not built)
 
-1. App-side `SyncClient` (Android `HttpURLConnection`, iOS `URLSession`) — token in body, follow
-   the 302, check `ok`.
+1. ~~App-side `SyncClient`~~ — built on both platforms (Android `HttpURLConnection`, iOS
+   `URLSession`): token in the body, the 302 followed, `ok` checked, reachable from **Sync now** on
+   a finalized session.
 2. A per-player statement, once the league wants one.
+3. Deploy this pilot for real and run one export → **Sync now** from each phone. Everything above
+   is verified offline; nothing has yet touched a live deployment.
