@@ -56,6 +56,10 @@ var SUPPORTED_SCHEMA = 1;
 // dollars. Change this format for a non-dollar league.
 var CURRENCY_FORMAT = '"$"#,##0.00';
 
+// Records the per-rep tabs this script created, so a refresh can clean up its own tabs while
+// never touching one the owner made. Script properties, not a sheet, so it can't be edited away.
+var REP_TABS_PROPERTY = 'patchTrackerRepTabs';
+
 // Pre-fills the phone tester page. This is the single source of the test payload — there is no
 // second copy checked in, so it cannot drift.
 var FIXTURE_JSON = {
@@ -127,7 +131,7 @@ function initSheet() {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Patch Tracker')
-    .addItem('Refresh report', 'refreshReport')
+    .addItem('Refresh reports', 'refreshReport')
     .addToUi();
 }
 
@@ -449,6 +453,7 @@ function refreshReport() {
   var voids = readVoids_();
   var groups = {};
   var duplicateGroups = {};
+  var byRepDivision = {};
 
   for (var r = 1; r < values.length; r++) {
     var row = values[r];
@@ -501,6 +506,31 @@ function refreshReport() {
       group.cents += unit;
       group.units[unit] = true;
     }
+
+    // The same numbers again, scoped to one rep and one division, for that rep's own tab.
+    var bucketKey = JSON.stringify([String(row[col.reporterId]), String(row[col.division])]);
+    var bucket = byRepDivision[bucketKey];
+    if (!bucket) {
+      bucket = byRepDivision[bucketKey] = {
+        reporterId: String(row[col.reporterId]),
+        division: String(row[col.division]),
+        cells: {}
+      };
+    }
+    var cellKey = JSON.stringify([sessionKey, patchName]);
+    var cell = bucket.cells[cellKey];
+    if (!cell) {
+      cell = bucket.cells[cellKey] = {
+        sessionKey: sessionKey,
+        patchName: patchName,
+        issued: 0,
+        cents: 0,
+        unpriced: 0
+      };
+    }
+    cell.issued++;
+    if (unit === null) cell.unpriced++;
+    else cell.cents += unit;
   }
 
   var detail = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) {
@@ -526,8 +556,10 @@ function refreshReport() {
       compare_(a.reporterId, b.reporterId);
   });
 
+  var names = reporterNames_();
   writeReport_(detail, flagged.length);
-  writeDuplicates_(duplicateLines, reporterNames_());
+  writeDuplicates_(duplicateLines, names);
+  writeRepTabs_(byRepDivision, names);
 }
 
 function writeReport_(detail, duplicateCount) {
@@ -655,6 +687,125 @@ function reporterNames_() {
 
 function compare_(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * One tab per (rep, division), so each rep can see what they personally gave out without reading
+ * the whole league. Created on demand; a refresh removes tabs this script created that no longer
+ * have anything to show, and never touches a tab it did not make.
+ */
+function writeRepTabs_(byRepDivision, names) {
+  var ss = spreadsheet_();
+  var previous = generatedRepTabs_();
+  var used = {};
+  var current = [];
+
+  var buckets = Object.keys(byRepDivision).map(function (k) { return byRepDivision[k]; });
+  buckets.sort(function (a, b) {
+    return compare_(reporterLabel_(a.reporterId, names), reporterLabel_(b.reporterId, names)) ||
+      compare_(a.division, b.division);
+  });
+
+  buckets.forEach(function (bucket) {
+    var tabName = repTabName_(bucket, names, used);
+    if (current.indexOf(tabName) === -1) current.push(tabName);
+    var sh = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
+    writeRepTab_(sh, bucket, names);
+  });
+
+  previous.forEach(function (name) {
+    if (current.indexOf(name) !== -1) return;
+    var sh = ss.getSheetByName(name);
+    if (sh) ss.deleteSheet(sh);
+  });
+
+  PropertiesService.getScriptProperties()
+    .setProperty(REP_TABS_PROPERTY, JSON.stringify(current));
+}
+
+function writeRepTab_(sh, bucket, names) {
+  var rows = Object.keys(bucket.cells)
+    .map(function (k) { return bucket.cells[k]; })
+    .sort(function (a, b) {
+      return compare_(a.sessionKey, b.sessionKey) || compare_(a.patchName, b.patchName);
+    });
+
+  var width = 5;
+  var out = [
+    [reporterLabel_(bucket.reporterId, names) + ' · ' + (bucket.division || 'no division'), '', '', '', ''],
+    [
+      'Refreshed ' + new Date().toISOString() +
+        ' · patches given out · raffle, still-owed and voided lines excluded',
+      '', '', '', ''
+    ],
+    ['', '', '', '', ''],
+    ['Session', 'Patch type', 'Issued', 'Cost', 'Unpriced']
+  ];
+
+  var total = { issued: 0, cents: 0, unpriced: 0 };
+  rows.forEach(function (row) {
+    out.push([row.sessionKey, row.patchName, row.issued, row.cents / 100, row.unpriced || '']);
+    total.issued += row.issued;
+    total.cents += row.cents;
+    total.unpriced += row.unpriced;
+  });
+
+  if (!rows.length) out.push(['Nothing given out yet.', '', '', '', '']);
+  out.push(['', '', '', '', '']);
+  out.push(['Total', '', total.issued, total.cents / 100, total.unpriced || '']);
+
+  sh.clearContents();
+  sh.getRange(1, 1, out.length, width).setValues(out);
+  sh.getRange(1, 1, 1, width).setFontWeight('bold');
+  sh.getRange(4, 1, 1, width).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (rows.length) sh.getRange(5, 4, rows.length, 1).setNumberFormat(CURRENCY_FORMAT);
+}
+
+/** "Dana · 012", sanitized for Sheets' tab-name rules and de-duplicated across reps. */
+function repTabName_(bucket, names, used) {
+  var base = sanitizeTabName_(
+    reporterLabel_(bucket.reporterId, names) + ' · ' + (bucket.division || 'no division')
+  );
+  var claim = bucket.reporterId + '|' + bucket.division;
+  var name = base;
+
+  // Two reps can share a display name; fall back to the id rather than merging their tabs.
+  if (used[name] && used[name] !== claim) {
+    name = sanitizeTabName_(base + ' (' + bucket.reporterId + ')');
+  }
+  var n = 2;
+  while (used[name] && used[name] !== claim) {
+    name = sanitizeTabName_(base + ' (' + n + ')');
+    n++;
+  }
+
+  used[name] = claim;
+  return name;
+}
+
+function sanitizeTabName_(name) {
+  var cleaned = String(name)
+    .replace(/[:\\/?*\[\]]/g, '-')
+    .replace(/'/g, '')
+    .trim();
+  if (!cleaned) cleaned = 'Rep';
+  return cleaned.slice(0, 90); // Sheets caps tab names at 100 characters
+}
+
+function reporterLabel_(reporterId, names) {
+  return names[reporterId] || reporterId;
+}
+
+function generatedRepTabs_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(REP_TABS_PROPERTY);
+  if (!raw) return [];
+  try {
+    var parsed = JSON.parse(raw);
+    return Object.prototype.toString.call(parsed) === '[object Array]' ? parsed : [];
+  } catch (_) {
+    return [];
+  }
 }
 
 /** patchName -> [{ unitCostCents, effectiveFrom }], keyed by normalized name. */

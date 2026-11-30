@@ -84,6 +84,37 @@ list, not an error.
 | `Report` | **Generated** by `refreshReport()`. Don't hand-edit — it is rewritten on every upload. |
 | `Duplicates` | **Generated.** Same player, patch, division and date reported by two different reps in one session — one row per involved line, with the `rowKey` to void. |
 
+## One tab per rep and division
+
+The league-wide Report answers "what did the league spend". A rep asking "what did *I* give out in
+my division" shouldn't have to filter it, so each rep gets a tab per division they record, named
+like `Dana · 012`:
+
+```
+Dana · 012
+Refreshed 2026-07-21T18:04:11Z · patches given out · raffle, still-owed and voided lines excluded
+
+Session      Patch type            Issued  Cost     Unpriced
+summer 2026  8-Ball on the Break   3       $15.00
+summer 2026  9-Ball on the Break   1       $3.00
+summer 2026  Mini Slam             1       $5.00    1
+Total                               5       $23.00   1
+```
+
+One row per patch type per session, so a rep who covers several sessions sees them stacked, and
+the same three exclusions apply as everywhere else: raffle lines, still-owed lines and anything
+voided in `Voids` are not "given out". Cost uses the same per-line effective price as the Report,
+so the numbers agree.
+
+Tabs are created on the first upload that includes that rep and division, and **removed on refresh
+when they have nothing left to show** (e.g. every line voided). The script remembers only the names
+it created, in script properties, so it can clean up after itself without ever deleting a tab you
+made. Two reps who share a display name get the rep id appended rather than sharing a tab:
+`Dana · 012 (rep-9e8f7a6b)`.
+
+Character limits apply to tab names — `: \ / ? * [ ]` are replaced with `-` and long names are
+truncated — so a rep called `Dana/2` still gets a usable tab.
+
 ### Why `Voids` is a separate tab
 
 An upload **rewrites** `Sessions` and `Lines` for that reporter's `syncId`. A `voided` column
@@ -93,9 +124,9 @@ that drives money.
 
 ## The Report tab
 
-Rewritten automatically after each upload, and on demand via **Patch Tracker → Refresh report**
+Rewritten automatically after each upload, and on demand via **Patch Tracker → Refresh reports**
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
-That one menu item rewrites both the Report and the Duplicates tabs.
+That one menu item rewrites the Report, the Duplicates tab and every per-rep tab.
 
 It has two blocks:
 

@@ -175,8 +175,8 @@ subtraction.
 
 The pilot in `web/apps-script/` already produces the count-and-cost core of #1–#2 (issued and
 cost by session and patch type, with per-session subtotals), the unpriced task list and #7 (the
-possible-duplicates view, which lists the candidate lines and leaves the void to the owner). The
-division/team/player views and CSV export are still to build.
+possible-duplicates view, which lists the candidate lines and leaves the void to the owner). The league-wide division/team/player views (#3–#5) and CSV export are still to build; the per-rep
+tabs answer #3 one rep at a time.
 
 ---
 
@@ -235,6 +235,10 @@ Whichever is chosen, **the apps do not change** — they know one URL and one to
 | `Voids` | `rowKey` (`reporterId\|syncId\|lineIndex`), `voidedAt`, `voidedBy`, `note` — excludes a line from cost without deleting it |
 | `Duplicates` | **Generated**: same player, patch, division and date reported by two different reps in one session, one row per involved line with its `rowKey` so the owner can void the extra |
 | `Report` | **Generated** by `refreshReport()`: issued counts and cost by session and patch type, plus per-session subtotals. Rewritten on upload and from a menu item; never hand-edited. |
+
+Plus **one generated tab per (rep, division)**, named `Rep Name · 012`, totalling what that rep
+gave out for that division by patch type and session. Created on demand and removed on refresh when
+empty, so the tab count follows the league's shape rather than growing forever.
 
 `Lines` is one row per patch line (not per award) so aggregates are plain formulas/pivots. At
 roughly 20 sessions × a few hundred lines per year, this stays trivially small for a decade.

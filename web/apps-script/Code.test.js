@@ -100,13 +100,16 @@ function makeSandbox() {
   const sheets = new Map();
   const logs = [];
 
+  const properties = new Map();
+
   const spreadsheet = {
     getSheetByName: (name) => sheets.get(name) || null,
     insertSheet: (name) => {
       const sh = new FakeSheet(name);
       sheets.set(name, sh);
       return sh;
-    }
+    },
+    deleteSheet: (sh) => { sheets.delete(sh.name); }
   };
 
   const sandbox = {
@@ -117,6 +120,12 @@ function makeSandbox() {
     SpreadsheetApp: {
       getActive: () => spreadsheet,
       openById: () => spreadsheet
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (key) => (properties.has(key) ? properties.get(key) : null),
+        setProperty: (key, value) => { properties.set(key, String(value)); }
+      })
     },
     LockService: {
       getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
@@ -189,6 +198,12 @@ function totalRow(env) {
 
 function priceRow(env, patchName, cents, effectiveFrom) {
   env.sheets.get('Prices').appendRow([patchName, cents, effectiveFrom || '']);
+}
+
+/** A generated per-rep tab's rows, or undefined when the tab does not exist. */
+function repTab(env, repName, division) {
+  const sh = env.sheets.get(repName + ' · ' + division);
+  return sh ? sh.rows : undefined;
 }
 
 function voidRow(env, rowKey) {
@@ -575,6 +590,75 @@ test('voiding the extra line clears the duplicate', () => {
 
   // And the voided lines are out of the cost report too.
   assert.strictEqual(rowsOf(fresh.env, 'Report').some((r) => String(r[0]) === 'Total' && r[2] === 6), false);
+});
+
+// --- Per-rep, per-division tabs ---------------------------------------------------------------
+
+test('gives every rep and division its own tab totalling what they gave out', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  priceRow(fresh.env, '8-Ball on the Break', 500);
+  priceRow(fresh.env, '9-Ball on the Break', 300);
+  fresh.env.refreshReport();
+
+  const rows = repTab(fresh.env, 'Test Rep', '012');
+  assert.ok(rows, 'missing the "Test Rep · 012" tab');
+  assert.ok(String(rows[0][0]).startsWith('Test Rep'), 'tab is titled with the rep');
+
+  const eight = rows.find((r) => String(r[1]) === '8-Ball on the Break');
+  assert.strictEqual(String(eight[0]), 'summer 2026', 'grouped by session');
+  assert.strictEqual(eight[2], 1, 'issued count');
+  assert.strictEqual(eight[3], 5, 'cost');
+
+  const names = rows.map((r) => String(r[1]));
+  assert.ok(names.includes('9-Ball on the Break'));
+  assert.ok(!names.includes('Mini Slam'), 'a still-owed patch is not given out');
+  assert.ok(!names.includes('Rackless'), 'a raffle line is not given out');
+
+  const total = rows.find((r) => String(r[0]) === 'Total');
+  assert.strictEqual(total[2], 2);
+  assert.strictEqual(total[3], 8);
+});
+
+test('keeps each division in its own tab', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards[1].division = '013';
+  post(fresh.env, payload);
+
+  const first = repTab(fresh.env, 'Test Rep', '012');
+  const second = repTab(fresh.env, 'Test Rep', '013');
+  assert.ok(first && second, 'expected one tab per division');
+
+  assert.ok(first.some((r) => String(r[1]) === '8-Ball on the Break'));
+  assert.ok(second.some((r) => String(r[1]) === '9-Ball on the Break'));
+  assert.ok(!first.some((r) => String(r[1]) === '9-Ball on the Break'), 'no bleed between tabs');
+});
+
+test('drops a generated tab once it has nothing left to show', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards[1].division = '013';
+  post(fresh.env, payload);
+  assert.ok(repTab(fresh.env, 'Test Rep', '013'), 'precondition: tab exists');
+
+  // The only issued line in 013 is the 9-Ball; void it.
+  const line = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === '9-Ball on the Break');
+  voidRow(fresh.env, String(line[11]));
+  fresh.env.refreshReport();
+
+  assert.strictEqual(repTab(fresh.env, 'Test Rep', '013'), undefined, 'empty tab removed');
+  assert.ok(repTab(fresh.env, 'Test Rep', '012'), 'the tab that still has data is kept');
+});
+
+test('never removes the fixed tabs when cleaning up', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+  fresh.env.refreshReport();
+  fresh.env.refreshReport();
+
+  ['Devices', 'Sessions', 'Lines', 'Prices', 'SessionMap', 'Voids', 'Report', 'Duplicates']
+    .forEach((name) => assert.ok(fresh.env.sheets.get(name), 'missing tab ' + name));
 });
 
 // --- Summary ---------------------------------------------------------------------------------
