@@ -47,6 +47,54 @@ workflows:
         recipients:
           - atomictikijim@gmail.com
 
+  android-instrumented-tests:
+    name: Android Instrumented Tests (emulator)
+    instance_type: linux_x2
+    max_build_duration: 40
+    environment:
+      vars:
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dorg.gradle.parallel=true -Dorg.gradle.daemon=true"
+    scripts:
+      # The only place app/src/androidTest actually runs: Migration13To14Test (the 13→14 schema
+      # upgrade) and ExampleInstrumentedTest. Codemagic's Linux machines ship an Android emulator
+      # and a single AVD named "emulator"; macOS machines cannot run one (no nested
+      # virtualization), so this workflow stays on Linux.
+      - name: Launch emulator
+        script: |
+          set -e
+          # Neither the emulator binary nor adb is on PATH on every image, and the emulator moved
+          # out of $ANDROID_HOME/tools years ago, so resolve it before launching.
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          command -v emulator >/dev/null 2>&1 || export PATH="$ANDROID_SDK_ROOT/emulator:$ANDROID_SDK_ROOT/tools:$PATH"
+          emulator -list-avds
+          nohup emulator -avd emulator -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator-boot.log 2>&1 &
+          adb wait-for-device
+          # adb wait-for-device returns as soon as the device answers on the socket, long before
+          # Android has booted - installing the test APK before sys.boot_completed fails.
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' \
+            || { echo "emulator did not finish booting within 5 minutes"; cat emulator-boot.log; exit 1; }
+          # Dismiss the lock screen so the instrumentation can start the app.
+          adb shell input keyevent 82 || true
+          adb devices
+          adb shell getprop ro.build.version.sdk
+      - name: Run instrumented tests
+        script: |
+          set -e
+          ./gradlew :app:connectedAndroidTest --console=plain
+          # Keep the device log even when the tests fail, so a runtime-only failure is diagnosable
+          # from the build page alone.
+          adb logcat -d > emulator.log || true
+        test_report: app/build/outputs/androidTest-results/connected/**/*.xml
+    artifacts:
+      - app/build/reports/androidTests/**
+      - app/build/outputs/androidTest-results/**
+      - emulator.log
+      - emulator-boot.log
+    publishing:
+      email:
+        recipients:
+          - atomictikijim@gmail.com
+
   ios-ci:
     name: iOS CI (Simulator build + tests)
     instance_type: mac_mini_m2

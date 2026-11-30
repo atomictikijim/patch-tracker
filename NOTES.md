@@ -691,3 +691,22 @@ What that cannot cover: `SessionDetailView`, `SessionListView`, `SyncSettingsVie
 **Not proven:** the test has never executed. This workspace has no device or emulator, so it is verified only as far as `:app:compileDebugAndroidTestKotlin` and `:app:assembleDebugAndroidTest`, plus the schema assets being present in the test APK. The first real run is `connectedAndroidTest` on Codemagic or a phone, alongside the still-pending 13→14 upgrade over a real v1.0 install.
 
 **Related metadata:** `app/src/androidTest/java/com/prolocity/patchtracker/data/Migration13To14Test.kt`, `app/schemas/com.prolocity.patchtracker.data.AppDatabase/{13,14}.json`, `app/build.gradle.kts`, `data/AppDatabase.kt`.
+
+### 2026-11-30 — Where the instrumented tests actually run
+
+**Type:** Decision
+
+**What happened:** `Migration13To14Test` existed, compiled, and shipped its schema JSONs inside the test APK, but had never executed — this workspace has no device or emulator, and `debug-build` only ran `:app:testDebugUnitTest`. Everything about the test that only exists at runtime (reading `13.json` from the instrumentation assets, `MigrationTestHelper` accepting a derived schema, `runMigrationsAndValidate` on the real SQLite build, the raw `PRAGMA` assertions) was unproven.
+
+**Resolution / decision:**
+
+- **A separate `android-instrumented-tests` workflow, not another step on `debug-build`.** Emulator boot plus `connectedAndroidTest` adds several minutes to whatever carries it, and `debug-build` is the fast changeset-filtered feedback loop; the instrumented run also needs a longer `max_build_duration` than the build workflows. All workflows in this repo are manual-trigger-only (2026-07-19), so a separate workflow costs nothing in trigger noise.
+- **Linux only.** macOS build machines cannot run an Android emulator (Apple's Virtualization API has no nested virtualization), so the emulator step is deliberately not shared with the iOS workflows.
+- **Launch the preinstalled AVD named `emulator`.** Codemagic's Linux images ship exactly one AVD called `emulator`; `emulator -list-avds` is echoed into the log so a renamed image shows up as a wrong name rather than a mystery timeout. The docs sample still says `cd $ANDROID_HOME/tools`, which is stale on current images, so the script resolves the binary via `command -v` with a `$ANDROID_SDK_ROOT/{emulator,tools}` PATH fallback.
+- **Wait for `sys.boot_completed`, not just `adb wait-for-device`.** `adb wait-for-device` returns as soon as the device answers on the socket, minutes before Android is up; `connectedAndroidTest` at that point fails to install the APK. The wait is bounded (`timeout 300`) and dumps `emulator-boot.log` on expiry, so a boot failure is visible instead of hanging until Codemagic's own timeout.
+- **`-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`.** There is no display on these machines, and software rendering is the combination that boots reliably without a GPU.
+- **Results are published, not just printed.** `test_report: app/build/outputs/androidTest-results/connected/**/*.xml` puts pass/fail in the build overview (the `**` covers AGP's extra `connected/debug/` level), and the HTML report plus `emulator.log` are artifacts, because a migration failure is diagnosed from the device log, not from Gradle's summary.
+
+**Not proven:** the workflow has not been triggered — this VM has no Codemagic access and no emulator. First manual run is the proof, and the things most likely to need a nudge are the AVD name and the emulator boot timeout, which is why both are logged rather than assumed.
+
+**Related metadata:** `codemagic.yaml` (`android-instrumented-tests`), `app/src/androidTest/java/com/prolocity/patchtracker/data/Migration13To14Test.kt`, `app/schemas/com.prolocity.patchtracker.data.AppDatabase/{13,14}.json`.
