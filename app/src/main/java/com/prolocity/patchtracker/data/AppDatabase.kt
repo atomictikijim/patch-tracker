@@ -13,7 +13,9 @@ import kotlinx.coroutines.launch
 @Database(
     entities = [Player::class, PatchType::class, PatchAwardEvent::class, PatchAwardLine::class, Team::class, TeamMember::class, Session::class],
     version = 14,
-    exportSchema = false
+    // Exported to app/schemas so MigrationTestHelper can build a v13 database and replay
+    // MIGRATION_13_14 against it (androidTest/.../Migration13To14Test.kt).
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
