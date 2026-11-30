@@ -30,7 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prolocity.patchtracker.BuildConfig
+import com.prolocity.patchtracker.PatchTrackerApplication
+import com.prolocity.patchtracker.data.PendingSync
 import com.prolocity.patchtracker.data.Session
+import com.prolocity.patchtracker.data.SyncClient
+import com.prolocity.patchtracker.data.SyncPayload
+import com.prolocity.patchtracker.data.SyncResult
 import com.prolocity.patchtracker.data.buildSessionBackupData
 import com.prolocity.patchtracker.data.writeSessionBackup
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
@@ -54,10 +60,14 @@ fun SessionDetailScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val settings = remember { (context.applicationContext as PatchTrackerApplication).settings }
     val patchAwards by viewModel.patchAwards.collectAsStateWithLifecycle()
     val currentSession by viewModel.currentSession.collectAsStateWithLifecycle()
 
     var session by remember { mutableStateOf<Session?>(null) }
+    var pendingUpload by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -72,6 +82,7 @@ fun SessionDetailScreen(
 
     LaunchedEffect(sessionId) {
         session = viewModel.getSession(sessionId)
+        pendingUpload = withContext(Dispatchers.IO) { PendingSync.has(context, sessionId) }
     }
 
     val awardCount = remember(patchAwards, sessionId) {
@@ -82,6 +93,7 @@ fun SessionDetailScreen(
         val current = session
         if (uri == null || current == null) return@rememberLauncherForActivityResult
         val target = carryTarget
+        val wasFinalized = current.isFinalized
         coroutineScope.launch {
             val lines = viewModel.getSessionAwardLines(sessionId)
             val data = buildSessionBackupData(current, lines)
@@ -98,6 +110,27 @@ fun SessionDetailScreen(
             session = current.copy(isFinalized = true)
             val referenced = viewModel.getAllAwardPhotoPaths()
             withContext(Dispatchers.IO) { cleanUpOrphanedAwardPhotos(context, referenced) }
+
+            // Keep the league upload body for when the rep taps Sync now. It has to be built here:
+            // finalizing has just deleted this session's awarded lines, so `lines` is the last
+            // complete copy. Only the first finalize writes it — re-exporting an already-finalized
+            // session would otherwise overwrite a pending upload with the few carried-over lines
+            // that remain.
+            if (!wasFinalized) {
+                val syncId = viewModel.getOrCreateSyncId(sessionId)
+                if (syncId != null) {
+                    val payload = SyncPayload.build(
+                        session = current,
+                        lines = lines,
+                        syncId = syncId,
+                        appVersionName = BuildConfig.VERSION_NAME,
+                        appVersionCode = BuildConfig.VERSION_CODE,
+                        exportedAt = data.exportedAt
+                    )
+                    withContext(Dispatchers.IO) { PendingSync.save(context, sessionId, payload) }
+                    pendingUpload = true
+                }
+            }
         }
     }
 
@@ -176,6 +209,81 @@ fun SessionDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Export Backup") }
 
+            if (current.isFinalized) {
+                val syncConfigured =
+                    settings.syncEndpointUrl.isNotBlank() && settings.syncToken.isNotBlank()
+                OutlinedButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            syncing = true
+                            syncMessage = null
+                            val payload = withContext(Dispatchers.IO) {
+                                PendingSync.load(context, sessionId)
+                            }
+                            if (payload == null) {
+                                syncMessage = "Nothing left to upload for this session."
+                                syncing = false
+                                return@launch
+                            }
+                            val result = SyncClient(settings.syncEndpointUrl)
+                                .upload(payload, settings.syncToken)
+                            syncMessage = when (result) {
+                                is SyncResult.Uploaded -> {
+                                    withContext(Dispatchers.IO) {
+                                        PendingSync.clear(context, sessionId)
+                                    }
+                                    pendingUpload = false
+                                    buildString {
+                                        append(
+                                            if (result.lineCount == 1) "Uploaded 1 patch line."
+                                            else "Uploaded ${result.lineCount} patch lines."
+                                        )
+                                        if (result.unpriced.isNotEmpty()) {
+                                            append(" No price set yet for: ")
+                                            append(result.unpriced.joinToString(", "))
+                                            append('.')
+                                        }
+                                    }
+                                }
+                                is SyncResult.Rejected ->
+                                    "The league report rejected this upload (${result.error})."
+                                is SyncResult.Unreachable ->
+                                    "Couldn't reach the league report: ${result.message}"
+                            }
+                            syncing = false
+                        }
+                    },
+                    enabled = pendingUpload && !syncing && syncConfigured,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        when {
+                            syncing -> "Uploading…"
+                            pendingUpload -> "Sync now"
+                            else -> "Nothing to sync"
+                        }
+                    )
+                }
+                Text(
+                    text = when {
+                        !syncConfigured ->
+                            "Add the league's report URL and your token in Settings first."
+                        pendingUpload ->
+                            "Sends this session's patch lines to the league report. Safe to retry — " +
+                                "a repeat replaces this session instead of adding a second copy."
+                        // Also covers a session finalized before sync existed, which has no pending
+                        // body — so this must not claim it was uploaded.
+                        else -> "Nothing left to send for this session: it has already been uploaded, " +
+                            "or it was finalized before reporting was set up."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                syncMessage?.let { message ->
+                    Text(text = message, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
             OutlinedButton(
                 onClick = { showClearDialog = true },
                 enabled = awardCount > 0,
@@ -220,6 +328,8 @@ fun SessionDetailScreen(
             text = "This deletes the session and any remaining patch award entries in it. This cannot be undone.",
             onConfirm = {
                 session?.let { viewModel.deleteSession(it) }
+                PendingSync.clear(context, sessionId)
+                pendingUpload = false
                 showDeleteDialog = false
                 onBack()
             },

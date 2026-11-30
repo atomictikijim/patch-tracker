@@ -11,7 +11,20 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_USE_SD_CARD, false)
         set(value) = prefs.edit().putBoolean(KEY_USE_SD_CARD, value).apply()
 
+    // League reporting. The URL is the Apps Script Web App's /exec URL; the token identifies this
+    // device to the report and is per rep (never one shared league token). Both are set by the
+    // owner and only matter when a rep chooses to sync.
+    var syncEndpointUrl: String
+        get() = prefs.getString(KEY_SYNC_ENDPOINT, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SYNC_ENDPOINT, value.trim()).apply()
+
+    var syncToken: String
+        get() = prefs.getString(KEY_SYNC_TOKEN, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SYNC_TOKEN, value.trim()).apply()
+
     companion object {
         private const val KEY_USE_SD_CARD = "use_sd_card_for_award_photos"
+        private const val KEY_SYNC_ENDPOINT = "sync_endpoint_url"
+        private const val KEY_SYNC_TOKEN = "sync_token"
     }
 }

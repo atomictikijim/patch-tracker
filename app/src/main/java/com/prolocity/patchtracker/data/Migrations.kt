@@ -91,3 +91,14 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
         db.execSQL("ALTER TABLE patch_award_lines ADD COLUMN optedForRaffle INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+// Adds the stable per-session id the league upload uses as its idempotency key - a plain column
+// add, like MIGRATION_10_11 and MIGRATION_12_13. Existing sessions start NULL and are given one
+// the first time they sync (PatchRepository.getOrCreateSyncId), so no backfill is needed here.
+// Kept nullable with no DEFAULT so this matches the schema Room generates for `syncId: String?`
+// exactly - a NOT NULL DEFAULT column Room didn't ask for is a migration-validation failure.
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE sessions ADD COLUMN syncId TEXT")
+    }
+}

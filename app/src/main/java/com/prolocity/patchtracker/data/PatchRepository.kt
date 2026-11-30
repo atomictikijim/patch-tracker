@@ -2,6 +2,7 @@ package com.prolocity.patchtracker.data
 
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.util.UUID
 
 class PatchRepository(
     private val playerDao: PlayerDao,
@@ -193,6 +194,18 @@ class PatchRepository(
     }
 
     suspend fun getSession(id: Long): Session? = sessionDao.getById(id)
+
+    // The idempotency key for a session's league upload. Generated once and stored, so re-syncing
+    // replaces this device's rows on the spreadsheet rather than adding a second copy of the same
+    // session. Returns null only for a session that no longer exists.
+    suspend fun getOrCreateSyncId(sessionId: Long): String? {
+        val session = sessionDao.getById(sessionId) ?: return null
+        val existing = session.syncId
+        if (!existing.isNullOrBlank()) return existing
+        val generated = UUID.randomUUID().toString()
+        sessionDao.setSyncId(sessionId, generated)
+        return generated
+    }
 
     suspend fun startNewSession(name: String): Long {
         val id = sessionDao.insert(Session(name = name.trim(), createdDate = LocalDate.now()))

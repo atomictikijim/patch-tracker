@@ -160,6 +160,8 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
         repository.clearSessionAwards(sessionId)
     }
 
+    suspend fun getOrCreateSyncId(sessionId: Long): String? = repository.getOrCreateSyncId(sessionId)
+
     suspend fun getSessionAwardLines(sessionId: Long): List<PatchAwardLineDetails> =
         repository.getSessionAwardLines(sessionId)
 

@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.14 · last updated 2026-07-22
+Version 0.1.15 · last updated 2026-11-30
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
@@ -255,6 +255,8 @@ The Sessions tab lets you:
   photos) through the phone's file picker.
 - **Review a backup** — reopen a previously exported `.zip` read-only, without
   touching the live data.
+- **Sync now** — send a finalized session's patch lines to the league's online
+  report, if the owner has set one up (see below).
 
 ### Exporting finalizes a session and carries owed patches forward
 
@@ -289,10 +291,34 @@ the next session first — otherwise the owed patches would have nowhere to go.
 
 ---
 
+### Syncing to the league report
+
+If the league owner has set up the online report and given this phone a token, a
+**finalized** session's screen shows a **Sync now** button.
+
+- **Exporting prepares the upload.** Exporting a session also gets its upload
+  ready, so you can export now and sync later. The prepared upload waits on the
+  phone until it succeeds and survives closing the app.
+- **What is sent:** player numbers, divisions, dates earned, patch names, and each
+  patch's status (awarded / owed / raffle). **Not sent:** player names, phone
+  numbers, emails, photos — and never prices.
+- **Safe to retry.** Syncing the same session twice replaces its rows in the
+  report instead of adding a second copy, so a retry can't double the totals.
+- **If it fails,** the app says why (no connection, wrong report URL, or the
+  report refusing the upload) and the upload stays waiting. Nothing is lost.
+- **Afterwards** it tells you how many patch lines went up, and names any patch
+  the league hasn't priced yet — that's the owner's to-do list, not a problem on
+  the phone.
+
+Only finalized sessions can be synced: a session still being worked on isn't
+finished, and syncing it repeatedly would keep replacing what was already sent.
+If the report URL and token aren't set, everything stays on the device.
+
+---
+
 ## Settings
 
-The **gear icon** on the Patches tab opens Settings, which currently holds one
-option:
+The **gear icon** on the Patches tab opens Settings:
 
 - **Store new award photos on SD card** — when the device has a removable SD
   card, this switch sends newly captured/edited award photos there instead of
@@ -301,6 +327,13 @@ option:
   only new photos taken or edited afterward use the new location. If the switch
   is on but no card is currently in the device, new photos quietly fall back to
   internal storage rather than failing.
+
+- **League Reporting** — the **Report URL** and **this device's token**, both
+  supplied by the league owner. With both filled in, a finalized session can be
+  sent to the league's online report with **Sync now** (see "Syncing to the league
+  report" above). The token identifies this phone — one per rep, never a shared
+  one — and is stored only on this device. Leave both blank to keep everything
+  local: nothing is ever uploaded.
 
 ---
 

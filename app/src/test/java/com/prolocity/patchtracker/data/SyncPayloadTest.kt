@@ -1,0 +1,155 @@
+package com.prolocity.patchtracker.data
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+// The upload body is the one thing that has to match `web/apps-script/Code.gs` exactly, and the one
+// thing that cannot be re-derived once it is wrong in the wild: a stored session that carries the
+// wrong field name uploads nothing useful. These tests pin the shape, and pin what must NOT be in it.
+class SyncPayloadTest {
+
+    private val session = Session(
+        id = 3,
+        name = "Summer 2026",
+        createdDate = LocalDate.of(2026, 5, 1),
+        isCurrent = false,
+        isFinalized = true,
+        syncId = "sync-abc"
+    )
+
+    private fun line(
+        eventId: Long,
+        patchName: String,
+        playerNumber: String = " 12345 ",
+        division: String = "012",
+        dateEarned: LocalDate = LocalDate.of(2026, 6, 2),
+        awardedAtTime: Boolean = true,
+        fulfilledDate: LocalDate? = null,
+        optedForRaffle: Boolean = false,
+        playerName: String = "Ada Lovelace",
+        photoPath: String? = "/data/user/0/photos/face.jpg"
+    ) = PatchAwardLineDetails(
+        lineId = eventId * 10,
+        eventId = eventId,
+        playerId = 7,
+        playerName = playerName,
+        playerNumber = playerNumber,
+        sessionId = 3,
+        sessionName = "Summer 2026",
+        sessionCreatedDate = LocalDate.of(2026, 5, 1),
+        sessionFinalized = true,
+        division = division,
+        dateEarned = dateEarned,
+        photoPath = photoPath,
+        patchTypeId = 1,
+        patchName = patchName,
+        patchIconKey = "break_run_8",
+        patchBadgeText = null,
+        patchImagePath = "/data/user/0/photos/custom.jpg",
+        awardedAtTime = awardedAtTime,
+        fulfilledDate = fulfilledDate,
+        optedForRaffle = optedForRaffle
+    )
+
+    private fun build(lines: List<PatchAwardLineDetails>): JSONObject = JSONObject(
+        SyncPayload.build(
+            session = session,
+            lines = lines,
+            syncId = "sync-abc",
+            appVersionName = "1.0",
+            appVersionCode = 8,
+            exportedAt = LocalDate.of(2026, 7, 20)
+        )
+    )
+
+    @Test
+    fun buildsTheShapeTheEndpointExpects() {
+        val json = build(
+            listOf(
+                line(1, "8-Ball on the Break"),
+                line(2, "Mini Slam", awardedAtTime = false, fulfilledDate = LocalDate.of(2026, 6, 9)),
+                line(3, "Rackless", awardedAtTime = false, optedForRaffle = true)
+            )
+        )
+
+        assertEquals(1, json.getInt("schema"))
+        assertEquals("sync-abc", json.getString("syncId"))
+        assertEquals("android", json.getString("platform"))
+        assertEquals("1.0", json.getString("appVersionName"))
+        assertEquals(8, json.getInt("appVersionCode"))
+
+        val sessionJson = json.getJSONObject("session")
+        assertEquals("Summer 2026", sessionJson.getString("name"))
+        assertEquals("2026-05-01", sessionJson.getString("createdDate"))
+        assertEquals("2026-07-20", sessionJson.getString("exportedAt"))
+
+        val awards = json.getJSONArray("awards")
+        assertEquals(1, awards.length())
+        val award = awards.getJSONObject(0)
+        assertEquals("12345", award.getString("playerNumber"))
+        assertEquals("012", award.getString("division"))
+        assertEquals("2026-06-02", award.getString("dateEarned"))
+
+        val patches = award.getJSONArray("patches")
+        assertEquals(3, patches.length())
+        assertEquals("8-Ball on the Break", patches.getJSONObject(0).getString("name"))
+        assertTrue(patches.getJSONObject(0).getBoolean("awardedAtTime"))
+        assertTrue(patches.getJSONObject(0).isNull("fulfilledDate"))
+
+        assertEquals("2026-06-09", patches.getJSONObject(1).getString("fulfilledDate"))
+
+        assertTrue(patches.getJSONObject(2).getBoolean("optedForRaffle"))
+    }
+
+    @Test
+    fun groupsSeparateEventsIntoSeparateAwards() {
+        val json = build(
+            listOf(
+                line(1, "8-Ball on the Break"),
+                line(2, "9-Ball on the Break", playerNumber = "67890", dateEarned = LocalDate.of(2026, 6, 9))
+            )
+        )
+        val awards = json.getJSONArray("awards")
+        assertEquals(2, awards.length())
+        assertEquals("12345", awards.getJSONObject(0).getString("playerNumber"))
+        assertEquals("67890", awards.getJSONObject(1).getString("playerNumber"))
+        assertEquals("2026-06-09", awards.getJSONObject(1).getString("dateEarned"))
+    }
+
+    @Test
+    fun leavesOutNamesPhotosAndTheToken() {
+        val text = SyncPayload.build(
+            session = session,
+            lines = listOf(line(1, "8-Ball on the Break")),
+            syncId = "sync-abc",
+            appVersionName = "1.0",
+            appVersionCode = 8
+        )
+
+        val json = JSONObject(text)
+        assertFalse("the token is added by SyncClient at send time", json.has("token"))
+        assertFalse("player names stay on the device", text.contains("Ada Lovelace"))
+        assertFalse("photos stay on the device", text.contains("face.jpg"))
+        assertFalse("custom patch photos stay on the device", text.contains("custom.jpg"))
+        assertFalse("prices are the server's job", text.contains("cost"))
+    }
+
+    @Test
+    fun keepsPatchOrderWithinAnAward() {
+        val json = build(
+            listOf(
+                line(1, "First"),
+                line(1, "Second"),
+                line(1, "Third")
+            )
+        )
+        val patches = json.getJSONArray("awards").getJSONObject(0).getJSONArray("patches")
+        assertEquals("First", patches.getJSONObject(0).getString("name"))
+        assertEquals("Second", patches.getJSONObject(1).getString("name"))
+        assertEquals("Third", patches.getJSONObject(2).getString("name"))
+    }
+}
