@@ -30,6 +30,13 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_SYNC_REPORTER_NAME, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_NAME, value.trim()).apply()
 
+    // A division rep is also a roster player, and that 5-digit number is unique league-wide — the
+    // one identity the sheet can trust, unlike a typed name. Blank is allowed and simply means the
+    // sheet falls back to the token's name and the id on its own.
+    var syncReporterPlayerNumber: String
+        get() = prefs.getString(KEY_SYNC_REPORTER_PLAYER_NUMBER, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_PLAYER_NUMBER, value.trim()).apply()
+
     var syncReporterDivision: String
         get() = prefs.getString(KEY_SYNC_REPORTER_DIVISION, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_DIVISION, value.trim()).apply()
@@ -39,6 +46,7 @@ class AppSettings(context: Context) {
         private const val KEY_SYNC_ENDPOINT = "sync_endpoint_url"
         private const val KEY_SYNC_TOKEN = "sync_token"
         private const val KEY_SYNC_REPORTER_NAME = "sync_reporter_name"
+        private const val KEY_SYNC_REPORTER_PLAYER_NUMBER = "sync_reporter_player_number"
         private const val KEY_SYNC_REPORTER_DIVISION = "sync_reporter_division"
     }
 }

@@ -129,6 +129,7 @@ fun SessionDetailScreen(
                         // Captured now, with the rest of the body: this is who the rep says they are,
                         // and the sheet labels their tab from it.
                         reporterName = settings.syncReporterName,
+                        reporterPlayerNumber = settings.syncReporterPlayerNumber,
                         reporterDivision = settings.syncReporterDivision,
                         exportedAt = data.exportedAt
                     )
@@ -290,11 +291,15 @@ fun SessionDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 val reporterName = settings.syncReporterName
+                val reporterNumber = settings.syncReporterPlayerNumber
                 val reporterDivision = settings.syncReporterDivision
-                if (reporterName.isNotBlank() || reporterDivision.isNotBlank()) {
+                if (reporterName.isNotBlank() || reporterNumber.isNotBlank() || reporterDivision.isNotBlank()) {
+                    // Same label the sheet's tab gets: "Dana (#12345) · 012".
+                    val nameLabel = (reporterName +
+                        if (reporterNumber.isNotBlank()) " (#$reporterNumber)" else "").trim()
                     Text(
                         text = "Reporting as " +
-                            listOf(reporterName, reporterDivision)
+                            listOf(nameLabel, reporterDivision)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,

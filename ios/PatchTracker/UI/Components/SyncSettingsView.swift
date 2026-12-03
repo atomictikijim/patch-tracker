@@ -26,6 +26,7 @@ struct SyncSettingsView: View {
     @State private var endpointURL = SyncSettings.endpointURL
     @State private var token = SyncSettings.token
     @State private var reporterName = SyncSettings.reporterName
+    @State private var reporterPlayerNumber = SyncSettings.reporterPlayerNumber
     @State private var reporterDivision = SyncSettings.reporterDivision
 
     var body: some View {
@@ -48,6 +49,8 @@ struct SyncSettingsView: View {
                 }
 
                 Section {
+                    TextField("12345", text: $reporterPlayerNumber)
+                        .keyboardType(.numberPad)
                     TextField("Dana", text: $reporterName)
                         .textContentType(.name)
                     TextField("012", text: $reporterDivision)
@@ -55,10 +58,12 @@ struct SyncSettingsView: View {
                 } header: {
                     Text("Who is reporting")
                 } footer: {
-                    Text("Your name and division tell the league report which rep this phone is " +
-                         "reporting for, so your patches land on your own tab (like \"Dana · 012\"). " +
-                         "Leave the name blank to use the one the league owner set for your token; " +
-                         "a division here fills in awards logged without one.")
+                    Text("Your player number, name and division tell the league report which rep " +
+                         "this phone is reporting for, so your patches land on your own tab (like " +
+                         "\"Dana (#12345) · 012\"). Reps are players too, so that 5-digit number is " +
+                         "the identity the league can rely on. Leave the name blank to use the one " +
+                         "the league owner set for your token; a division here fills in awards " +
+                         "logged without one.")
                 }
             }
             .navigationTitle("League Reporting")
@@ -69,6 +74,8 @@ struct SyncSettingsView: View {
                         SyncSettings.endpointURL = endpointURL
                         SyncSettings.token = token
                         SyncSettings.reporterName = reporterName
+                        // The sheet accepts 5 digits or blank for a player number.
+                        SyncSettings.reporterPlayerNumber = String(reporterPlayerNumber.filter(\.isNumber).prefix(5))
                         // The sheet only accepts 3 digits or blank, so keep the field to that shape.
                         SyncSettings.reporterDivision = String(reporterDivision.filter(\.isNumber).prefix(3))
                         dismiss()

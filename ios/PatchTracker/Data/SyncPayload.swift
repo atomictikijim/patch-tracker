@@ -56,6 +56,8 @@ struct SyncSessionInfo: Codable, Equatable {
 /// are, so a wrong name here cannot write into someone else's tab.
 struct SyncReporter: Codable, Equatable {
     let name: String
+    /// The rep's 5-digit roster player number — reps are players, and it is unique league-wide.
+    let playerNumber: String
     let division: String
 }
 
@@ -92,10 +94,12 @@ enum SyncPayload {
         appVersionName: String,
         appVersionCode: Int,
         reporterName: String = "",
+        reporterPlayerNumber: String = "",
         reporterDivision: String = "",
         awards: [SyncAward]
     ) -> SyncPayloadBody {
         let name = reporterName.trimmingCharacters(in: .whitespaces)
+        let playerNumber = reporterPlayerNumber.trimmingCharacters(in: .whitespaces)
         let division = reporterDivision.trimmingCharacters(in: .whitespaces)
         return SyncPayloadBody(
             schema: schema,
@@ -105,7 +109,9 @@ enum SyncPayload {
             appVersionCode: appVersionCode,
             // Both blank means no block at all, so an unconfigured phone sends the same body it
             // always did and older deployments keep working.
-            reporter: (name.isEmpty && division.isEmpty) ? nil : SyncReporter(name: name, division: division),
+            reporter: (name.isEmpty && playerNumber.isEmpty && division.isEmpty)
+                ? nil
+                : SyncReporter(name: name, playerNumber: playerNumber, division: division),
             session: SyncSessionInfo(name: sessionName, createdDate: createdDate, exportedAt: exportedAt),
             awards: awards
         )
@@ -131,6 +137,7 @@ enum SyncPayload {
                 // Read at export time, with the rest of the body, so the sheet labels the tab from
                 // whoever this phone said it was when the session was reported.
                 reporterName: SyncSettings.reporterName,
+                reporterPlayerNumber: SyncSettings.reporterPlayerNumber,
                 reporterDivision: SyncSettings.reporterDivision,
                 awards: awards(for: session)
             )

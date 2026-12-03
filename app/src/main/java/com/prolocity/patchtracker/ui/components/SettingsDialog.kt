@@ -61,6 +61,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
     var syncEndpoint by remember { mutableStateOf(settings.syncEndpointUrl) }
     var syncToken by remember { mutableStateOf(settings.syncToken) }
     var syncReporterName by remember { mutableStateOf(settings.syncReporterName) }
+    var syncReporterPlayerNumber by remember { mutableStateOf(settings.syncReporterPlayerNumber) }
     var syncReporterDivision by remember { mutableStateOf(settings.syncReporterDivision) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -163,6 +164,22 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
+                        value = syncReporterPlayerNumber,
+                        onValueChange = { entered ->
+                            val digits = entered.filter(Char::isDigit).take(5)
+                            syncReporterPlayerNumber = digits
+                            settings.syncReporterPlayerNumber = digits
+                        },
+                        label = { Text("Your player number") },
+                        placeholder = { Text("12345") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
                         value = syncReporterName,
                         onValueChange = {
                             syncReporterName = it
@@ -194,10 +211,12 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Your name and division tell the league report which rep this phone is " +
-                            "reporting for, so your patches land on your own tab (like \"Dana · 012\"). " +
-                            "Leave the name blank to use the one the league owner set for your token; " +
-                            "a division here fills in awards logged without one.",
+                        text = "Your player number, name and division tell the league report which rep " +
+                            "this phone is reporting for, so your patches land on your own tab (like " +
+                            "\"Dana (#12345) · 012\"). Reps are players too, so that 5-digit number is " +
+                            "the one identity the league can rely on. Leave the name blank to use the " +
+                            "one the league owner set for your token; a division here fills in awards " +
+                            "logged without one.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

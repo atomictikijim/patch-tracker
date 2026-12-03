@@ -21,9 +21,9 @@ import java.time.LocalDate
  *    body can sit on disk waiting for a retry without a secret in it.
  *
  * What IS here about identity: an optional `reporter` block naming the division rep this phone
- * belongs to (`reporterName` + `reporterDivision` from Settings). The token still decides which
- * rep's rows these are — the name only labels that rep's tab on the sheet, and the division fills
- * in awards logged without one. Both blank means the block is left out entirely, which older
+ * belongs to — their 5-digit roster player number (reps are players, and that number is unique
+ * league-wide), the name to label the tab with, and their division. The token still decides which
+ * rep's rows these are; all three blank means the block is left out entirely, which older
  * deployments already handle.
  */
 object SyncPayload {
@@ -37,6 +37,7 @@ object SyncPayload {
         appVersionName: String,
         appVersionCode: Int,
         reporterName: String = "",
+        reporterPlayerNumber: String = "",
         reporterDivision: String = "",
         exportedAt: LocalDate = LocalDate.now()
     ): String {
@@ -76,12 +77,14 @@ object SyncPayload {
             put("appVersionName", appVersionName)
             put("appVersionCode", appVersionCode)
             val trimmedName = reporterName.trim()
+            val trimmedNumber = reporterPlayerNumber.trim()
             val trimmedDivision = reporterDivision.trim()
-            if (trimmedName.isNotEmpty() || trimmedDivision.isNotEmpty()) {
+            if (trimmedName.isNotEmpty() || trimmedNumber.isNotEmpty() || trimmedDivision.isNotEmpty()) {
                 put(
                     "reporter",
                     JSONObject().apply {
                         put("name", trimmedName)
+                        put("playerNumber", trimmedNumber)
                         put("division", trimmedDivision)
                     }
                 )

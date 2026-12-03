@@ -119,14 +119,33 @@ final class SyncPayloadTests: XCTestCase {
             appVersionName: "1.0",
             appVersionCode: 8,
             reporterName: " Dana ",
+            reporterPlayerNumber: " 12345 ",
             reporterDivision: " 012 ",
             awards: []
         )
         let encoded = try json(body)
         let reporter = try XCTUnwrap(encoded["reporter"] as? [String: Any])
         XCTAssertEqual(reporter["name"] as? String, "Dana")
+        XCTAssertEqual(reporter["playerNumber"] as? String, "12345")
         XCTAssertEqual(reporter["division"] as? String, "012")
-        XCTAssertEqual(Set(reporter.keys), ["name", "division"])
+        XCTAssertEqual(Set(reporter.keys), ["name", "playerNumber", "division"])
+    }
+
+    func testReporterNumberTravelsWithoutAName() throws {
+        // Reps are players: the roster number is the identity that survives a mistyped name.
+        let body = SyncPayload.makeBody(
+            syncId: "sync-abc",
+            sessionName: "Summer 2026",
+            createdDate: "2026-05-01",
+            exportedAt: "2026-07-20",
+            appVersionName: "1.0",
+            appVersionCode: 8,
+            reporterPlayerNumber: "67890",
+            awards: []
+        )
+        let reporter = try XCTUnwrap(try json(body)["reporter"] as? [String: Any])
+        XCTAssertEqual(reporter["playerNumber"] as? String, "67890")
+        XCTAssertEqual(reporter["name"] as? String, "")
     }
 
     func testReporterBlockIsOmittedWhenBlank() throws {

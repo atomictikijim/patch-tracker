@@ -104,7 +104,7 @@ pipeline.
 | --- | --- |
 | Both | `Session.syncId: String` (UUID) + `syncState` (`pending` / `synced` / `failed`). |
 | ~~Both~~ | ~~`PatchType.unitCostCents`~~ — **dropped 2026-12-03**: prices stay on the `Prices` tab, and the app sends and stores no money at all. |
-| Both | Optional `reporter: {name, division}` in the upload body (2026-12-03) — the phone names the rep it belongs to; the server adopts the name onto that token's `Devices` row (so the per-rep tabs read "Dana · 012") and uses the division for awards that carry none. The token stays the only gate and decides whose rows they are. |
+| Both | Optional `reporter: {name, playerNumber, division}` in the upload body (2026-12-03) — the phone names the rep it belongs to; the server adopts the name and roster number onto that token's `Devices` row (so the per-rep tabs read "Dana (#12345) · 012") and uses the division for awards that carry none. Reps are players, so the 5-digit `playerNumber` is the identity that is unique league-wide. The token stays the only gate and decides whose rows they are. |
 | Android | Real `MIGRATION_13_14`. **Blocked on removing `fallbackToDestructiveMigration()`** — one migration mistake would otherwise erase the league's award history. |
 | Android | `SyncClient` on `Dispatchers.IO` using `HttpURLConnection` (avoids adding OkHttp/Retrofit). Retry on app launch + a manual "Sync now" action; no WorkManager dependency in v1. |
 | iOS | `URLSession` data task; endpoint in `@AppStorage`, **token in the Keychain** (not `UserDefaults`). Retry on launch + "Sync now". |

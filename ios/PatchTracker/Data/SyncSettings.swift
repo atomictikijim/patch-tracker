@@ -11,6 +11,7 @@ enum SyncSettings {
     private static let endpointKey = "league_report_url"
     private static let tokenKey = "league_report_token"
     private static let reporterNameKey = "league_report_reporter_name"
+    private static let reporterPlayerNumberKey = "league_report_reporter_player_number"
     private static let reporterDivisionKey = "league_report_reporter_division"
 
     static var endpointURL: String {
@@ -43,6 +44,18 @@ enum SyncSettings {
             UserDefaults.standard.set(
                 newValue.trimmingCharacters(in: .whitespacesAndNewlines),
                 forKey: reporterNameKey
+            )
+        }
+    }
+
+    /// The rep's own 5-digit roster player number. Reps are players too, and that number is unique
+    /// league-wide, so it is the identity the sheet can rely on where a typed name cannot be.
+    static var reporterPlayerNumber: String {
+        get { UserDefaults.standard.string(forKey: reporterPlayerNumberKey) ?? "" }
+        set {
+            UserDefaults.standard.set(
+                newValue.trimmingCharacters(in: .whitespacesAndNewlines),
+                forKey: reporterPlayerNumberKey
             )
         }
     }

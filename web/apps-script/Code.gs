@@ -9,9 +9,11 @@
  * Deploy as: Execute as = Me, Who has access = Anyone. The device token is the only gate.
  *
  * Identity: the token decides *which* rep's data this is (its `Devices` row), and the phone may
- * declare who is reporting in an optional `reporter: {name, division}` block. A non-blank name is
- * adopted onto that token's `Devices` row, so the per-rep tabs read "Dana · 012" without the owner
- * having to rename anything, and a declared division fills in awards that carry none. Uploads from
+ * declare who is reporting in an optional `reporter: {name, playerNumber, division}` block. A
+ * non-blank name is adopted onto that token's `Devices` row, so the per-rep tabs read "Dana · 012"
+ * without the owner having to rename anything; the rep's 5-digit roster number (they are players
+ * too, and it is unique league-wide) is stored alongside the name and shown in the tab's heading
+ * and the Duplicates tab; and a declared division fills in awards that carry none. Uploads from
  * older builds without the block behave exactly as before.
  */
 
@@ -31,7 +33,12 @@ var SHEETS = {
 };
 
 var HEADERS = {
-  devices: ['tokenHash', 'reporterId', 'reporterName', 'createdAt', 'lastUploadAt', 'revoked'],
+  // `playerNumber` is appended last deliberately: every rep is also a roster player, and that
+  // 5-digit number is unique league-wide, so it identifies them where a typed name cannot. Older
+  // sheets predate the column and it is added on demand (ensureDevicePlayerNumberColumn_).
+  devices: [
+    'tokenHash', 'reporterId', 'reporterName', 'createdAt', 'lastUploadAt', 'revoked', 'playerNumber'
+  ],
   sessions: [
     'syncId', 'reporterId', 'sessionName', 'sessionKey', 'createdDate', 'exportedAt',
     'uploadedAt', 'lineCount', 'platform', 'appVersion'
@@ -257,6 +264,14 @@ function handleUpload_(e) {
   if (reporterDivision !== '' && !digits_(reporterDivision, DIVISION_LENGTH)) {
     return json_({ ok: false, error: 'invalid_division', field: 'reporter.division' });
   }
+  // The rep is a roster player, so their number identifies them positively: a display name can be
+  // typed differently on two phones, a league player number cannot.
+  var reporterPlayerNumber = String(
+    reporter.playerNumber == null ? '' : reporter.playerNumber
+  ).trim();
+  if (reporterPlayerNumber !== '' && !digits_(reporterPlayerNumber, PLAYER_NUMBER_LENGTH)) {
+    return json_({ ok: false, error: 'invalid_player_number', field: 'reporter.playerNumber' });
+  }
 
   // The token is still the gate: a name only relabels that token's own rep, so one phone can never
   // write into another rep's tab. Adopting it here is what makes the per-rep tabs show a person's
@@ -264,6 +279,11 @@ function handleUpload_(e) {
   if (reporterName && reporterName !== device.reporterName) {
     setDeviceName_(device.reporterId, reporterName);
     device.reporterName = reporterName;
+  }
+  if (reporterPlayerNumber && reporterPlayerNumber !== device.playerNumber) {
+    ensureDevicePlayerNumberColumn_();
+    setDevicePlayerNumber_(device.reporterId, reporterPlayerNumber);
+    device.playerNumber = reporterPlayerNumber;
   }
 
   var awards = Array.isArray(p.awards) ? p.awards : [];
@@ -369,6 +389,7 @@ function handleUpload_(e) {
     ok: true,
     reporterId: device.reporterId,
     reporterName: device.reporterName,
+    reporterPlayerNumber: device.playerNumber,
     sessionKey: sessionKey,
     lines: lineRows.length,
     skippedAwards: skippedAwards,
@@ -413,9 +434,39 @@ function authenticate_(token) {
     var row = values[i];
     if (String(row[0]) !== hash) continue;
     if (truthy_(row[5])) return null; // revoked
-    return { reporterId: String(row[1]), reporterName: String(row[2]) };
+    return {
+      reporterId: String(row[1]),
+      reporterName: String(row[2]),
+      // Column 7, absent on a sheet created before reps had a roster number.
+      playerNumber: String(row[6] == null ? '' : row[6]).trim()
+    };
   }
   return null;
+}
+
+/**
+ * Adds the `playerNumber` column to a Devices tab created before it existed. Only the header cell is
+ * written: existing rows keep their values and simply have no number until that rep's phone sends
+ * one, which is why this runs at upload time rather than requiring initSheet() by hand.
+ */
+function ensureDevicePlayerNumberColumn_() {
+  var sh = sheet_(SHEETS.devices);
+  var expected = HEADERS.devices[HEADERS.devices.length - 1];
+  var header = sh.getRange(1, 1, 1, HEADERS.devices.length).getValues()[0];
+  if (String(header[HEADERS.devices.length - 1]) === expected) return;
+  sh.getRange(1, HEADERS.devices.length).setValue(expected).setFontWeight('bold');
+}
+
+/** Stores the roster number a rep's phone declared, on that rep's own row only. */
+function setDevicePlayerNumber_(reporterId, playerNumber) {
+  var sh = sheet_(SHEETS.devices);
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][1]) === reporterId) {
+      sh.getRange(i + 1, HEADERS.devices.length).setValue(playerNumber);
+      return;
+    }
+  }
 }
 
 /**
@@ -600,9 +651,10 @@ function refreshReport() {
   });
 
   var names = reporterNames_();
+  var numbers = reporterNumbers_();
   writeReport_(detail, flagged.length);
-  writeDuplicates_(duplicateLines, names);
-  writeRepTabs_(cells, names);
+  writeDuplicates_(duplicateLines, names, numbers);
+  writeRepTabs_(cells, names, numbers);
 }
 
 function writeReport_(detail, duplicateCount) {
@@ -680,7 +732,7 @@ function writeReport_(detail, duplicateCount) {
  * line from a different rep. One row per involved line, so the fix is copying a rowKey into the
  * Voids tab — never an automatic merge.
  */
-function writeDuplicates_(lines, names) {
+function writeDuplicates_(lines, names, numbers) {
   var sh = sheet_(SHEETS.duplicates);
   var width = 7;
   var out = [
@@ -705,7 +757,7 @@ function writeDuplicates_(lines, names) {
       line.playerNumber,
       line.division,
       line.dateEarned,
-      names[line.reporterId] || line.reporterId,
+      reporterLabel_(line.reporterId, names, numbers),
       line.rowKey
     ]);
   });
@@ -715,6 +767,17 @@ function writeDuplicates_(lines, names) {
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   sh.getRange(4, 1, 1, width).setFontWeight('bold');
   sh.setFrozenRows(1);
+}
+
+/** reporterId -> the rep's roster player number (blank when the phone never declared one). */
+function reporterNumbers_() {
+  var values = sheet_(SHEETS.devices).getDataRange().getValues();
+  var numbers = {};
+  for (var i = 1; i < values.length; i++) {
+    var id = String(values[i][1] || '');
+    if (id) numbers[id] = String(values[i][6] == null ? '' : values[i][6]).trim();
+  }
+  return numbers;
 }
 
 /** reporterId -> reporterName, so duplicates show a name rather than a generated id. */
@@ -737,7 +800,7 @@ function compare_(a, b) {
  * the whole league. Created on demand; a refresh removes tabs this script created that no longer
  * have anything to show, and never touches a tab it did not make.
  */
-function writeRepTabs_(cells, names) {
+function writeRepTabs_(cells, names, numbers) {
   var ss = spreadsheet_();
   var previous = generatedRepTabs_();
   var used = {};
@@ -768,15 +831,15 @@ function writeRepTabs_(cells, names) {
 
   var buckets = Object.keys(byRepDivision).map(function (k) { return byRepDivision[k]; });
   buckets.sort(function (a, b) {
-    return compare_(reporterLabel_(a.reporterId, names), reporterLabel_(b.reporterId, names)) ||
+    return compare_(reporterLabel_(a.reporterId, names, numbers), reporterLabel_(b.reporterId, names, numbers)) ||
       compare_(a.division, b.division);
   });
 
   buckets.forEach(function (bucket) {
-    var tabName = repTabName_(bucket, names, used);
+    var tabName = repTabName_(bucket, names, numbers, used);
     if (current.indexOf(tabName) === -1) current.push(tabName);
     var sh = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
-    writeRepTab_(sh, bucket, names);
+    writeRepTab_(sh, bucket, names, numbers);
   });
 
   previous.forEach(function (name) {
@@ -789,7 +852,7 @@ function writeRepTabs_(cells, names) {
     .setProperty(REP_TABS_PROPERTY, JSON.stringify(current));
 }
 
-function writeRepTab_(sh, bucket, names) {
+function writeRepTab_(sh, bucket, names, numbers) {
   var rows = bucket.rows.sort(function (a, b) {
     return compare_(a.sessionKey, b.sessionKey) || compare_(a.patchName, b.patchName);
   });
@@ -797,7 +860,7 @@ function writeRepTab_(sh, bucket, names) {
   // Counts only, never money: a rep's tab is the one that gets shared, and cost is league-private.
   var width = 3;
   var out = [
-    [reporterLabel_(bucket.reporterId, names) + ' · ' + (bucket.division || 'no division'), '', ''],
+    [reporterLabel_(bucket.reporterId, names, numbers) + ' · ' + (bucket.division || 'no division'), '', ''],
     [
       'Refreshed ' + new Date().toISOString() +
         ' · patches given out · raffle, still-owed and voided lines excluded',
@@ -825,9 +888,9 @@ function writeRepTab_(sh, bucket, names) {
 }
 
 /** "Dana · 012", sanitized for Sheets' tab-name rules and de-duplicated across reps. */
-function repTabName_(bucket, names, used) {
+function repTabName_(bucket, names, numbers, used) {
   var base = sanitizeTabName_(
-    reporterLabel_(bucket.reporterId, names) + ' · ' + (bucket.division || 'no division')
+    reporterLabel_(bucket.reporterId, names, numbers) + ' · ' + (bucket.division || 'no division')
   );
   var claim = bucket.reporterId + '|' + bucket.division;
   var name = base;
@@ -855,8 +918,11 @@ function sanitizeTabName_(name) {
   return cleaned.slice(0, 90); // Sheets caps tab names at 100 characters
 }
 
-function reporterLabel_(reporterId, names) {
-  return names[reporterId] || reporterId;
+/** "Dana (#12345)" when the phone declared a roster number, otherwise just "Dana". */
+function reporterLabel_(reporterId, names, numbers) {
+  var name = names[reporterId] || reporterId;
+  var number = numbers && numbers[reporterId];
+  return number ? name + ' (#' + number + ')' : name;
 }
 
 function generatedRepTabs_() {

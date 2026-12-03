@@ -58,7 +58,11 @@ struct SessionDetailView: View {
     /// "Reporting as Dana · 012" — who the sheet will label this rep's tab with. Nil when the
     /// reporter fields are blank, because then the league owner's name for the token is used.
     private var reporterLabel: String? {
-        let parts = [SyncSettings.reporterName, SyncSettings.reporterDivision].filter { !$0.isEmpty }
+        let number = SyncSettings.reporterPlayerNumber
+        // Same label the sheet's tab gets: "Dana (#12345) · 012".
+        let name = (SyncSettings.reporterName + (number.isEmpty ? "" : " (#\(number))"))
+            .trimmingCharacters(in: .whitespaces)
+        let parts = [name, SyncSettings.reporterDivision].filter { !$0.isEmpty }
         return parts.isEmpty ? nil : "Reporting as " + parts.joined(separator: " · ")
     }
 

@@ -515,6 +515,46 @@ test('an award with no division inherits the reporter division', () => {
   assert.ok(repTab(fresh.env, 'Dana', '013'), 'the tab is keyed by the rep division');
 });
 
+test('a rep is also a player, so their number is stored and shown', () => {
+  const fresh = freshEnv('Rep One');
+  const res = post(
+    fresh.env,
+    fixture(fresh.env, {
+      token: fresh.token,
+      reporter: { name: 'Dana', playerNumber: '12345', division: '012' }
+    })
+  );
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.strictEqual(res.reporterPlayerNumber, '12345', 'the response echoes the roster number');
+
+  const row = rowsOf(fresh.env, 'Devices').find((r) => String(r[1]) === res.reporterId);
+  assert.strictEqual(String(row[6]), '12345', 'the number is stored on that rep\'s own row');
+  assert.ok(
+    repTab(fresh.env, 'Dana (#12345)', '012'),
+    'the tab names the rep and their league number, so two Danas stay apart'
+  );
+});
+
+test('a rep with no name keeps the token label and adds their number', () => {
+  const fresh = freshEnv('Rep One');
+  const res = post(
+    fresh.env,
+    fixture(fresh.env, { token: fresh.token, reporter: { playerNumber: '67890', division: '012' } })
+  );
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.ok(repTab(fresh.env, 'Rep One (#67890)', '012'), 'the Devices name plus the number');
+});
+
+test('the playerNumber column is added to an older Devices tab on demand', () => {
+  const fresh = freshEnv('Rep One');
+  const devices = fresh.env.sheets.get('Devices');
+  devices.rows[0][6] = ''; // a sheet created before reps carried a roster number
+
+  fresh.env.ensureDevicePlayerNumberColumn_();
+  assert.strictEqual(String(devices.rows[0][6]), 'playerNumber');
+  assert.strictEqual(String(rowsOf(fresh.env, 'Devices')[1][1]).slice(0, 4), 'rep-', 'rows untouched');
+});
+
 test('invalid reporter fields are rejected and write nothing', () => {
   const fresh = freshEnv();
 
@@ -533,6 +573,14 @@ test('invalid reporter fields are rejected and write nothing', () => {
   assert.strictEqual(badDivision.ok, false);
   assert.strictEqual(badDivision.error, 'invalid_division');
   assert.strictEqual(badDivision.field, 'reporter.division');
+
+  const badNumber = post(
+    fresh.env,
+    fixture(fresh.env, { token: fresh.token, reporter: { name: '', playerNumber: '1234' } })
+  );
+  assert.strictEqual(badNumber.ok, false);
+  assert.strictEqual(badNumber.error, 'invalid_player_number');
+  assert.strictEqual(badNumber.field, 'reporter.playerNumber');
 
   assert.strictEqual(rowsOf(fresh.env, 'Lines').length, 1, 'a rejected upload writes no lines');
   const devices = rowsOf(fresh.env, 'Devices');

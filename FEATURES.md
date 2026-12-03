@@ -315,13 +315,15 @@ and on iPhone/iPad.
 - **Exporting prepares the upload.** Exporting a session also gets its upload
   ready, so you can export now and sync later. The prepared upload waits on the
   phone until it succeeds and survives closing the app.
-- **Who is reporting is set once.** The rep fills in **Your name on the report**
-  and **Your division** in Settings (Android) or under League Reporting (the gear
-  on the iPhone/iPad Sessions tab). Each upload then says who it is from, so the
-  league report labels that rep's own tab from it (like `Dana · 012`) and a
-  division fills in awards logged without one. Leave the name blank to use the
-  name the league owner set for the phone's token. A session screen shows the
-  identity it is reporting as before you send it.
+- **Who is reporting is set once.** The rep fills in **Your player number** (the
+  same 5-digit number they have on the roster), **Your name on the report** and
+  **Your division** in Settings (Android) or under League Reporting (the gear on
+  the iPhone/iPad Sessions tab). Each upload then says who it is from, so the
+  league report labels that rep's own tab from it (like `Dana (#12345) · 012`),
+  and a division fills in awards logged without one. The player number is what
+  keeps two reps with the same name apart. Leave the name blank to use the name
+  the league owner set for the phone's token. A session screen shows the identity
+  it is reporting as before you send it.
 - **What is sent:** player numbers, divisions, dates earned, patch names, each
   patch's status (awarded / owed / raffle), and the rep's own name and division.
   **Not sent:** player names, phone numbers, emails, photos — and never prices.

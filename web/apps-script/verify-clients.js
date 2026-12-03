@@ -281,16 +281,21 @@ check('a declared reporter relabels that rep\'s own tab', () => {
   const declared = Object.assign({}, android, {
     syncId: '44444444-4444-4444-8444-444444444444',
     token: danaToken,
-    reporter: { name: 'Dana R.', division: '014' }
+    reporter: { name: 'Dana R.', playerNumber: '12345', division: '014' }
   });
   const result = post(env, declared);
   assert.strictEqual(result.ok, true, JSON.stringify(result));
   assert.strictEqual(result.reporterName, 'Dana R.', 'the response echoes the adopted name');
-  assert.ok(repTab(env, 'Dana R.', '014'), 'the tab follows the declared name and division');
+  assert.strictEqual(result.reporterPlayerNumber, '12345', 'and the rep\'s roster number');
+
+  // A rep is a roster player, so their league number rides along in the label: two reps called
+  // "Dana" can never share a tab.
+  assert.ok(repTab(env, 'Dana R. (#12345)', '014'), 'the tab follows the name, number and division');
 
   const devices = rowsOf(env, 'Devices');
   const row = devices.find((r) => String(r[1]) === result.reporterId);
   assert.strictEqual(String(row[2]), 'Dana R.', 'only that token\'s own row was relabelled');
+  assert.strictEqual(String(row[6]), '12345', 'its roster number is recorded too');
 });
 
 // --- Summary ---------------------------------------------------------------------------------

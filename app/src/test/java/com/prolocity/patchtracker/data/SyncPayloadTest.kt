@@ -149,12 +149,34 @@ class SyncPayloadTest {
                 appVersionName = "1.0",
                 appVersionCode = 8,
                 reporterName = " Dana ",
+                reporterPlayerNumber = " 12345 ",
                 reporterDivision = " 012 "
             )
         )
         val reporter = json.getJSONObject("reporter")
         assertEquals("Dana", reporter.getString("name"))
+        assertEquals("12345", reporter.getString("playerNumber"))
         assertEquals("012", reporter.getString("division"))
+    }
+
+    @Test
+    fun sendsTheRosterNumberTheRepIsKnownBy() {
+        // Reps are players: this number is the only identity the league can key on safely, so it
+        // must travel even when the rep never typed a name.
+        val json = JSONObject(
+            SyncPayload.build(
+                session = session,
+                lines = listOf(line(1, "8-Ball on the Break")),
+                syncId = "sync-abc",
+                appVersionName = "1.0",
+                appVersionCode = 8,
+                reporterPlayerNumber = "67890"
+            )
+        )
+        val reporter = json.getJSONObject("reporter")
+        assertEquals("67890", reporter.getString("playerNumber"))
+        assertEquals("", reporter.getString("name"))
+        assertFalse("the token is still added only at send time", reporter.has("token"))
     }
 
     @Test
