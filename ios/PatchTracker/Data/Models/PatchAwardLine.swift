@@ -1,20 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The three mutually-exclusive states a patch line can be in, derived from its raw fields by
-/// `patchLineStatus`. Mirrors the Android `PatchLineStatus` enum.
-enum PatchLineStatus: Hashable {
-    case awarded, owed, raffle
-}
-
-/// Pure derivation shared by the live SwiftData model, the backup wire format, and the
-/// display-ready resolved backup — mirrors the Android free function `patchLineStatus`.
-func patchLineStatus(awardedAtTime: Bool, fulfilledDate: Date?, optedForRaffle: Bool) -> PatchLineStatus {
-    if optedForRaffle { return .raffle }
-    if awardedAtTime || fulfilledDate != nil { return .awarded }
-    return .owed
-}
-
 /// A single patch on an award entry, tracked independently. `awardedAtTime` is true if the
 /// patch was physically handed over when earned; `fulfilledDate` is set once an initially-owed
 /// patch is later handed over; `optedForRaffle` is true if the player chose to enter the Mini

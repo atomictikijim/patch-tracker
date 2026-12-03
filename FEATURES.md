@@ -237,10 +237,11 @@ where relevant, a small badge such as a skill-level number).
 - You can add your own **custom patch type** and take a **photo** of it, which is
   used as its icon.
 - Each patch type can carry a **price** — what one physical patch costs the league
-  — entered on its add/edit dialog (for example `5.00`). The price shows under its
+  — entered when you add or edit it (for example `5.00`). The price shows under its
   name in the list. Prices are optional: a patch with no price is reported as
   **unpriced** rather than as free, so you can fill them in as you learn them.
-  *(Android only so far — the iPhone/iPad app has no pricing yet.)*
+  *(On both platforms now. On the iPhone/iPad the edit button on a patch type also
+  edits the standard APA patches, so the seeded ones can be priced too.)*
 
 ---
 
@@ -257,10 +258,11 @@ The Sessions tab lets you:
 - **Clear Patches for This Session** — bulk-remove all of that session's awards
   once it's finished.
 - **Export** a session to a self-contained backup **`.zip`** (all its data plus
-  photos, and a `report.csv` cost report) through the phone's file picker.
+  photos; on Android the backup also carries a `report.csv` cost report) through the
+  phone's file picker.
 - **Export Cost Report (CSV)** — save the session's patch lines, with prices, as a
   spreadsheet-ready `.csv` for the league owner or an accountant. *(Android only
-  so far.)*
+  so far — the iPhone/iPad app shows the totals on screen but doesn't export them.)*
 - **Review a backup** — reopen a previously exported `.zip` read-only, without
   touching the live data.
 - **Sync now** — send a finalized session's patch lines to the league's online
@@ -280,13 +282,13 @@ over, priced at each patch type's unit price — and lists separately everything
   total rather than being treated as free. The screen names how many, so a missing
   price shows up as a task instead of quietly shrinking the bill.
 
-Prices belong to the patch type, so a report is costed at whatever the prices are
-when it is written. The `.zip` backup records each line's price at export time, which
-is also why a finalized session's screen points you at its backup instead of showing a
-total — finalizing clears the awarded lines that total is built from.
+Prices belong to the patch type, so a total is costed at whatever the prices are when
+it is shown. On Android the `.zip` backup also records each line's price at export
+time, which is why a finalized session's screen there points you at its backup instead
+of showing a total — finalizing clears the awarded lines that total is built from.
 
-*(Pricing and the CSV report are Android only so far: the iPhone/iPad app has no
-prices, so its sessions show no cost totals.)*
+*(Both platforms show these totals now. The CSV cost report is still Android only:
+on the iPhone/iPad the totals appear on the session screen but can't be exported.)*
 
 ### Exporting finalizes a session and carries owed patches forward
 
