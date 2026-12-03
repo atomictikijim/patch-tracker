@@ -236,6 +236,12 @@ produced.
 straight from the iOS source. Regenerate them whenever a payload field changes (how, is recorded at
 the top of `verify-clients.js`) — otherwise the check is testing last week's clients.
 
+One deliberate exception: these two dumps predate the optional `reporter` block, and are kept that
+way on purpose. They are exactly what a phone that has never filled the fields in still sends, so
+they are the backwards-compatibility case — the block itself is exercised by merging one in inside
+`verify-clients.js`, and both shipping serializers' handling of it is pinned by `SyncPayloadTest`
+(Android) and `SyncPayloadTests` (iOS).
+
 ## Response reference
 
 | `ok` | `error` | Meaning |
