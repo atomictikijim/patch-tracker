@@ -223,6 +223,10 @@ fun SessionDetailScreen(
             if (current.isFinalized) {
                 val syncConfigured =
                     settings.syncEndpointUrl.isNotBlank() && settings.syncToken.isNotBlank()
+                // Checked here, not left to the server: a bad number rejects the whole upload, so
+                // the rep should hear about it before pressing Sync rather than after.
+                val playerNumberProblem =
+                    SyncPayload.playerNumberProblem(settings.syncReporterPlayerNumber)
                 OutlinedButton(
                     onClick = {
                         coroutineScope.launch {
@@ -264,7 +268,7 @@ fun SessionDetailScreen(
                             syncing = false
                         }
                     },
-                    enabled = pendingUpload && !syncing && syncConfigured,
+                    enabled = pendingUpload && !syncing && syncConfigured && playerNumberProblem == null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -304,6 +308,13 @@ fun SessionDetailScreen(
                                 .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                playerNumberProblem?.let { problem ->
+                    Text(
+                        text = problem,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
                 syncMessage?.let { message ->

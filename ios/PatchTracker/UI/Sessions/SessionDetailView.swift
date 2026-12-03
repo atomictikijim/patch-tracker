@@ -57,6 +57,10 @@ struct SessionDetailView: View {
 
     /// "Reporting as Dana · 012" — who the sheet will label this rep's tab with. Nil when the
     /// reporter fields are blank, because then the league owner's name for the token is used.
+    private var playerNumberProblem: String? {
+        SyncPayload.playerNumberProblem(SyncSettings.reporterPlayerNumber)
+    }
+
     private var reporterLabel: String? {
         let number = SyncSettings.reporterPlayerNumber
         // Same label the sheet's tab gets: "Dana (#12345) · 012".
@@ -110,12 +114,20 @@ struct SessionDetailView: View {
                             }
                         }
                     }
-                    .disabled(!hasPendingUpload || isSyncing || !syncConfigured)
+                    // A bad player number rejects the whole upload server-side, so it is caught
+                    // here, before the rep presses Sync.
+                    .disabled(!hasPendingUpload || isSyncing || !syncConfigured || playerNumberProblem != nil)
 
                     if let reporterLabel {
                         Text(reporterLabel)
                             .font(.footnote)
                             .foregroundStyle(Color.accentColor)
+                    }
+
+                    if let playerNumberProblem {
+                        Text(playerNumberProblem)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
                     }
 
                     if let syncMessage {

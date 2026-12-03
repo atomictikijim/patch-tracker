@@ -83,6 +83,23 @@ enum SyncPayload {
     static let schema = 1
     static let platform = "ios"
 
+    /// The sheet's `reporter.playerNumber` is exactly this many digits, or blank.
+    static let playerNumberLength = 5
+
+    /// Why the rep's declared player number cannot be sent, or nil when it can.
+    ///
+    /// The endpoint rejects the **whole upload** — every award line with it — when
+    /// `reporter.playerNumber` is not 5 digits, so the phone says so before sending rather than
+    /// letting a rep lose a session's upload to a typo. Blank is fine: it means "no number", and the
+    /// sheet then falls back to the token's own name.
+    static func playerNumberProblem(_ playerNumber: String) -> String? {
+        let trimmed = playerNumber.trimmingCharacters(in: .whitespaces)
+        let looksRight = trimmed.count == playerNumberLength && trimmed.allSatisfy(\.isNumber)
+        if trimmed.isEmpty || looksRight { return nil }
+        return "Your player number in League Reporting must be 5 digits (or blank) — the league " +
+            "report would reject this upload."
+    }
+
     /// Pure builder, taking already-resolved values (ISO dates, trimmed identifiers) so the wire
     /// format can be unit-tested without a SwiftData `ModelContainer` — the same split as
     /// `SessionBackup.buildData`/`resolve`.

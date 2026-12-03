@@ -148,6 +148,17 @@ final class SyncPayloadTests: XCTestCase {
         XCTAssertEqual(reporter["name"] as? String, "")
     }
 
+    func testPlayerNumberMustBeFiveDigitsBeforeSending() {
+        // The endpoint rejects the whole upload — every line — for a number that is not 5 digits,
+        // so the phone must catch it first instead of letting a rep lose a session's upload.
+        XCTAssertNil(SyncPayload.playerNumberProblem(""), "blank means no number")
+        XCTAssertNil(SyncPayload.playerNumberProblem(" 12345 "), "surrounding spaces are trimmed")
+        XCTAssertNotNil(SyncPayload.playerNumberProblem("1234"), "four digits")
+        XCTAssertNotNil(SyncPayload.playerNumberProblem("123456"), "six digits")
+        XCTAssertNotNil(SyncPayload.playerNumberProblem("1234a"), "letters")
+        XCTAssertNotNil(SyncPayload.playerNumberProblem("012345"), "five digits and no more")
+    }
+
     func testReporterBlockIsOmittedWhenBlank() throws {
         let encoded = try json(body(awards: []))
         XCTAssertNil(

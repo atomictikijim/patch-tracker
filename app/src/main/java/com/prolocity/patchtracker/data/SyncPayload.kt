@@ -30,6 +30,25 @@ object SyncPayload {
 
     const val SCHEMA = 1
 
+    /** The sheet's `reporter.playerNumber` is exactly this many digits, or blank. */
+    const val PLAYER_NUMBER_LENGTH = 5
+
+    /**
+     * Why the rep's declared player number cannot be sent, or null when it can.
+     *
+     * The endpoint rejects the **whole upload** — every award line with it — when
+     * `reporter.playerNumber` is not 5 digits, so the phone says so before sending rather than
+     * letting a rep lose a session's upload to a typo. Blank is fine: it means "no number", and the
+     * sheet then falls back to the token's own name.
+     */
+    fun playerNumberProblem(playerNumber: String): String? {
+        val trimmed = playerNumber.trim()
+        val looksRight = trimmed.length == PLAYER_NUMBER_LENGTH && trimmed.all { it.isDigit() }
+        if (trimmed.isEmpty() || looksRight) return null
+        return "Your player number in Settings must be 5 digits (or blank) — the league report " +
+            "would reject this upload."
+    }
+
     fun build(
         session: Session,
         lines: List<PatchAwardLineDetails>,

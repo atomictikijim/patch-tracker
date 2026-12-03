@@ -3,6 +3,8 @@ package com.prolocity.patchtracker.data
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -177,6 +179,23 @@ class SyncPayloadTest {
         assertEquals("67890", reporter.getString("playerNumber"))
         assertEquals("", reporter.getString("name"))
         assertFalse("the token is still added only at send time", reporter.has("token"))
+    }
+
+    @Test
+    fun flagsAPlayerNumberTheServerWouldReject() {
+        // The endpoint rejects the whole upload — every line — for a number that is not 5 digits,
+        // so the phone must catch it first instead of letting a rep lose a session's upload.
+        assertNull("blank means no number", SyncPayload.playerNumberProblem(""))
+        assertNull("surrounding spaces are trimmed", SyncPayload.playerNumberProblem(" 12345 "))
+        assertNotNull("four digits", SyncPayload.playerNumberProblem("1234"))
+        assertNotNull("six digits", SyncPayload.playerNumberProblem("123456"))
+        assertNotNull("letters", SyncPayload.playerNumberProblem("1234a"))
+        assertNotNull("zero padded is still five, but only exactly", SyncPayload.playerNumberProblem("012345"))
+        assertEquals(
+            "Your player number in Settings must be 5 digits (or blank) — the league report " +
+                "would reject this upload.",
+            SyncPayload.playerNumberProblem("1234")
+        )
     }
 
     @Test
