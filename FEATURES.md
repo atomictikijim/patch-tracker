@@ -325,8 +325,8 @@ and on iPhone/iPad.
   the league owner set for the phone's token. A session screen shows the identity
   it is reporting as before you send it, and won't send if the number is not 5
   digits or the division is not 3 — saying which one is wrong — because the
-  league report rejects the whole upload over either. The division field takes
-  only digits, so most typos can't even be typed.
+  league report rejects the whole upload over either. Both fields take only
+  digits (5 and 3), so most typos can't even be typed.
 - **What is sent:** player numbers, divisions, dates earned, patch names, each
   patch's status (awarded / owed / raffle), and the rep's own name and division.
   **Not sent:** player names, phone numbers, emails, photos — and never prices.

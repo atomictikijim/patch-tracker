@@ -51,6 +51,9 @@ struct SyncSettingsView: View {
                 Section {
                     TextField("12345", text: $reporterPlayerNumber)
                         .keyboardType(.numberPad)
+                        .onChange(of: reporterPlayerNumber) { _, new in
+                            reporterPlayerNumber = String(new.filter(\.isNumber).prefix(SyncPayload.playerNumberLength))
+                        }
                     TextField("Dana", text: $reporterName)
                         .textContentType(.name)
                     TextField("012", text: $reporterDivision)
@@ -77,8 +80,7 @@ struct SyncSettingsView: View {
                         SyncSettings.endpointURL = endpointURL
                         SyncSettings.token = token
                         SyncSettings.reporterName = reporterName
-                        // The sheet accepts 5 digits or blank for a player number.
-                        SyncSettings.reporterPlayerNumber = String(reporterPlayerNumber.filter(\.isNumber).prefix(5))
+                        SyncSettings.reporterPlayerNumber = reporterPlayerNumber
                         SyncSettings.reporterDivision = reporterDivision
                         dismiss()
                     }
