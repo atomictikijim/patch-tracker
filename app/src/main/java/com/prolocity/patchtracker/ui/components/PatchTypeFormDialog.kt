@@ -41,6 +41,10 @@ fun PatchTypeFormDialog(
     initialName: String = "",
     initialImagePath: String? = null,
     initialUnitCostCents: Int? = null,
+    // A seeded (built-in APA) patch keeps its name: the catalog refills itself by name on every
+    // launch, so a rename would make the original name insert as a duplicate. Its price and photo
+    // stay editable.
+    isNameLocked: Boolean = false,
     onSave: (name: String, imagePath: String?, unitCostCents: Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -66,7 +70,11 @@ fun PatchTypeFormDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Patch name") },
-                    singleLine = true
+                    singleLine = true,
+                    enabled = !isNameLocked,
+                    supportingText = if (isNameLocked) {
+                        { Text("Standard APA patches keep their names - renaming one would duplicate it.") }
+                    } else null
                 )
                 OutlinedTextField(
                     value = priceText,
@@ -119,7 +127,13 @@ fun PatchTypeFormDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name.trim(), imagePath, parsePriceCents(priceText)) },
+                onClick = {
+                    onSave(
+                        if (isNameLocked) initialName else name.trim(),
+                        imagePath,
+                        parsePriceCents(priceText)
+                    )
+                },
                 enabled = name.isNotBlank() && isValidPriceText(priceText)
             ) { Text("Save", fontWeight = FontWeight.Bold) }
         },

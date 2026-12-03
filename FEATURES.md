@@ -242,6 +242,10 @@ where relevant, a small badge such as a skill-level number).
   **unpriced** rather than as free, so you can fill them in as you learn them.
   *(On both platforms now. On the iPhone/iPad the edit button on a patch type also
   edits the standard APA patches, so the seeded ones can be priced too.)*
+- The **standard APA patches keep their names**. Editing one can change its price
+  and photo, but its name stays fixed: the catalog refills itself by name, so
+  renaming one would make the original name come back as a duplicate on the next
+  launch. Custom patches you add are yours and can be renamed.
 
 ---
 

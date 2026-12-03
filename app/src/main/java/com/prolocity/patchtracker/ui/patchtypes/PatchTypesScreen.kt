@@ -123,6 +123,9 @@ fun PatchTypesScreen(viewModel: PatchTrackerViewModel) {
             initialName = patchType.name,
             initialImagePath = patchType.imagePath,
             initialUnitCostCents = patchType.unitCostCents,
+            // Seeded built-ins (`iconKey != null`) keep their name so the self-healing catalog
+            // can't re-insert the original as a duplicate; their price and photo stay editable.
+            isNameLocked = patchType.iconKey != null,
             onSave = { name, imagePath, unitCostCents ->
                 if (name.isNotBlank()) {
                     viewModel.updatePatchType(

@@ -36,12 +36,20 @@ struct NewPatchTypeView: View {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
 
+    /// True for a seeded built-in APA patch (any type with an `iconKey`).
+    private var isSeeded: Bool { existing?.iconKey != nil }
+
     private var canSave: Bool { !trimmedName.isEmpty && isValidPriceText(priceText) }
+
+    /// A seeded (built-in APA) patch keeps its name: `Seeder` re-inserts any missing seed by
+    /// name on every launch, so renaming one would make the original name come back as a
+    /// duplicate. Its price and photo stay editable.
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Patch Name", text: $name)
+                    .disabled(isSeeded)
                 Section("Photo") {
                     PhotoField(photoPath: $imagePath, allowsLibraryPick: false, kind: .type)
                 }
@@ -79,7 +87,10 @@ struct NewPatchTypeView: View {
     private func save() {
         let unitCostCents = parsePriceCents(priceText)
         if let existing {
-            existing.name = trimmedName
+            // Never rename a seeded type, even if some future caller enables the field.
+            if existing.iconKey == nil {
+                existing.name = trimmedName
+            }
             existing.imagePath = imagePath
             existing.unitCostCents = unitCostCents
             try? context.save()
