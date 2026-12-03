@@ -55,6 +55,9 @@ struct SyncSettingsView: View {
                         .textContentType(.name)
                     TextField("012", text: $reporterDivision)
                         .keyboardType(.numberPad)
+                        .onChange(of: reporterDivision) { _, new in
+                            reporterDivision = String(new.filter(\.isNumber).prefix(SyncPayload.divisionLength))
+                        }
                 } header: {
                     Text("Who is reporting")
                 } footer: {
@@ -76,8 +79,7 @@ struct SyncSettingsView: View {
                         SyncSettings.reporterName = reporterName
                         // The sheet accepts 5 digits or blank for a player number.
                         SyncSettings.reporterPlayerNumber = String(reporterPlayerNumber.filter(\.isNumber).prefix(5))
-                        // The sheet only accepts 3 digits or blank, so keep the field to that shape.
-                        SyncSettings.reporterDivision = String(reporterDivision.filter(\.isNumber).prefix(3))
+                        SyncSettings.reporterDivision = reporterDivision
                         dismiss()
                     }
                 }
