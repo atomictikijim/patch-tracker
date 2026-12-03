@@ -25,6 +25,8 @@ struct SyncSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var endpointURL = SyncSettings.endpointURL
     @State private var token = SyncSettings.token
+    @State private var reporterName = SyncSettings.reporterName
+    @State private var reporterDivision = SyncSettings.reporterDivision
 
     var body: some View {
         NavigationStack {
@@ -44,6 +46,20 @@ struct SyncSettingsView: View {
                          "league report — one per rep, never a shared one. Leave both blank to keep " +
                          "everything on this device.")
                 }
+
+                Section {
+                    TextField("Dana", text: $reporterName)
+                        .textContentType(.name)
+                    TextField("012", text: $reporterDivision)
+                        .keyboardType(.numberPad)
+                } header: {
+                    Text("Who is reporting")
+                } footer: {
+                    Text("Your name and division tell the league report which rep this phone is " +
+                         "reporting for, so your patches land on your own tab (like \"Dana · 012\"). " +
+                         "Leave the name blank to use the one the league owner set for your token; " +
+                         "a division here fills in awards logged without one.")
+                }
             }
             .navigationTitle("League Reporting")
             .navigationBarTitleDisplayMode(.inline)
@@ -52,6 +68,9 @@ struct SyncSettingsView: View {
                     Button("Done") {
                         SyncSettings.endpointURL = endpointURL
                         SyncSettings.token = token
+                        SyncSettings.reporterName = reporterName
+                        // The sheet only accepts 3 digits or blank, so keep the field to that shape.
+                        SyncSettings.reporterDivision = String(reporterDivision.filter(\.isNumber).prefix(3))
                         dismiss()
                     }
                 }

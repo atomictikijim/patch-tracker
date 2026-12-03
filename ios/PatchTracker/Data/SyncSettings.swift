@@ -10,6 +10,8 @@ import Foundation
 enum SyncSettings {
     private static let endpointKey = "league_report_url"
     private static let tokenKey = "league_report_token"
+    private static let reporterNameKey = "league_report_reporter_name"
+    private static let reporterDivisionKey = "league_report_reporter_division"
 
     static var endpointURL: String {
         get { UserDefaults.standard.string(forKey: endpointKey) ?? "" }
@@ -27,6 +29,30 @@ enum SyncSettings {
             UserDefaults.standard.set(
                 newValue.trimmingCharacters(in: .whitespacesAndNewlines),
                 forKey: tokenKey
+            )
+        }
+    }
+
+    /// Who this phone reports as: the rep's name and their division. The token already identifies
+    /// the device to the sheet; these let that rep's tab be labelled ("Dana · 012") and fill in an
+    /// award logged without a division. Both optional — blank falls back to the name the league
+    /// owner set for the token.
+    static var reporterName: String {
+        get { UserDefaults.standard.string(forKey: reporterNameKey) ?? "" }
+        set {
+            UserDefaults.standard.set(
+                newValue.trimmingCharacters(in: .whitespacesAndNewlines),
+                forKey: reporterNameKey
+            )
+        }
+    }
+
+    static var reporterDivision: String {
+        get { UserDefaults.standard.string(forKey: reporterDivisionKey) ?? "" }
+        set {
+            UserDefaults.standard.set(
+                newValue.trimmingCharacters(in: .whitespacesAndNewlines),
+                forKey: reporterDivisionKey
             )
         }
     }

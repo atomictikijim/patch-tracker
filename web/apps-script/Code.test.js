@@ -477,6 +477,83 @@ test('never removes the fixed tabs when cleaning up', () => {
     .forEach((name) => assert.ok(fresh.env.sheets.get(name), 'missing tab ' + name));
 });
 
+test('an upload adopts the reporter name the phone declares', () => {
+  const fresh = freshEnv('Rep One');
+  const res = post(
+    fresh.env,
+    fixture(fresh.env, { token: fresh.token, reporter: { name: '  Dana  ', division: '012' } })
+  );
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.strictEqual(res.reporterName, 'Dana', 'the response echoes the adopted name');
+
+  const row = rowsOf(fresh.env, 'Devices').find((r) => String(r[1]) === res.reporterId);
+  assert.strictEqual(String(row[2]), 'Dana', 'the token\'s own Devices row is relabelled');
+  assert.ok(repTab(fresh.env, 'Dana', '012'), 'the per-rep tab is named from the phone');
+  assert.strictEqual(repTab(fresh.env, 'Rep One', '012'), undefined, 'the old label is not kept');
+});
+
+/** Same payload with every award carrying no division. */
+function withoutDivisions(payload) {
+  payload.awards.forEach((award) => { award.division = ''; });
+  return payload;
+}
+
+test('an award with no division inherits the reporter division', () => {
+  const fresh = freshEnv('Dana');
+  const res = post(
+    fresh.env,
+    withoutDivisions(fixture(fresh.env, { token: fresh.token, reporter: { name: 'Dana', division: '013' } }))
+  );
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+
+  const lines = rowsOf(fresh.env, 'Lines').slice(1);
+  assert.ok(lines.length > 0, 'precondition: lines were written');
+  assert.ok(
+    lines.every((r) => String(r[4]) === '013'),
+    'every line carries the rep division, got ' + JSON.stringify(lines.map((r) => String(r[4])))
+  );
+  assert.ok(repTab(fresh.env, 'Dana', '013'), 'the tab is keyed by the rep division');
+});
+
+test('invalid reporter fields are rejected and write nothing', () => {
+  const fresh = freshEnv();
+
+  const tooLong = post(
+    fresh.env,
+    fixture(fresh.env, { token: fresh.token, reporter: { name: 'x'.repeat(41), division: '' } })
+  );
+  assert.strictEqual(tooLong.ok, false);
+  assert.strictEqual(tooLong.error, 'invalid_reporter_name');
+  assert.strictEqual(tooLong.max, 40);
+
+  const badDivision = post(
+    fresh.env,
+    fixture(fresh.env, { token: fresh.token, reporter: { name: 'Dana', division: '12' } })
+  );
+  assert.strictEqual(badDivision.ok, false);
+  assert.strictEqual(badDivision.error, 'invalid_division');
+  assert.strictEqual(badDivision.field, 'reporter.division');
+
+  assert.strictEqual(rowsOf(fresh.env, 'Lines').length, 1, 'a rejected upload writes no lines');
+  const devices = rowsOf(fresh.env, 'Devices');
+  assert.ok(
+    devices.every((r) => String(r[2]) !== 'Dana'),
+    'a rejected upload must not relabel the token'
+  );
+});
+
+test('an upload with no reporter block keeps the token\'s name', () => {
+  const fresh = freshEnv('Rep One');
+  const payload = fixture(fresh.env, { token: fresh.token });
+  delete payload.reporter; // exactly what a build before this field sends
+
+  const res = post(fresh.env, payload);
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.strictEqual(res.reporterName, 'Rep One');
+  const row = rowsOf(fresh.env, 'Devices').find((r) => String(r[1]) === res.reporterId);
+  assert.strictEqual(String(row[2]), 'Rep One', 'the owner-set name is untouched');
+});
+
 // --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;

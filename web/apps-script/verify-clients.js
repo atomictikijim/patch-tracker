@@ -266,6 +266,33 @@ check('each rep gets a counts-only tab, one per division', () => {
   assert.strictEqual(total(sam012), 1, 'Sam has one issued line left after the void');
 });
 
+// --- 4. The rep identity a phone declares ----------------------------------------------------
+//
+// The checked-in dumps in `fixtures/` were captured before the `reporter` block existed, which is
+// exactly why they are still useful: they prove the endpoint keeps accepting an older phone's body
+// (asserted just below). The block itself is merged in here rather than dumped, so this check does
+// not pretend the fixture carries it.
+
+check('a payload with no reporter block keeps the token\'s name', () => {
+  assert.strictEqual(androidResult.reporterName, 'Dana', 'the Devices row stays the identity');
+});
+
+check('a declared reporter relabels that rep\'s own tab', () => {
+  const declared = Object.assign({}, android, {
+    syncId: '44444444-4444-4444-8444-444444444444',
+    token: danaToken,
+    reporter: { name: 'Dana R.', division: '014' }
+  });
+  const result = post(env, declared);
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  assert.strictEqual(result.reporterName, 'Dana R.', 'the response echoes the adopted name');
+  assert.ok(repTab(env, 'Dana R.', '014'), 'the tab follows the declared name and division');
+
+  const devices = rowsOf(env, 'Devices');
+  const row = devices.find((r) => String(r[1]) === result.reporterId);
+  assert.strictEqual(String(row[2]), 'Dana R.', 'only that token\'s own row was relabelled');
+});
+
 // --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;

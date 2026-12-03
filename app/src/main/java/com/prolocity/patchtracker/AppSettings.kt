@@ -22,9 +22,23 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_SYNC_TOKEN, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_SYNC_TOKEN, value.trim()).apply()
 
+    // Who this phone reports as. The token already identifies the device to the sheet; these say
+    // which person and division the phone belongs to, so each upload can be labelled ("Dana ·
+    // 012") and an award logged without a division still lands on the rep's own tab. Both are
+    // optional — blank falls back to the name the league owner set for the token.
+    var syncReporterName: String
+        get() = prefs.getString(KEY_SYNC_REPORTER_NAME, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_NAME, value.trim()).apply()
+
+    var syncReporterDivision: String
+        get() = prefs.getString(KEY_SYNC_REPORTER_DIVISION, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_DIVISION, value.trim()).apply()
+
     companion object {
         private const val KEY_USE_SD_CARD = "use_sd_card_for_award_photos"
         private const val KEY_SYNC_ENDPOINT = "sync_endpoint_url"
         private const val KEY_SYNC_TOKEN = "sync_token"
+        private const val KEY_SYNC_REPORTER_NAME = "sync_reporter_name"
+        private const val KEY_SYNC_REPORTER_DIVISION = "sync_reporter_division"
     }
 }

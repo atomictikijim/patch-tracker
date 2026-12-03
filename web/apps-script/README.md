@@ -75,7 +75,7 @@ list, not an error.
 
 | Tab | Purpose |
 | --- | --- |
-| `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`. Never stores a plaintext token. |
+| `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`. Never stores a plaintext token. The phone can relabel its own row with the rep's name (see *Who is reporting* below). |
 | `Sessions` | One row per **upload** — `syncId`, `reporterId`, `sessionName`, `sessionKey`, `createdDate`, `exportedAt`, `uploadedAt`, `lineCount`, `platform`, `appVersion`. Several reps uploading the same league session produce several rows sharing one `sessionKey`. |
 | `Lines` | One row per patch line, plus `rowKey` (`reporterId\|syncId\|lineIndex`) which is how Voids finds it. |
 | `Prices` | `patchName`, `unitCostCents`, `effectiveFrom`. **Integer cents — 500 means $5.00.** |
@@ -83,6 +83,25 @@ list, not an error.
 | `Voids` | `rowKey`, `voidedAt`, `voidedBy`, `note`. Excludes a line from cost without deleting it. |
 | `Report` | **Generated** by `refreshReport()`. Don't hand-edit — it is rewritten on every upload. |
 | `Duplicates` | **Generated.** Same player, patch, division and date reported by two different reps in one session — one row per involved line, with the `rowKey` to void. |
+
+## Who is reporting
+
+The **token** decides whose rows an upload is — it is the only gate, and one rep's upload can
+never touch another's rows. The upload may also say who the human is:
+
+```json
+"reporter": { "name": "Dana", "division": "012" }
+```
+
+That is what the rep typed into **Your name on the report** / **Your division** on the phone. A
+non-blank name is written onto that token's **own** `Devices` row, so the per-rep tabs below read
+`Dana · 012` without the owner renaming anything after `addRep('Rep One')`, and the response echoes
+the adopted name as `reporterName`. A declared division is used for any award the app logged without
+one, so the line still lands on that rep's tab instead of a division-less one.
+
+The block is optional: a build that predates it sends nothing, and the `Devices` name is used exactly
+as before. Both fields are validated (a name up to 40 characters, a division of 3 digits or blank)
+and a bad value rejects the whole upload, so a typo cannot half-write a session.
 
 ## One tab per rep and division
 
@@ -227,7 +246,8 @@ the top of `verify-clients.js`) — otherwise the check is testing last week's c
 | `false` | `invalid_json` / `empty_body` / `payload_too_large` | Malformed or > 200 KB. |
 | `false` | `missing_syncId` / `missing_session_name` / `missing_patch_name` | A required field is blank. |
 | `false` | `invalid_date` | Not a real `yyyy-MM-dd` day (`2026-02-31` is rejected). |
-| `false` | `invalid_player_number` / `invalid_division` | Must be 5 digits / 3 digits (or blank). |
+| `false` | `invalid_player_number` / `invalid_division` | Must be 5 digits / 3 digits (or blank). A bad `reporter.division` returns `invalid_division` with `field: "reporter.division"`. |
+| `false` | `invalid_reporter_name` | The declared rep name is longer than 40 characters. |
 | `false` | `busy` | Another upload held the script lock for 30 s. Retry. |
 | `false` | `server_error` | Unexpected — check **Executions** in the Apps Script editor. |
 
@@ -250,7 +270,8 @@ the top of `verify-clients.js`) — otherwise the check is testing last week's c
 
 1. ~~App-side `SyncClient`~~ — built on both platforms (Android `HttpURLConnection`, iOS
    `URLSession`): token in the body, the 302 followed, `ok` checked, reachable from **Sync now** on
-   a finalized session.
+   a finalized session. Both now also send the optional `reporter` block, so a rep's tab is labelled
+   from the phone rather than from the token's mint-time name.
 2. A per-player statement, once the league wants one.
 3. Deploy this pilot for real and run one export → **Sync now** from each phone. Everything above
    is verified offline; nothing has yet touched a live deployment.

@@ -140,6 +140,49 @@ class SyncPayloadTest {
     }
 
     @Test
+    fun namesTheReportingRepSoTheirTabCanBeLabelled() {
+        val json = JSONObject(
+            SyncPayload.build(
+                session = session,
+                lines = listOf(line(1, "8-Ball on the Break")),
+                syncId = "sync-abc",
+                appVersionName = "1.0",
+                appVersionCode = 8,
+                reporterName = " Dana ",
+                reporterDivision = " 012 "
+            )
+        )
+        val reporter = json.getJSONObject("reporter")
+        assertEquals("Dana", reporter.getString("name"))
+        assertEquals("012", reporter.getString("division"))
+    }
+
+    @Test
+    fun sendsOnlyTheDivisionWhenNoNameIsSet() {
+        val json = JSONObject(
+            SyncPayload.build(
+                session = session,
+                lines = listOf(line(1, "8-Ball on the Break")),
+                syncId = "sync-abc",
+                appVersionName = "1.0",
+                appVersionCode = 8,
+                reporterDivision = "013"
+            )
+        )
+        assertTrue("a division alone still identifies the tab", json.has("reporter"))
+        assertEquals("013", json.getJSONObject("reporter").getString("division"))
+        assertEquals("", json.getJSONObject("reporter").getString("name"))
+    }
+
+    @Test
+    fun leavesOutTheReporterBlockWhenSettingsAreBlank() {
+        // What a phone that never filled the fields sends: the endpoint falls back to the name the
+        // league owner set on that token, so this must stay byte-identical to the old body.
+        val json = build(listOf(line(1, "8-Ball on the Break")))
+        assertFalse(json.has("reporter"))
+    }
+
+    @Test
     fun keepsPatchOrderWithinAnAward() {
         val json = build(
             listOf(

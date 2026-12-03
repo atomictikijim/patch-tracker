@@ -60,6 +60,8 @@ fun SettingsDialog(onDismiss: () -> Unit) {
     var useSdCard by remember { mutableStateOf(settings.useSdCardForAwardPhotos) }
     var syncEndpoint by remember { mutableStateOf(settings.syncEndpointUrl) }
     var syncToken by remember { mutableStateOf(settings.syncToken) }
+    var syncReporterName by remember { mutableStateOf(settings.syncReporterName) }
+    var syncReporterDivision by remember { mutableStateOf(settings.syncReporterDivision) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -157,6 +159,45 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         text = "Both come from the league owner. The token identifies this phone to the " +
                             "league report — one per rep, never a shared one. Leave these blank to keep " +
                             "everything on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = syncReporterName,
+                        onValueChange = {
+                            syncReporterName = it
+                            settings.syncReporterName = it
+                        },
+                        label = { Text("Your name on the report") },
+                        placeholder = { Text("Dana") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = syncReporterDivision,
+                        onValueChange = { entered ->
+                            val digits = entered.filter(Char::isDigit).take(3)
+                            syncReporterDivision = digits
+                            settings.syncReporterDivision = digits
+                        },
+                        label = { Text("Your division") },
+                        placeholder = { Text("012") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "Your name and division tell the league report which rep this phone is " +
+                            "reporting for, so your patches land on your own tab (like \"Dana · 012\"). " +
+                            "Leave the name blank to use the one the league owner set for your token; " +
+                            "a division here fills in awards logged without one.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

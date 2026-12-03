@@ -55,6 +55,13 @@ struct SessionDetailView: View {
 
     private var sessionLines: [PatchAwardLine] { session.events.flatMap(\.lines) }
 
+    /// "Reporting as Dana · 012" — who the sheet will label this rep's tab with. Nil when the
+    /// reporter fields are blank, because then the league owner's name for the token is used.
+    private var reporterLabel: String? {
+        let parts = [SyncSettings.reporterName, SyncSettings.reporterDivision].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : "Reporting as " + parts.joined(separator: " · ")
+    }
+
     var body: some View {
         List {
             Section {
@@ -100,6 +107,12 @@ struct SessionDetailView: View {
                         }
                     }
                     .disabled(!hasPendingUpload || isSyncing || !syncConfigured)
+
+                    if let reporterLabel {
+                        Text(reporterLabel)
+                            .font(.footnote)
+                            .foregroundStyle(Color.accentColor)
+                    }
 
                     if let syncMessage {
                         Text(syncMessage)

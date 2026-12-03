@@ -7,6 +7,12 @@
  * 302-after-POST).
  *
  * Deploy as: Execute as = Me, Who has access = Anyone. The device token is the only gate.
+ *
+ * Identity: the token decides *which* rep's data this is (its `Devices` row), and the phone may
+ * declare who is reporting in an optional `reporter: {name, division}` block. A non-blank name is
+ * adopted onto that token's `Devices` row, so the per-rep tabs read "Dana · 012" without the owner
+ * having to rename anything, and a declared division fills in awards that carry none. Uploads from
+ * older builds without the block behave exactly as before.
  */
 
 // ---------------------------------------------------------------------------------------------
@@ -51,6 +57,9 @@ var LIMITS = {
 var PLAYER_NUMBER_LENGTH = 5;
 var DIVISION_LENGTH = 3;
 var SUPPORTED_SCHEMA = 1;
+// A rep's display name is a sheet tab name and a report label, not data: long enough for a real
+// name, short enough that the tab name stays readable.
+var REPORTER_NAME_MAX = 40;
 
 // Prices are stored in integer cents (500 = $5.00) so totals never drift; the report shows
 // dollars. Change this format for a non-dollar league.
@@ -69,6 +78,8 @@ var FIXTURE_JSON = {
   platform: 'android',
   appVersionName: '1.0',
   appVersionCode: 8,
+  // Who is reporting. Blank here, so the tester page can show the shape without claiming a name.
+  reporter: { name: '', division: '' },
   session: { name: 'Summer 2026', createdDate: '2026-05-01', exportedAt: '2026-07-20' },
   awards: [
     {
@@ -235,6 +246,26 @@ function handleUpload_(e) {
   var exportedAt = dateOrNull_(session.exportedAt);
   if (!exportedAt) return json_({ ok: false, error: 'invalid_date', field: 'session.exportedAt' });
 
+  // Who the phone says it is reporting for. Optional: older builds send nothing, in which case the
+  // token's Devices row is the only identity (exactly the old behaviour).
+  var reporter = p.reporter || {};
+  var reporterName = controlFree_(reporter.name).trim();
+  if (reporterName.length > REPORTER_NAME_MAX) {
+    return json_({ ok: false, error: 'invalid_reporter_name', max: REPORTER_NAME_MAX });
+  }
+  var reporterDivision = String(reporter.division == null ? '' : reporter.division).trim();
+  if (reporterDivision !== '' && !digits_(reporterDivision, DIVISION_LENGTH)) {
+    return json_({ ok: false, error: 'invalid_division', field: 'reporter.division' });
+  }
+
+  // The token is still the gate: a name only relabels that token's own rep, so one phone can never
+  // write into another rep's tab. Adopting it here is what makes the per-rep tabs show a person's
+  // name without the owner editing Devices after every mint.
+  if (reporterName && reporterName !== device.reporterName) {
+    setDeviceName_(device.reporterId, reporterName);
+    device.reporterName = reporterName;
+  }
+
   var awards = Array.isArray(p.awards) ? p.awards : [];
   if (awards.length > LIMITS.maxAwards) {
     return json_({ ok: false, error: 'too_many_awards', max: LIMITS.maxAwards });
@@ -261,6 +292,9 @@ function handleUpload_(e) {
     if (division !== '' && !digits_(division, DIVISION_LENGTH)) {
       return json_({ ok: false, error: 'invalid_division', awardIndex: i });
     }
+    // An award logged without a division inherits the rep's own, so its line still lands on that
+    // rep's "… · 012" tab instead of a division-less one.
+    if (division === '') division = reporterDivision;
 
     var dateEarned = dateOrNull_(award.dateEarned);
     if (!dateEarned) {
@@ -334,6 +368,7 @@ function handleUpload_(e) {
   return json_({
     ok: true,
     reporterId: device.reporterId,
+    reporterName: device.reporterName,
     sessionKey: sessionKey,
     lines: lineRows.length,
     skippedAwards: skippedAwards,
@@ -381,6 +416,26 @@ function authenticate_(token) {
     return { reporterId: String(row[1]), reporterName: String(row[2]) };
   }
   return null;
+}
+
+/**
+ * Relabels one rep (the row its token hashes to). Only that rep's own row is ever touched, and the
+ * caller has already authenticated the token, so this cannot move data between reps.
+ */
+function setDeviceName_(reporterId, name) {
+  var sh = sheet_(SHEETS.devices);
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][1]) === reporterId) {
+      sh.getRange(i + 1, 3).setValue(name);
+      return;
+    }
+  }
+}
+
+/** Strips control characters, which would corrupt a sheet tab name, from a free-text label. */
+function controlFree_(value) {
+  return String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, '');
 }
 
 function touchDevice_(reporterId) {

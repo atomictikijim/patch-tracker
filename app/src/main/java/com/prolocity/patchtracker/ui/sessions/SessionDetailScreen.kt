@@ -126,6 +126,10 @@ fun SessionDetailScreen(
                         syncId = syncId,
                         appVersionName = BuildConfig.VERSION_NAME,
                         appVersionCode = BuildConfig.VERSION_CODE,
+                        // Captured now, with the rest of the body: this is who the rep says they are,
+                        // and the sheet labels their tab from it.
+                        reporterName = settings.syncReporterName,
+                        reporterDivision = settings.syncReporterDivision,
                         exportedAt = data.exportedAt
                     )
                     withContext(Dispatchers.IO) { PendingSync.save(context, sessionId, payload) }
@@ -285,6 +289,18 @@ fun SessionDetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val reporterName = settings.syncReporterName
+                val reporterDivision = settings.syncReporterDivision
+                if (reporterName.isNotBlank() || reporterDivision.isNotBlank()) {
+                    Text(
+                        text = "Reporting as " +
+                            listOf(reporterName, reporterDivision)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 syncMessage?.let { message ->
                     Text(text = message, style = MaterialTheme.typography.bodyMedium)
                 }

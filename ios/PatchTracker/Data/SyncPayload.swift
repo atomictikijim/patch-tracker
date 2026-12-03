@@ -50,6 +50,15 @@ struct SyncSessionInfo: Codable, Equatable {
     let exportedAt: String
 }
 
+/// Who the phone says is reporting: the rep's name and their division. Optional in the body — a
+/// phone that never filled them in sends nothing and the sheet uses the name the league owner set
+/// for that token. The name only labels that rep's own tab; the token still decides whose rows these
+/// are, so a wrong name here cannot write into someone else's tab.
+struct SyncReporter: Codable, Equatable {
+    let name: String
+    let division: String
+}
+
 /// The whole upload body. Deliberately carries no player names, phone numbers, emails, photos or
 /// prices: the league already has the roster, player number plus division identify a player for
 /// reporting, and the server prices each line at report time so a stale phone cannot
@@ -60,6 +69,7 @@ struct SyncPayloadBody: Codable, Equatable {
     let platform: String
     let appVersionName: String
     let appVersionCode: Int
+    let reporter: SyncReporter?
     let session: SyncSessionInfo
     let awards: [SyncAward]
 }
@@ -81,14 +91,21 @@ enum SyncPayload {
         exportedAt: String,
         appVersionName: String,
         appVersionCode: Int,
+        reporterName: String = "",
+        reporterDivision: String = "",
         awards: [SyncAward]
     ) -> SyncPayloadBody {
-        SyncPayloadBody(
+        let name = reporterName.trimmingCharacters(in: .whitespaces)
+        let division = reporterDivision.trimmingCharacters(in: .whitespaces)
+        return SyncPayloadBody(
             schema: schema,
             syncId: syncId,
             platform: platform,
             appVersionName: appVersionName,
             appVersionCode: appVersionCode,
+            // Both blank means no block at all, so an unconfigured phone sends the same body it
+            // always did and older deployments keep working.
+            reporter: (name.isEmpty && division.isEmpty) ? nil : SyncReporter(name: name, division: division),
             session: SyncSessionInfo(name: sessionName, createdDate: createdDate, exportedAt: exportedAt),
             awards: awards
         )
@@ -111,6 +128,10 @@ enum SyncPayload {
                 exportedAt: DateOnly.isoString(exportedAt),
                 appVersionName: appVersionName,
                 appVersionCode: appVersionCode,
+                // Read at export time, with the rest of the body, so the sheet labels the tab from
+                // whoever this phone said it was when the session was reported.
+                reporterName: SyncSettings.reporterName,
+                reporterDivision: SyncSettings.reporterDivision,
                 awards: awards(for: session)
             )
         )

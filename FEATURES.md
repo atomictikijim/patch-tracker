@@ -315,9 +315,16 @@ and on iPhone/iPad.
 - **Exporting prepares the upload.** Exporting a session also gets its upload
   ready, so you can export now and sync later. The prepared upload waits on the
   phone until it succeeds and survives closing the app.
-- **What is sent:** player numbers, divisions, dates earned, patch names, and each
-  patch's status (awarded / owed / raffle). **Not sent:** player names, phone
-  numbers, emails, photos — and never prices.
+- **Who is reporting is set once.** The rep fills in **Your name on the report**
+  and **Your division** in Settings (Android) or under League Reporting (the gear
+  on the iPhone/iPad Sessions tab). Each upload then says who it is from, so the
+  league report labels that rep's own tab from it (like `Dana · 012`) and a
+  division fills in awards logged without one. Leave the name blank to use the
+  name the league owner set for the phone's token. A session screen shows the
+  identity it is reporting as before you send it.
+- **What is sent:** player numbers, divisions, dates earned, patch names, each
+  patch's status (awarded / owed / raffle), and the rep's own name and division.
+  **Not sent:** player names, phone numbers, emails, photos — and never prices.
 - **Safe to retry.** Syncing the same session twice replaces its rows in the
   report instead of adding a second copy, so a retry can't double the totals.
 - **If it fails,** the app says why (no connection, wrong report URL, or the

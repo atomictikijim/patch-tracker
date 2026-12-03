@@ -110,6 +110,33 @@ final class SyncPayloadTests: XCTestCase {
         XCTAssertTrue(text.contains("\"fulfilledDate\":null"), text)
     }
 
+    func testReporterBlockNamesTheRepWhenSet() throws {
+        let body = SyncPayload.makeBody(
+            syncId: "sync-abc",
+            sessionName: "Summer 2026",
+            createdDate: "2026-05-01",
+            exportedAt: "2026-07-20",
+            appVersionName: "1.0",
+            appVersionCode: 8,
+            reporterName: " Dana ",
+            reporterDivision: " 012 ",
+            awards: []
+        )
+        let encoded = try json(body)
+        let reporter = try XCTUnwrap(encoded["reporter"] as? [String: Any])
+        XCTAssertEqual(reporter["name"] as? String, "Dana")
+        XCTAssertEqual(reporter["division"] as? String, "012")
+        XCTAssertEqual(Set(reporter.keys), ["name", "division"])
+    }
+
+    func testReporterBlockIsOmittedWhenBlank() throws {
+        let encoded = try json(body(awards: []))
+        XCTAssertNil(
+            encoded["reporter"],
+            "a phone that never filled the fields in must send the same body it always did"
+        )
+    }
+
     func testSeparateAwardsStaySeparate() throws {
         let encoded = try json(body(awards: [
             SyncAward(
