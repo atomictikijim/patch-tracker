@@ -15,11 +15,8 @@ final class PatchType {
     /// patch. Overrides `iconKey` when set. Stored relative — never absolute — because iOS
     /// sandbox paths change across reinstall/migration.
     var imagePath: String?
-    /// What the league charges for this patch, in integer cents (`nil` = no price set yet).
-    /// Optional, so SwiftData's lightweight migration adds the column without a custom stage —
-    /// mirrors the Android `PatchType.unitCostCents` (`MIGRATION_14_15`). Never a `Double`, so a
-    /// total never picks up floating-point error.
-    var unitCostCents: Int?
+    /// Deliberately no price here: the league prices patches on its Google Sheet, keyed by the
+    /// date each line was earned, and the app never quotes money (`NOTES.md` 2026-12-03).
 
     @Relationship(deleteRule: .cascade, inverse: \PatchAwardLine.patchType)
     var lines: [PatchAwardLine] = []
@@ -28,13 +25,11 @@ final class PatchType {
         name: String,
         iconKey: String? = nil,
         badgeText: String? = nil,
-        imagePath: String? = nil,
-        unitCostCents: Int? = nil
+        imagePath: String? = nil
     ) {
         self.name = name
         self.iconKey = iconKey
         self.badgeText = badgeText
         self.imagePath = imagePath
-        self.unitCostCents = unitCostCents
     }
 }

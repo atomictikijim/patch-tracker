@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -27,12 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.prolocity.patchtracker.data.formatCents
-import com.prolocity.patchtracker.data.isValidPriceText
-import com.prolocity.patchtracker.data.parsePriceCents
 import java.io.File
 
 @Composable
@@ -40,21 +35,16 @@ fun PatchTypeFormDialog(
     title: String,
     initialName: String = "",
     initialImagePath: String? = null,
-    initialUnitCostCents: Int? = null,
     // A seeded (built-in APA) patch keeps its name: the catalog refills itself by name on every
-    // launch, so a rename would make the original name insert as a duplicate. Its price and photo
-    // stay editable.
+    // launch, so a rename would make the original name insert as a duplicate. Its photo stays
+    // editable.
     isNameLocked: Boolean = false,
-    onSave: (name: String, imagePath: String?, unitCostCents: Int?) -> Unit,
+    onSave: (name: String, imagePath: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(initialName) }
     var imagePath by remember { mutableStateOf(initialImagePath) }
-    // Edited as dollars and cents text, kept as integer cents from the moment it is saved.
-    var priceText by remember {
-        mutableStateOf(initialUnitCostCents?.let { formatCents(it).removePrefix("$") } ?: "")
-    }
     var pendingPath by remember { mutableStateOf<String?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -75,22 +65,6 @@ fun PatchTypeFormDialog(
                     supportingText = if (isNameLocked) {
                         { Text("Standard APA patches keep their names - renaming one would duplicate it.") }
                     } else null
-                )
-                OutlinedTextField(
-                    value = priceText,
-                    onValueChange = { priceText = it },
-                    label = { Text("Price per patch") },
-                    placeholder = { Text("5.00") },
-                    leadingIcon = { Text("$") },
-                    singleLine = true,
-                    isError = !isValidPriceText(priceText),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = {
-                        Text(
-                            if (isValidPriceText(priceText)) "Optional - blank means no price set yet."
-                            else "Enter an amount like 5.00."
-                        )
-                    }
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -127,14 +101,8 @@ fun PatchTypeFormDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    onSave(
-                        if (isNameLocked) initialName else name.trim(),
-                        imagePath,
-                        parsePriceCents(priceText)
-                    )
-                },
-                enabled = name.isNotBlank() && isValidPriceText(priceText)
+                onClick = { onSave(if (isNameLocked) initialName else name.trim(), imagePath) },
+                enabled = name.isNotBlank()
             ) { Text("Save", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {

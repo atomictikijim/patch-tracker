@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prolocity.patchtracker.data.PatchType
-import com.prolocity.patchtracker.data.formatCents
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.AboutAction
 import com.prolocity.patchtracker.ui.components.BrandTopAppBar
@@ -81,14 +80,7 @@ fun PatchTypesScreen(viewModel: PatchTrackerViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         PatchTypeIcon(patchType = patchType)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(patchType.name)
-                            Text(
-                                text = patchType.unitCostCents?.let { formatCents(it) } ?: "No price set",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(patchType.name, modifier = Modifier.weight(1f))
                         IconButton(onClick = { editing = patchType }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Rename")
                         }
@@ -109,8 +101,8 @@ fun PatchTypesScreen(viewModel: PatchTrackerViewModel) {
     if (showAddDialog) {
         PatchTypeFormDialog(
             title = "Add Patch Type",
-            onSave = { name, imagePath, unitCostCents ->
-                if (name.isNotBlank()) viewModel.addPatchType(name, imagePath, unitCostCents)
+            onSave = { name, imagePath ->
+                if (name.isNotBlank()) viewModel.addPatchType(name, imagePath)
                 showAddDialog = false
             },
             onDismiss = { showAddDialog = false }
@@ -122,15 +114,12 @@ fun PatchTypesScreen(viewModel: PatchTrackerViewModel) {
             title = "Edit Patch Type",
             initialName = patchType.name,
             initialImagePath = patchType.imagePath,
-            initialUnitCostCents = patchType.unitCostCents,
             // Seeded built-ins (`iconKey != null`) keep their name so the self-healing catalog
-            // can't re-insert the original as a duplicate; their price and photo stay editable.
+            // can't re-insert the original as a duplicate; their photo stays editable.
             isNameLocked = patchType.iconKey != null,
-            onSave = { name, imagePath, unitCostCents ->
+            onSave = { name, imagePath ->
                 if (name.isNotBlank()) {
-                    viewModel.updatePatchType(
-                        patchType.copy(name = name, imagePath = imagePath, unitCostCents = unitCostCents)
-                    )
+                    viewModel.updatePatchType(patchType.copy(name = name, imagePath = imagePath))
                 }
                 editing = null
             },

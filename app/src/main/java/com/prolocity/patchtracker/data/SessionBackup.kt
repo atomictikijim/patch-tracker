@@ -19,11 +19,7 @@ data class SessionBackupPatch(
     val imagePath: String?,
     val awardedAtTime: Boolean,
     val fulfilledDate: LocalDate?,
-    val optedForRaffle: Boolean,
-    // The patch type's price when the backup was written, so a reopened backup can still be costed
-    // after a later price change. Null in backups written before prices existed, and for patch
-    // types the league has not priced.
-    val unitCostCents: Int? = null
+    val optedForRaffle: Boolean
 ) {
     val status: PatchLineStatus get() = patchLineStatus(awardedAtTime, fulfilledDate, optedForRaffle)
 }
@@ -66,8 +62,7 @@ fun buildSessionBackupData(
                     imagePath = line.patchImagePath,
                     awardedAtTime = line.awardedAtTime,
                     fulfilledDate = line.fulfilledDate,
-                    optedForRaffle = line.optedForRaffle,
-                    unitCostCents = line.patchUnitCostCents
+                    optedForRaffle = line.optedForRaffle
                 )
             }
         )
@@ -76,9 +71,8 @@ fun buildSessionBackupData(
 }
 
 // Writes a self-contained backup: session.json (denormalized award/patch data, referencing
-// photos by filename), report.csv (the same awards as a cost report, since finalizing deletes the
-// lines this was built from), plus a photos/ folder holding the actual JPEGs, deduped by absolute
-// path.
+// photos by filename) plus a photos/ folder holding the actual JPEGs, deduped by absolute path.
+// No prices and no cost report: the league prices lines on its Google Sheet.
 fun writeSessionBackup(outputStream: OutputStream, data: SessionBackupData) {
     val photoPaths = (
         data.awards.mapNotNull { it.photoPath } +
@@ -88,10 +82,6 @@ fun writeSessionBackup(outputStream: OutputStream, data: SessionBackupData) {
     ZipOutputStream(outputStream).use { zip ->
         zip.putNextEntry(ZipEntry("session.json"))
         zip.write(toJson(data).toString().toByteArray(Charsets.UTF_8))
-        zip.closeEntry()
-
-        zip.putNextEntry(ZipEntry("report.csv"))
-        zip.write(buildSessionCsv(data).toByteArray(Charsets.UTF_8))
         zip.closeEntry()
 
         photoPaths.forEach { path ->
@@ -153,7 +143,6 @@ private fun toJson(data: SessionBackupData): JSONObject = JSONObject().apply {
                             put("awardedAtTime", patch.awardedAtTime)
                             put("fulfilledDate", patch.fulfilledDate?.toString())
                             put("optedForRaffle", patch.optedForRaffle)
-                            put("unitCostCents", patch.unitCostCents ?: JSONObject.NULL)
                         })
                     }
                 })
@@ -180,13 +169,7 @@ internal fun fromJson(root: JSONObject, resolvePhoto: (String?) -> String?): Ses
                 imagePath = resolvePhoto(patchObj.optStringOrNull("photoFileName")),
                 awardedAtTime = patchObj.getBoolean("awardedAtTime"),
                 fulfilledDate = patchObj.optStringOrNull("fulfilledDate")?.let { LocalDate.parse(it) },
-                optedForRaffle = patchObj.optBoolean("optedForRaffle", false),
-                // Backups written before prices existed simply lack the key, and read back unpriced.
-                unitCostCents = if (patchObj.has("unitCostCents") && !patchObj.isNull("unitCostCents")) {
-                    patchObj.getInt("unitCostCents")
-                } else {
-                    null
-                }
+                optedForRaffle = patchObj.optBoolean("optedForRaffle", false)
             )
         }
         SessionBackupAward(

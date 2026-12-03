@@ -55,38 +55,6 @@ struct SessionDetailView: View {
 
     private var sessionLines: [PatchAwardLine] { session.events.flatMap(\.lines) }
 
-    // Same definitions as the Android `SessionReport.kt`: issued = awarded or since-fulfilled and
-    // not raffled; an owed patch is not spend until it is handed over; an unpriced issued patch is
-    // counted and named rather than costed at $0.00.
-    private var cost: SessionCostSummary {
-        summarizeSessionCost(
-            // `patchType?.unitCostCents` is a double optional, so flatten it to `Int?`.
-            sessionLines.map { SessionCostEntry(status: $0.status, unitCostCents: $0.patchType?.unitCostCents ?? nil) }
-        )
-    }
-
-    private var issuedLabel: String {
-        cost.issuedCount == 1 ? "1 patch" : "\(cost.issuedCount) patches"
-    }
-
-    private var unpricedNote: String {
-        cost.unpricedIssuedCount == 1
-            ? "1 issued patch has no price set and is left out of the total — set prices in Patch Types."
-            : "\(cost.unpricedIssuedCount) issued patches have no price set and are left out of the total — set prices in Patch Types."
-    }
-
-    private var owedNote: String {
-        cost.owedCount == 1
-            ? "1 patch still owed — not counted until it is handed over."
-            : "\(cost.owedCount) patches still owed — not counted until they are handed over."
-    }
-
-    private var raffleNote: String {
-        cost.raffleCount == 1
-            ? "1 raffle entry — no patch, no cost."
-            : "\(cost.raffleCount) raffle entries — no patch, no cost."
-    }
-
     var body: some View {
         List {
             Section {
@@ -95,27 +63,6 @@ struct SessionDetailView: View {
                 if session.isFinalized {
                     Text("Finalized — exported and locked from further changes")
                         .foregroundStyle(Color.accentColor)
-                }
-            }
-
-            Section {
-                if !sessionLines.isEmpty {
-                    Text("Issued \(issuedLabel) · \(formatCents(cost.issuedCostCents))")
-                    if cost.unpricedIssuedCount > 0 {
-                        Text(unpricedNote).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if cost.owedCount > 0 {
-                        Text(owedNote).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if cost.raffleCount > 0 {
-                        Text(raffleNote).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Cost")
-            } footer: {
-                if !sessionLines.isEmpty {
-                    Text("Prices are set per patch type in Patch Types, and are the current price — not the price on the day a patch was earned.")
                 }
             }
 

@@ -38,9 +38,6 @@ import com.prolocity.patchtracker.data.SyncClient
 import com.prolocity.patchtracker.data.SyncPayload
 import com.prolocity.patchtracker.data.SyncResult
 import com.prolocity.patchtracker.data.buildSessionBackupData
-import com.prolocity.patchtracker.data.buildSessionCsv
-import com.prolocity.patchtracker.data.formatCents
-import com.prolocity.patchtracker.data.summarizeSessionCost
 import com.prolocity.patchtracker.data.writeSessionBackup
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.BrandTopAppBar
@@ -92,7 +89,6 @@ fun SessionDetailScreen(
         patchAwards.filter { it.sessionId == sessionId }
     }
     val awardCount = remember(sessionLines) { sessionLines.map { it.eventId }.distinct().size }
-    val cost = remember(sessionLines) { summarizeSessionCost(sessionLines) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val current = session
@@ -139,20 +135,6 @@ fun SessionDetailScreen(
         }
     }
 
-    // Costs the session's current lines. Only offered before finalizing: finalizing deletes the
-    // awarded lines this report is built from, which is why every backup also carries report.csv.
-    val reportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        val current = session
-        if (uri == null || current == null) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val lines = viewModel.getSessionAwardLines(sessionId)
-            val csv = buildSessionCsv(buildSessionBackupData(current, lines))
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
-            }
-        }
-    }
-
     Scaffold(
         topBar = {
             BrandTopAppBar(
@@ -192,48 +174,6 @@ fun SessionDetailScreen(
                 text = if (awardCount == 1) "1 patch award entry" else "$awardCount patch award entries",
                 style = MaterialTheme.typography.bodyMedium
             )
-            if (sessionLines.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val issuedLabel = if (cost.issuedCount == 1) "1 patch" else "${cost.issuedCount} patches"
-                    Text(
-                        text = "Issued $issuedLabel · ${formatCents(cost.issuedCostCents)}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (cost.unpricedIssuedCount > 0) {
-                        Text(
-                            text = if (cost.unpricedIssuedCount == 1) {
-                                "1 issued patch has no price set and is left out of the total — set prices in Patch Types."
-                            } else {
-                                "${cost.unpricedIssuedCount} issued patches have no price set and are left out of the total — set prices in Patch Types."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (cost.owedCount > 0) {
-                        Text(
-                            text = if (cost.owedCount == 1) {
-                                "1 patch still owed — not counted until it is handed over."
-                            } else {
-                                "${cost.owedCount} patches still owed — not counted until they are handed over."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (cost.raffleCount > 0) {
-                        Text(
-                            text = if (cost.raffleCount == 1) {
-                                "1 raffle entry — no patch, no cost."
-                            } else {
-                                "${cost.raffleCount} raffle entries — no patch, no cost."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
             if (current.isFinalized) {
                 Text(
                     text = "Finalized — exported and locked from further changes",
@@ -241,7 +181,7 @@ fun SessionDetailScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Its patch lines and cost totals are in the exported backup (report.csv).",
+                    text = "Its patch lines are in the exported backup (session.json).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -274,12 +214,6 @@ fun SessionDetailScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Export Backup") }
-
-            OutlinedButton(
-                onClick = { reportLauncher.launch("PatchTracker_${current.name}_report.csv") },
-                enabled = !current.isFinalized && sessionLines.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Export Cost Report (CSV)") }
 
             if (current.isFinalized) {
                 val syncConfigured =

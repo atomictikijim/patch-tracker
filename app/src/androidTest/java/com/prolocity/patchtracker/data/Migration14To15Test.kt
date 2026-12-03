@@ -19,8 +19,12 @@ import java.time.LocalDate
 // Guards the 14 -> 15 change: patch_types gains a nullable `unitCostCents` price column, with every
 // patch type already on a device coming back unpriced and every award row untouched. MigrationTestHelper
 // builds a real v14 database from app/schemas/.../14.json, so this fails loudly if MIGRATION_14_15 and
-// Room's generated 15 schema drift apart. It also proves the app now opens without
-// fallbackToDestructiveMigration(): an unmigrated gap would throw here rather than wipe history.
+// Room's generated 15 schema drift apart.
+//
+// The column it adds was removed again in 16 (prices live on the league's Google Sheet now), but the
+// step stays in the chain for a device that skipped v15 — so the second half reopens the migrated
+// file through the app's own Room stack (which also runs MIGRATION_15_16) and checks the app still
+// reads the seeded catalog with its names and photos intact.
 @RunWith(AndroidJUnit4::class)
 class Migration14To15Test {
 
@@ -96,32 +100,26 @@ class Migration14To15Test {
             }
         }
 
-        // Reopen through the app's own Room stack: Room re-validates the migrated file against the
-        // generated v15 identity hash here, and the DAO must round-trip the new column.
+        // Reopen through the app's own Room stack at the current version. That re-validates the file
+        // against Room's identity hash and runs MIGRATION_15_16, which drops the price column again.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)
-            .addMigrations(MIGRATION_14_15)
+            .addMigrations(MIGRATION_14_15, MIGRATION_15_16)
             .build()
         try {
             runBlocking {
                 val builtIn = room.patchTypeDao().findByName("8-Ball Break and Run")
                 assertEquals(PATCH_BUILT_IN, builtIn?.id)
-                assertNull("pre-migration patch types must read back unpriced", builtIn?.unitCostCents)
-                assertNull(room.patchTypeDao().findByName("League Custom Patch")?.unitCostCents)
+                assertNull("pre-price photos stay absent", builtIn?.imagePath)
+                val custom = room.patchTypeDao().findByName("League Custom Patch")
+                assertEquals(PATCH_CUSTOM, custom?.id)
+                assertEquals("/files/patch_photos/custom-2.jpg", custom?.imagePath)
 
-                room.patchTypeDao().update(builtIn!!.copy(unitCostCents = 650))
-                assertEquals(650, room.patchTypeDao().findByName("8-Ball Break and Run")?.unitCostCents)
-                assertNull(
-                    "pricing one patch type must not touch another's",
-                    room.patchTypeDao().findByName("League Custom Patch")?.unitCostCents
-                )
-
-                // The price reaches the award line the cost report is built from.
+                // Award lines survive the chain and still resolve their patch type.
                 val lines = room.patchAwardDao().getLineDetailsForSession(SESSION_SUMMER)
-                assertEquals(650, lines.first { it.patchTypeId == PATCH_BUILT_IN }.patchUnitCostCents)
-                assertNull(lines.first { it.patchTypeId == PATCH_CUSTOM }.patchUnitCostCents)
-                assertEquals(650, summarizeSessionCost(lines).issuedCostCents)
-                assertEquals(1, summarizeSessionCost(lines).unpricedIssuedCount)
+                assertEquals(2, lines.size)
+                assertTrue(lines.any { it.patchTypeId == PATCH_BUILT_IN })
+                assertTrue(lines.any { it.patchTypeId == PATCH_CUSTOM })
             }
         } finally {
             room.close()
@@ -159,8 +157,7 @@ class Migration14To15Test {
             "INSERT INTO patch_award_lines (id, eventId, patchTypeId, awardedAtTime, fulfilledDate, optedForRaffle) VALUES (?, ?, ?, ?, ?, ?)",
             arrayOf<Any?>(1L, 1L, PATCH_BUILT_IN, 1, null, 0)
         )
-        // An initially-owed patch since fulfilled: issued, and unpriced because the custom patch type
-        // has no price. (A raffle line would be excluded from issued entirely.)
+        // An initially-owed patch since fulfilled: proves the chain keeps every status flag.
         db.execSQL(
             "INSERT INTO patch_award_lines (id, eventId, patchTypeId, awardedAtTime, fulfilledDate, optedForRaffle) VALUES (?, ?, ?, ?, ?, ?)",
             arrayOf<Any?>(2L, 1L, PATCH_CUSTOM, 0, date(2026, 6, 20), 0)

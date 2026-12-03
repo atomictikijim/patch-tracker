@@ -113,3 +113,33 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
         db.execSQL("ALTER TABLE patch_types ADD COLUMN unitCostCents INTEGER")
     }
 }
+
+// Drops the price column again: prices live on the league's Google Sheet, not in the app (they were
+// only ever a W2 experiment; the app has no per-line price history, so an on-device price re-costs
+// past sessions). `ALTER TABLE ... DROP COLUMN` needs SQLite 3.35+, and this app still supports
+// Android 8.0 (SQLite 3.19), so the table is rebuilt the way Room's own auto-migrations do it:
+// create the new shape, copy the kept columns, swap, then recreate the unique-name index. The index
+// name must match Room's generated `index_patch_types_name` or the identity check fails on open.
+// MIGRATION_14_15 is deliberately kept: a device that skipped v15 still chains through it.
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `patch_types_new` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+              `name` TEXT NOT NULL,
+              `iconKey` TEXT,
+              `badgeText` TEXT,
+              `imagePath` TEXT
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "INSERT INTO patch_types_new (id, name, iconKey, badgeText, imagePath) " +
+                "SELECT id, name, iconKey, badgeText, imagePath FROM patch_types"
+        )
+        db.execSQL("DROP TABLE patch_types")
+        db.execSQL("ALTER TABLE patch_types_new RENAME TO patch_types")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_patch_types_name` ON `patch_types` (`name`)")
+    }
+}

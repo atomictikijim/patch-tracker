@@ -22,11 +22,7 @@ data class PatchAwardLineDetails(
     val patchImagePath: String?,
     val awardedAtTime: Boolean,
     val fulfilledDate: LocalDate?,
-    val optedForRaffle: Boolean,
-    // The patch type's current price, in cents (null until the league sets one). Carried on the line
-    // so the session summary, the CSV report and the `.zip` backup all price from one query instead
-    // of a second lookup per row. Never sent to the league report - that prices server-side.
-    val patchUnitCostCents: Int? = null
+    val optedForRaffle: Boolean
 ) {
     val status: PatchLineStatus get() = patchLineStatus(awardedAtTime, fulfilledDate, optedForRaffle)
     val isOutstanding: Boolean get() = status == PatchLineStatus.OWED

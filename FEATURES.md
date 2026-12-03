@@ -236,16 +236,13 @@ where relevant, a small badge such as a skill-level number).
   permanently lost.
 - You can add your own **custom patch type** and take a **photo** of it, which is
   used as its icon.
-- Each patch type can carry a **price** — what one physical patch costs the league
-  — entered when you add or edit it (for example `5.00`). The price shows under its
-  name in the list. Prices are optional: a patch with no price is reported as
-  **unpriced** rather than as free, so you can fill them in as you learn them.
-  *(On both platforms now. On the iPhone/iPad the edit button on a patch type also
-  edits the standard APA patches, so the seeded ones can be priced too.)*
-- The **standard APA patches keep their names**. Editing one can change its price
-  and photo, but its name stays fixed: the catalog refills itself by name, so
-  renaming one would make the original name come back as a duplicate on the next
-  launch. Custom patches you add are yours and can be renamed.
+- **No prices are kept in the app.** The league's prices live on its Google
+  Sheet (the `Prices` tab), where each patch line is priced by the date it was
+  earned. The app never asks for a price and never shows money.
+- The **standard APA patches keep their names**. Editing one can change its photo,
+  but its name stays fixed: the catalog refills itself by name, so renaming one
+  would make the original name come back as a duplicate on the next launch.
+  Custom patches you add are yours and can be renamed.
 
 ---
 
@@ -262,37 +259,19 @@ The Sessions tab lets you:
 - **Clear Patches for This Session** — bulk-remove all of that session's awards
   once it's finished.
 - **Export** a session to a self-contained backup **`.zip`** (all its data plus
-  photos; on Android the backup also carries a `report.csv` cost report) through the
-  phone's file picker.
-- **Export Cost Report (CSV)** — save the session's patch lines, with prices, as a
-  spreadsheet-ready `.csv` for the league owner or an accountant. *(Android only
-  so far — the iPhone/iPad app shows the totals on screen but doesn't export them.)*
+  photos, and no prices) through the phone's file picker.
 - **Review a backup** — reopen a previously exported `.zip` read-only, without
   touching the live data.
 - **Sync now** — send a finalized session's patch lines to the league's online
   report, if the owner has set one up (see below).
 
-### What a session costs
+### Where costs live
 
-The session screen totals what the session has **issued** — patches actually handed
-over, priced at each patch type's unit price — and lists separately everything it is
-*not* counting:
-
-- **Owed** patches haven't been handed over yet, so they aren't spend. They're
-  counted, not costed.
-- **Raffle** entries mean no physical patch was given at all, so they never cost
-  anything.
-- Patches with **no price set** are counted as *unpriced* and left out of the money
-  total rather than being treated as free. The screen names how many, so a missing
-  price shows up as a task instead of quietly shrinking the bill.
-
-Prices belong to the patch type, so a total is costed at whatever the prices are when
-it is shown. On Android the `.zip` backup also records each line's price at export
-time, which is why a finalized session's screen there points you at its backup instead
-of showing a total — finalizing clears the awarded lines that total is built from.
-
-*(Both platforms show these totals now. The CSV cost report is still Android only:
-on the iPhone/iPad the totals appear on the session screen but can't be exported.)*
+The app shows no money at all. Costs are calculated on the league's **Google
+Sheet**: its `Prices` tab prices each patch, and its Report tab totals the lines a
+session uploads, pricing each line by the date it was earned. That is why syncing a
+session is what feeds the totals — and why a phone that has never been set up to sync
+still tracks patches but no spend.
 
 ### Exporting finalizes a session and carries owed patches forward
 

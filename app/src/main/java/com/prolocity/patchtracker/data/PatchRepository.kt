@@ -74,12 +74,10 @@ class PatchRepository(
         return ImportSummary(added, skipped)
     }
 
-    suspend fun addPatchType(name: String, imagePath: String? = null, unitCostCents: Int? = null): Long {
+    suspend fun addPatchType(name: String, imagePath: String? = null): Long {
         val trimmed = name.trim()
         patchTypeDao.findByName(trimmed)?.let { return it.id }
-        return patchTypeDao.insert(
-            PatchType(name = trimmed, imagePath = imagePath, unitCostCents = unitCostCents)
-        )
+        return patchTypeDao.insert(PatchType(name = trimmed, imagePath = imagePath))
     }
 
     suspend fun updatePatchType(patchType: PatchType) = patchTypeDao.update(patchType)

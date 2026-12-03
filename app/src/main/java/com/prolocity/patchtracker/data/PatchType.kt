@@ -13,9 +13,8 @@ data class PatchType(
     // Short overlay text for the icon, e.g. a skill level number or "20-0" (null when not applicable).
     val badgeText: String? = null,
     // Absolute path to a user-captured photo of the physical patch. Overrides iconKey when set.
-    val imagePath: String? = null,
-    // What one physical patch of this type costs the league, in whole cents (500 = $5.00). Integer
-    // cents rather than a Double so summed report totals cannot drift. Null means no price has been
-    // recorded yet, which the cost report shows as "unpriced" instead of costing the line at zero.
-    val unitCostCents: Int? = null
+    val imagePath: String? = null
+    // Deliberately no price here: the league prices patches on its Google Sheet (the pilot's
+    // `Prices` tab, by the date each line was earned), and the app never quotes money. Prices were
+    // briefly stored on-device (v15) and removed again in v16 — see NOTES.md 2026-12-03.
 )

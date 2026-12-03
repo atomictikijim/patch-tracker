@@ -133,10 +133,11 @@ class Migration13To14Test {
         // schema against the generated 14 identity hash here, and the DAOs must round-trip the new
         // column (NULL until a session is first uploaded, then the stored idempotency key).
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        // MIGRATION_14_15 is needed as well: the file is at version 14 here and AppDatabase is now
-        // version 15, so opening it through the app's own Room stack chains the next migration.
+        // MIGRATION_14_15 and MIGRATION_15_16 are needed as well: the file is at version 14 here and
+        // AppDatabase is now version 16, so opening it through the app's own Room stack chains the
+        // remaining migrations (14->15 adds the price column, 15->16 drops it again).
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)
-            .addMigrations(MIGRATION_13_14, MIGRATION_14_15)
+            .addMigrations(MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
             .build()
         try {
             runBlocking {

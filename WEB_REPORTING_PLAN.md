@@ -103,7 +103,7 @@ pipeline.
 | Platform | Change |
 | --- | --- |
 | Both | `Session.syncId: String` (UUID) + `syncState` (`pending` / `synced` / `failed`). |
-| Both | `PatchType.unitCostCents: Int?` (integer cents — never `Double` for money). |
+| ~~Both~~ | ~~`PatchType.unitCostCents`~~ — **dropped 2026-12-03**: prices stay on the `Prices` tab, and the app sends and stores no money at all. |
 | Android | Real `MIGRATION_13_14`. **Blocked on removing `fallbackToDestructiveMigration()`** — one migration mistake would otherwise erase the league's award history. |
 | Android | `SyncClient` on `Dispatchers.IO` using `HttpURLConnection` (avoids adding OkHttp/Retrofit). Retry on app launch + a manual "Sync now" action; no WorkManager dependency in v1. |
 | iOS | `URLSession` data task; endpoint in `@AppStorage`, **token in the Keychain** (not `UserDefaults`). Retry on launch + "Sync now". |
@@ -324,7 +324,7 @@ lines kept indefinitely (they are financial records); device tokens dropped when
 | Phase | Deliverable | Acceptance |
 | --- | --- | --- |
 | **W1** | This plan + agreed contract | Owner picks a host; report definitions signed off |
-| **W2** | **App-side costs, no network** (Phase 0 from the app review): `unitCostCents`, a cost summary on Session detail, costs in the exported `session.json`, CSV report export | Owner can already be invoiced from a file the app produces — validates the cost model before any server exists |
+| ~~**W2**~~ | ~~**App-side costs, no network**: `unitCostCents`, a cost summary on Session detail, costs in the exported `session.json`, CSV report export~~ — **built, then removed 2026-12-03**: the owner prices patches on the Sheet, so the app stores none. The `Prices` tab is the only price source and the Report tab the only total. | Superseded — the Sheet bills from each line's `dateEarned`, which the app cannot reproduce |
 | **W3** | Ingest happy path on the chosen host | `curl` a fixture payload → rows appear; re-post the same `syncId` → still exactly one copy |
 | **W4** | Reports + price list + device management | Owner produces a season cost report and a CSV unaided |
 | **W5** | Real uploads from two devices into the same league session; duplicate detection; token revoke; backup/restore | End-to-end on a real finalized session, with one rep's resend provably leaving the other's rows intact |

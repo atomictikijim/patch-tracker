@@ -29,7 +29,6 @@ interface PatchAwardDao {
                pt.iconKey AS patchIconKey,
                pt.badgeText AS patchBadgeText,
                pt.imagePath AS patchImagePath,
-               pt.unitCostCents AS patchUnitCostCents,
                l.awardedAtTime AS awardedAtTime,
                l.fulfilledDate AS fulfilledDate,
                l.optedForRaffle AS optedForRaffle
@@ -62,7 +61,6 @@ interface PatchAwardDao {
                pt.iconKey AS patchIconKey,
                pt.badgeText AS patchBadgeText,
                pt.imagePath AS patchImagePath,
-               pt.unitCostCents AS patchUnitCostCents,
                l.awardedAtTime AS awardedAtTime,
                l.fulfilledDate AS fulfilledDate,
                l.optedForRaffle AS optedForRaffle
