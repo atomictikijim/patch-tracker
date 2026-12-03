@@ -15,8 +15,14 @@ final class PatchType {
     /// patch. Overrides `iconKey` when set. Stored relative — never absolute — because iOS
     /// sandbox paths change across reinstall/migration.
     var imagePath: String?
-    /// Deliberately no price here: the league prices patches on its Google Sheet, keyed by the
-    /// date each line was earned, and the app never quotes money (`NOTES.md` 2026-12-03).
+    /// **Legacy and unused — kept for one release.** This was W2's per-patch price. Prices live on
+    /// the league's Google Sheet now (keyed by the date a line was earned), so nothing reads or
+    /// writes this any more. It stays declared so an existing iPhone store, which was created with
+    /// this attribute, opens with an unchanged schema instead of relying on SwiftData's
+    /// attribute-removal migration, which cannot be exercised on this machine and would leave the
+    /// app unable to open at all if it went wrong. Remove it in a later release, once a build that
+    /// declares it has opened every installation's store once. See `NOTES.md` 2026-12-03.
+    var unitCostCents: Int?
 
     @Relationship(deleteRule: .cascade, inverse: \PatchAwardLine.patchType)
     var lines: [PatchAwardLine] = []
