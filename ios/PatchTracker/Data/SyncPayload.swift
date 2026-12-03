@@ -86,6 +86,9 @@ enum SyncPayload {
     /// The sheet's `reporter.playerNumber` is exactly this many digits, or blank.
     static let playerNumberLength = 5
 
+    /// The sheet's `reporter.division` is exactly this many digits, or blank.
+    static let divisionLength = 3
+
     /// Why the rep's declared player number cannot be sent, or nil when it can.
     ///
     /// The endpoint rejects the **whole upload** — every award line with it — when
@@ -98,6 +101,19 @@ enum SyncPayload {
         if trimmed.isEmpty || looksRight { return nil }
         return "Your player number in League Reporting must be 5 digits (or blank) — the league " +
             "report would reject this upload."
+    }
+
+    /// Why the rep's declared division cannot be sent, or nil when it can.
+    ///
+    /// Same deal as `playerNumberProblem`: `reporter.division` must be 3 digits, and anything else
+    /// rejects the entire upload, so it is worth saying here where the rep can still fix it. Blank is
+    /// fine — the award lines carry their own divisions and the sheet uses those.
+    static func divisionProblem(_ division: String) -> String? {
+        let trimmed = division.trimmingCharacters(in: .whitespaces)
+        let looksRight = trimmed.count == divisionLength && trimmed.allSatisfy(\.isNumber)
+        if trimmed.isEmpty || looksRight { return nil }
+        return "Your division in League Reporting must be 3 digits (or blank) — the league report " +
+            "would reject this upload."
     }
 
     /// Pure builder, taking already-resolved values (ISO dates, trimmed identifiers) so the wire

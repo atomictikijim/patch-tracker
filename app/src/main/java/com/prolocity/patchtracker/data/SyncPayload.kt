@@ -33,6 +33,9 @@ object SyncPayload {
     /** The sheet's `reporter.playerNumber` is exactly this many digits, or blank. */
     const val PLAYER_NUMBER_LENGTH = 5
 
+    /** The sheet's `reporter.division` is exactly this many digits, or blank. */
+    const val DIVISION_LENGTH = 3
+
     /**
      * Why the rep's declared player number cannot be sent, or null when it can.
      *
@@ -47,6 +50,21 @@ object SyncPayload {
         if (trimmed.isEmpty() || looksRight) return null
         return "Your player number in Settings must be 5 digits (or blank) — the league report " +
             "would reject this upload."
+    }
+
+    /**
+     * Why the rep's declared division cannot be sent, or null when it can.
+     *
+     * Same deal as [playerNumberProblem]: `reporter.division` must be 3 digits, and anything else
+     * rejects the entire upload, so it is worth saying here where the rep can still fix it. Blank is
+     * fine — the award lines carry their own divisions and the sheet uses those.
+     */
+    fun divisionProblem(division: String): String? {
+        val trimmed = division.trim()
+        val looksRight = trimmed.length == DIVISION_LENGTH && trimmed.all { it.isDigit() }
+        if (trimmed.isEmpty() || looksRight) return null
+        return "Your division in Settings must be 3 digits (or blank) — the league report would " +
+            "reject this upload."
     }
 
     fun build(

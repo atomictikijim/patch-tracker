@@ -227,6 +227,7 @@ fun SessionDetailScreen(
                 // the rep should hear about it before pressing Sync rather than after.
                 val playerNumberProblem =
                     SyncPayload.playerNumberProblem(settings.syncReporterPlayerNumber)
+                val divisionProblem = SyncPayload.divisionProblem(settings.syncReporterDivision)
                 OutlinedButton(
                     onClick = {
                         coroutineScope.launch {
@@ -268,7 +269,8 @@ fun SessionDetailScreen(
                             syncing = false
                         }
                     },
-                    enabled = pendingUpload && !syncing && syncConfigured && playerNumberProblem == null,
+                    enabled = pendingUpload && !syncing && syncConfigured &&
+                        playerNumberProblem == null && divisionProblem == null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -310,7 +312,7 @@ fun SessionDetailScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                playerNumberProblem?.let { problem ->
+                listOfNotNull(playerNumberProblem, divisionProblem).forEach { problem ->
                     Text(
                         text = problem,
                         style = MaterialTheme.typography.bodySmall,

@@ -199,6 +199,21 @@ class SyncPayloadTest {
     }
 
     @Test
+    fun flagsADivisionTheServerWouldReject() {
+        // Same whole-upload rejection as the player number, so the same before-send check.
+        assertNull("blank means no division", SyncPayload.divisionProblem(""))
+        assertNull("surrounding spaces are trimmed", SyncPayload.divisionProblem(" 012 "))
+        assertNotNull("two digits", SyncPayload.divisionProblem("12"))
+        assertNotNull("four digits", SyncPayload.divisionProblem("0123"))
+        assertNotNull("letters", SyncPayload.divisionProblem("01a"))
+        assertEquals(
+            "Your division in Settings must be 3 digits (or blank) — the league report would " +
+                "reject this upload.",
+            SyncPayload.divisionProblem("12")
+        )
+    }
+
+    @Test
     fun sendsOnlyTheDivisionWhenNoNameIsSet() {
         val json = JSONObject(
             SyncPayload.build(

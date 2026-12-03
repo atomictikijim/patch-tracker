@@ -159,6 +159,15 @@ final class SyncPayloadTests: XCTestCase {
         XCTAssertNotNil(SyncPayload.playerNumberProblem("012345"), "five digits and no more")
     }
 
+    func testDivisionMustBeThreeDigitsBeforeSending() {
+        // Same whole-upload rejection as the player number, so the same before-send check.
+        XCTAssertNil(SyncPayload.divisionProblem(""), "blank means no division")
+        XCTAssertNil(SyncPayload.divisionProblem(" 012 "), "surrounding spaces are trimmed")
+        XCTAssertNotNil(SyncPayload.divisionProblem("12"), "two digits")
+        XCTAssertNotNil(SyncPayload.divisionProblem("0123"), "four digits")
+        XCTAssertNotNil(SyncPayload.divisionProblem("01a"), "letters")
+    }
+
     func testReporterBlockIsOmittedWhenBlank() throws {
         let encoded = try json(body(awards: []))
         XCTAssertNil(
