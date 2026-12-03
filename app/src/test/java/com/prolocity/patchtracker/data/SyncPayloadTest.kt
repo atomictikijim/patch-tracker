@@ -199,6 +199,28 @@ class SyncPayloadTest {
     }
 
     @Test
+    fun flagsANameTheServerWouldReject() {
+        // The endpoint trims the name and rejects the whole upload past 40 characters, so a long
+        // name is caught here rather than allowed to silently block the session's upload.
+        assertNull("blank means no name", SyncPayload.reporterNameProblem(""))
+        assertNull("40 characters is the limit", SyncPayload.reporterNameProblem("D".repeat(40)))
+        assertNull(
+            "it is the trimmed length that counts",
+            SyncPayload.reporterNameProblem("  " + "D".repeat(40) + "  ")
+        )
+        assertNotNull("41 characters", SyncPayload.reporterNameProblem("D".repeat(41)))
+        assertNotNull(
+            "trimmed to 41",
+            SyncPayload.reporterNameProblem("  " + "D".repeat(41) + "  ")
+        )
+        assertEquals(
+            "Your name in Settings must be 40 characters or fewer — the league report would " +
+                "reject this upload.",
+            SyncPayload.reporterNameProblem("D".repeat(41))
+        )
+    }
+
+    @Test
     fun flagsADivisionTheServerWouldReject() {
         // Same whole-upload rejection as the player number, so the same before-send check.
         assertNull("blank means no division", SyncPayload.divisionProblem(""))

@@ -323,10 +323,10 @@ and on iPhone/iPad.
   and a division fills in awards logged without one. The player number is what
   keeps two reps with the same name apart. Leave the name blank to use the name
   the league owner set for the phone's token. A session screen shows the identity
-  it is reporting as before you send it, and won't send if the number is not 5
-  digits or the division is not 3 — saying which one is wrong — because the
-  league report rejects the whole upload over either. Both fields take only
-  digits (5 and 3), so most typos can't even be typed.
+  it is reporting as before you send it, and won't send if the name is over 40
+  characters, the number is not 5 digits, or the division is not 3, saying which
+  one is wrong — because the league report rejects the whole upload over any of
+  them. Number and division take only digits (5 and 3), so most typos can't be typed.
 - **What is sent:** player numbers, divisions, dates earned, patch names, each
   patch's status (awarded / owed / raffle), and the rep's own name and division.
   **Not sent:** player names, phone numbers, emails, photos — and never prices.

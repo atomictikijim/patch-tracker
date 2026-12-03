@@ -223,10 +223,11 @@ fun SessionDetailScreen(
             if (current.isFinalized) {
                 val syncConfigured =
                     settings.syncEndpointUrl.isNotBlank() && settings.syncToken.isNotBlank()
-                // Checked here, not left to the server: a bad number rejects the whole upload, so
-                // the rep should hear about it before pressing Sync rather than after.
+                // Checked here, not left to the server: a bad name, number or division rejects the
+                // whole upload, so the rep should hear about it before pressing Sync.
                 val playerNumberProblem =
                     SyncPayload.playerNumberProblem(settings.syncReporterPlayerNumber)
+                val reporterNameProblem = SyncPayload.reporterNameProblem(settings.syncReporterName)
                 val divisionProblem = SyncPayload.divisionProblem(settings.syncReporterDivision)
                 OutlinedButton(
                     onClick = {
@@ -270,7 +271,8 @@ fun SessionDetailScreen(
                         }
                     },
                     enabled = pendingUpload && !syncing && syncConfigured &&
-                        playerNumberProblem == null && divisionProblem == null,
+                        reporterNameProblem == null && playerNumberProblem == null &&
+                        divisionProblem == null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -312,7 +314,8 @@ fun SessionDetailScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                listOfNotNull(playerNumberProblem, divisionProblem).forEach { problem ->
+                listOfNotNull(reporterNameProblem, playerNumberProblem, divisionProblem)
+                    .forEach { problem ->
                     Text(
                         text = problem,
                         style = MaterialTheme.typography.bodySmall,

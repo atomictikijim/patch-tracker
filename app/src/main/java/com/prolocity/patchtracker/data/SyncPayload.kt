@@ -36,6 +36,9 @@ object SyncPayload {
     /** The sheet's `reporter.division` is exactly this many digits, or blank. */
     const val DIVISION_LENGTH = 3
 
+    /** The sheet trims `reporter.name` and rejects anything longer than this many characters. */
+    const val REPORTER_NAME_MAX_LENGTH = 40
+
     /**
      * Why the rep's declared player number cannot be sent, or null when it can.
      *
@@ -65,6 +68,21 @@ object SyncPayload {
         if (trimmed.isEmpty() || looksRight) return null
         return "Your division in Settings must be 3 digits (or blank) — the league report would " +
             "reject this upload."
+    }
+
+    /**
+     * Why the rep's declared name cannot be sent, or null when it can.
+     *
+     * The endpoint trims `reporter.name` and rejects the **whole upload** — every award line with
+     * it — when what is left is longer than [REPORTER_NAME_MAX_LENGTH], so the phone says so before
+     * sending rather than letting a long name silently block a session's upload. Blank is fine: the
+     * sheet then falls back to the name the league owner set on the token.
+     */
+    fun reporterNameProblem(reporterName: String): String? {
+        val trimmed = reporterName.trim()
+        if (trimmed.length <= REPORTER_NAME_MAX_LENGTH) return null
+        return "Your name in Settings must be $REPORTER_NAME_MAX_LENGTH characters or fewer — " +
+            "the league report would reject this upload."
     }
 
     fun build(

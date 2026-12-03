@@ -60,6 +60,7 @@ struct SessionDetailView: View {
     /// Everything about the declared identity that would make the endpoint reject the whole upload.
     private var reporterProblems: [String] {
         [
+            SyncPayload.reporterNameProblem(SyncSettings.reporterName),
             SyncPayload.playerNumberProblem(SyncSettings.reporterPlayerNumber),
             SyncPayload.divisionProblem(SyncSettings.reporterDivision)
         ].compactMap { $0 }
@@ -118,7 +119,7 @@ struct SessionDetailView: View {
                             }
                         }
                     }
-                    // A bad player number rejects the whole upload server-side, so it is caught
+                    // A bad name, number or division rejects the whole upload server-side, so it is
                     // here, before the rep presses Sync.
                     .disabled(!hasPendingUpload || isSyncing || !syncConfigured || !reporterProblems.isEmpty)
 

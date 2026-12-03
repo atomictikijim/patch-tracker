@@ -89,6 +89,9 @@ enum SyncPayload {
     /// The sheet's `reporter.division` is exactly this many digits, or blank.
     static let divisionLength = 3
 
+    /// The sheet trims `reporter.name` and rejects anything longer than this many characters.
+    static let reporterNameMaxLength = 40
+
     /// Why the rep's declared player number cannot be sent, or nil when it can.
     ///
     /// The endpoint rejects the **whole upload** — every award line with it — when
@@ -114,6 +117,19 @@ enum SyncPayload {
         if trimmed.isEmpty || looksRight { return nil }
         return "Your division in League Reporting must be 3 digits (or blank) — the league report " +
             "would reject this upload."
+    }
+
+    /// Why the rep's declared name cannot be sent, or nil when it can.
+    ///
+    /// The endpoint trims `reporter.name` and rejects the **whole upload** — every award line with
+    /// it — when what is left is longer than `reporterNameMaxLength`, so the phone says so before
+    /// sending rather than letting a long name silently block a session's upload. Blank is fine: the
+    /// sheet then falls back to the name the league owner set on the token.
+    static func reporterNameProblem(_ reporterName: String) -> String? {
+        let trimmed = reporterName.trimmingCharacters(in: .whitespaces)
+        if trimmed.count <= reporterNameMaxLength { return nil }
+        return "Your name in League Reporting must be \(reporterNameMaxLength) characters or " +
+            "fewer — the league report would reject this upload."
     }
 
     /// Pure builder, taking already-resolved values (ISO dates, trimmed identifiers) so the wire

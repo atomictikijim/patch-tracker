@@ -159,6 +159,29 @@ final class SyncPayloadTests: XCTestCase {
         XCTAssertNotNil(SyncPayload.playerNumberProblem("012345"), "five digits and no more")
     }
 
+    func testReporterNameMustBeFortyCharactersOrFewerBeforeSending() {
+        // The endpoint trims the name and rejects the whole upload past 40 characters, so a long
+        // name is caught here rather than allowed to silently block the session's upload.
+        XCTAssertNil(SyncPayload.reporterNameProblem(""), "blank means no name")
+        XCTAssertNil(
+            SyncPayload.reporterNameProblem(String(repeating: "D", count: 40)),
+            "40 characters is the limit"
+        )
+        XCTAssertNil(
+            SyncPayload.reporterNameProblem("  " + String(repeating: "D", count: 40) + "  "),
+            "it is the trimmed length that counts"
+        )
+        XCTAssertNotNil(
+            SyncPayload.reporterNameProblem(String(repeating: "D", count: 41)),
+            "41 characters"
+        )
+        XCTAssertEqual(
+            "Your name in League Reporting must be 40 characters or fewer — the league report " +
+                "would reject this upload.",
+            SyncPayload.reporterNameProblem(String(repeating: "D", count: 41))
+        )
+    }
+
     func testDivisionMustBeThreeDigitsBeforeSending() {
         // Same whole-upload rejection as the player number, so the same before-send check.
         XCTAssertNil(SyncPayload.divisionProblem(""), "blank means no division")
