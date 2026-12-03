@@ -12,9 +12,9 @@ import kotlinx.coroutines.launch
 
 @Database(
     entities = [Player::class, PatchType::class, PatchAwardEvent::class, PatchAwardLine::class, Team::class, TeamMember::class, Session::class],
-    version = 14,
-    // Exported to app/schemas so MigrationTestHelper can build a v13 database and replay
-    // MIGRATION_13_14 against it (androidTest/.../Migration13To14Test.kt).
+    version = 15,
+    // Exported to app/schemas so MigrationTestHelper can build an older database and replay a
+    // migration against it (androidTest/.../Migration13To14Test.kt, Migration14To15Test.kt).
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -51,10 +51,14 @@ abstract class AppDatabase : RoomDatabase() {
                             }
                         }
                     })
-                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
-                    // Pre-release schema: no real user data to preserve across patch-catalog updates
-                    // on any other version gap; the migrations above preserve real award history.
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(
+                        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+                        MIGRATION_13_14, MIGRATION_14_15
+                    )
+                    // Deliberately no fallbackToDestructiveMigration(): the app now carries real
+                    // session and award history, so an unrecognised version gap must fail loudly
+                    // instead of silently wiping the database. Every shipped version from 9 to 15
+                    // has a real migration, and Room chains them for a device that skipped releases.
                     .build()
                     .also { INSTANCE = it }
             }

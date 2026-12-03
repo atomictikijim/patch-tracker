@@ -19,7 +19,11 @@ data class SessionBackupPatch(
     val imagePath: String?,
     val awardedAtTime: Boolean,
     val fulfilledDate: LocalDate?,
-    val optedForRaffle: Boolean
+    val optedForRaffle: Boolean,
+    // The patch type's price when the backup was written, so a reopened backup can still be costed
+    // after a later price change. Null in backups written before prices existed, and for patch
+    // types the league has not priced.
+    val unitCostCents: Int? = null
 ) {
     val status: PatchLineStatus get() = patchLineStatus(awardedAtTime, fulfilledDate, optedForRaffle)
 }
@@ -62,7 +66,8 @@ fun buildSessionBackupData(
                     imagePath = line.patchImagePath,
                     awardedAtTime = line.awardedAtTime,
                     fulfilledDate = line.fulfilledDate,
-                    optedForRaffle = line.optedForRaffle
+                    optedForRaffle = line.optedForRaffle,
+                    unitCostCents = line.patchUnitCostCents
                 )
             }
         )
@@ -71,7 +76,9 @@ fun buildSessionBackupData(
 }
 
 // Writes a self-contained backup: session.json (denormalized award/patch data, referencing
-// photos by filename) plus a photos/ folder holding the actual JPEGs, deduped by absolute path.
+// photos by filename), report.csv (the same awards as a cost report, since finalizing deletes the
+// lines this was built from), plus a photos/ folder holding the actual JPEGs, deduped by absolute
+// path.
 fun writeSessionBackup(outputStream: OutputStream, data: SessionBackupData) {
     val photoPaths = (
         data.awards.mapNotNull { it.photoPath } +
@@ -81,6 +88,10 @@ fun writeSessionBackup(outputStream: OutputStream, data: SessionBackupData) {
     ZipOutputStream(outputStream).use { zip ->
         zip.putNextEntry(ZipEntry("session.json"))
         zip.write(toJson(data).toString().toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+
+        zip.putNextEntry(ZipEntry("report.csv"))
+        zip.write(buildSessionCsv(data).toByteArray(Charsets.UTF_8))
         zip.closeEntry()
 
         photoPaths.forEach { path ->
@@ -142,6 +153,7 @@ private fun toJson(data: SessionBackupData): JSONObject = JSONObject().apply {
                             put("awardedAtTime", patch.awardedAtTime)
                             put("fulfilledDate", patch.fulfilledDate?.toString())
                             put("optedForRaffle", patch.optedForRaffle)
+                            put("unitCostCents", patch.unitCostCents ?: JSONObject.NULL)
                         })
                     }
                 })
@@ -153,7 +165,8 @@ private fun toJson(data: SessionBackupData): JSONObject = JSONObject().apply {
 private fun JSONObject.optStringOrNull(key: String): String? =
     if (has(key) && !isNull(key)) getString(key) else null
 
-private fun fromJson(root: JSONObject, resolvePhoto: (String?) -> String?): SessionBackupData {
+// internal rather than private so JVM tests can feed it a JSON object without an Android Context.
+internal fun fromJson(root: JSONObject, resolvePhoto: (String?) -> String?): SessionBackupData {
     val awardsArray = root.getJSONArray("awards")
     val awards = (0 until awardsArray.length()).map { i ->
         val awardObj = awardsArray.getJSONObject(i)
@@ -167,7 +180,13 @@ private fun fromJson(root: JSONObject, resolvePhoto: (String?) -> String?): Sess
                 imagePath = resolvePhoto(patchObj.optStringOrNull("photoFileName")),
                 awardedAtTime = patchObj.getBoolean("awardedAtTime"),
                 fulfilledDate = patchObj.optStringOrNull("fulfilledDate")?.let { LocalDate.parse(it) },
-                optedForRaffle = patchObj.optBoolean("optedForRaffle", false)
+                optedForRaffle = patchObj.optBoolean("optedForRaffle", false),
+                // Backups written before prices existed simply lack the key, and read back unpriced.
+                unitCostCents = if (patchObj.has("unitCostCents") && !patchObj.isNull("unitCostCents")) {
+                    patchObj.getInt("unitCostCents")
+                } else {
+                    null
+                }
             )
         }
         SessionBackupAward(

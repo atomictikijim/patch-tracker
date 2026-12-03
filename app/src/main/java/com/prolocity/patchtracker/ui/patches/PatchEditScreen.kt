@@ -438,11 +438,11 @@ fun PatchEditScreen(
     if (showAddPatchTypeDialog) {
         PatchTypeFormDialog(
             title = "Add Patch Type",
-            onSave = { name, imagePath ->
+            onSave = { name, imagePath, unitCostCents ->
                 if (name.isNotBlank()) {
                     pendingNewPatchTypeName = name
                     pendingNewPatchTypeForLineKey = addPatchTypeForLineKey
-                    viewModel.addPatchType(name, imagePath)
+                    viewModel.addPatchType(name, imagePath, unitCostCents)
                 }
                 showAddPatchTypeDialog = false
                 addPatchTypeForLineKey = null

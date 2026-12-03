@@ -81,8 +81,13 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
         onResult(repository.importTeamsCsv(text))
     }
 
-    fun addPatchType(name: String, imagePath: String? = null, onAdded: (Long) -> Unit = {}) = viewModelScope.launch {
-        val id = repository.addPatchType(name, imagePath)
+    fun addPatchType(
+        name: String,
+        imagePath: String? = null,
+        unitCostCents: Int? = null,
+        onAdded: (Long) -> Unit = {}
+    ) = viewModelScope.launch {
+        val id = repository.addPatchType(name, imagePath, unitCostCents)
         onAdded(id)
     }
 

@@ -731,3 +731,24 @@ What that cannot cover: `SessionDetailView`, `SessionListView`, `SyncSettingsVie
 **Not proven:** this workspace cannot reach Codemagic, so the trigger has not been observed firing. What was checked is structural: the document validates against Codemagic's published JSON schema, and both step scripts pass `bash -n`.
 
 **Related metadata:** `codemagic.yaml` (`android-instrumented-tests`), `PROGRESS.md`.
+
+### 2026-12-03 — Patch prices are current, not historical
+
+**Type:** Decision
+**What happened:** W2 shipped an Android-only unit price per patch type (`PatchType.unitCostCents`, nullable integer cents, `MIGRATION_14_15`) and a session cost report from it. The league's pilot prices each line by the price effective on its own `dateEarned` (`WEB_REPORTING_PLAN.md`'s `Prices` tab), but the app has no per-line price history: a price change silently re-costs every past session on this phone.
+**Resolution / decision:** Accepted for now rather than building a price-history table the phone would have to render. The two only disagree when a price changes mid-season, and the app's number is never uploaded — the server prices the report itself, so a stale phone price can't under-report spend to the league. `FEATURES.md` says so plainly, so a rep comparing the phone total to the owner's sheet is warned rather than confused.
+**Related metadata:** `data/SessionReport.kt`, `data/PatchType.kt`, `FEATURES.md`, `MIGRATION_14_15`
+
+### 2026-12-03 — Removing `fallbackToDestructiveMigration()` broke the existing migration test
+
+**Type:** Bug
+**What happened:** Dropping the fallback so an unmigrated gap fails loudly instead of wiping history was correct, but `Migration13To14Test` reopens its migrated file through the app's own `Room.databaseBuilder(...).addMigrations(MIGRATION_13_14)`. Once `AppDatabase` became version 15 that Room instance needed a 14→15 step too, so the test would have failed inside its own setup — the schema change broke a test it wasn't aimed at.
+**Resolution / decision:** The 13→14 test now adds both `MIGRATION_13_14` and `MIGRATION_14_15`, with a comment saying why, and both migration tests were run on the emulator (2 tests, 0 failures). Worth remembering: with the fallback gone, *every* test or code path that opens a pre-current database through Room now has to list the migrations it needs.
+**Related metadata:** `androidTest/.../Migration13To14Test.kt`, `data/Migrations.kt`, `data/AppDatabase.kt`
+
+### 2026-12-03 — A seeded raffle line is never "issued", and a test caught it
+
+**Type:** Bug
+**What happened:** The first run of `Migration14To15Test` failed on its own fixture: the "unpriced issued" line was seeded with `fulfilledDate` *and* `optedForRaffle = 1`, and `patchLineStatus` gives raffle precedence over fulfilled, so the line counted as a raffle entry and never as issued — `expected:<1> but was:<0>`.
+**Resolution / decision:** The fixture is now a plain owed-then-fulfilled, unpriced line, and the raffle case stays where it is already covered (the 13→14 test's data). The cost definitions were right; the seed was wrong.
+**Related metadata:** `androidTest/.../Migration14To15Test.kt`, `data/PatchAwardLine.kt` (`patchLineStatus`)

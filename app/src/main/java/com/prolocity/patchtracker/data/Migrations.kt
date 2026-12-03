@@ -102,3 +102,14 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
         db.execSQL("ALTER TABLE sessions ADD COLUMN syncId TEXT")
     }
 }
+
+// Adds the per-patch-type price the session cost summary and the CSV report are costed from - a
+// plain column add like the two above. Kept nullable with no DEFAULT so it matches what Room
+// generates for `unitCostCents: Int?`: every patch type already on a device starts unpriced, and
+// the report lists those as a task instead of costing them at zero. Nullable also means an old
+// `.zip` backup (which has no price at all) still reads back as unpriced rather than as $0.00.
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE patch_types ADD COLUMN unitCostCents INTEGER")
+    }
+}
