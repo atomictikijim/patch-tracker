@@ -14,6 +14,22 @@ enum SyncResult: Equatable {
     case unreachable(message: String)
 }
 
+/// What happened when a device asked the report for its own rows — the restore's read.
+enum PullResult: Equatable {
+    /// The endpoint's answer, unmodified — `RestorePlan` reads it.
+    case ok(json: Data)
+
+    /// The endpoint refused the read, with its machine-readable code (`unknown_token`, …).
+    case rejected(error: String, detail: String?)
+
+    /// The deployment is older than this app: it has no `pull` action, read the request as an
+    /// upload and refused it with `missing_syncId` before writing anything.
+    case reportTooOld
+
+    /// The request never produced a usable answer: no URL, offline, timeout, HTML error page.
+    case unreachable(message: String)
+}
+
 /// Posts a finished session to the league reporting endpoint.
 ///
 /// Three things here are not obvious, two of which are Apps Script's fault:
@@ -121,6 +137,94 @@ struct SyncClient {
         let lineCount = object["lines"] as? Int ?? 0
         let unpriced = object["unpriced"] as? [String] ?? []
         return .uploaded(lineCount: lineCount, unpriced: unpriced)
+    }
+
+    // MARK: - Pulling
+
+    /// Reads back everything this token has on the sheet — the replacement phone's restore.
+    ///
+    /// The same three Apps Script quirks as `upload` apply: the token rides in the body, success
+    /// is the body's `ok` field rather than the status code, and the POST is answered with a 302
+    /// to a one-time URL that serves the answer over GET. The walk is repeated rather than shared
+    /// so a change to an upload can never silently change what a restore reads.
+    func pull(token: String) async -> PullResult {
+        let trimmedURL = endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedURL.isEmpty else { return .unreachable(message: "No reporting URL is set") }
+        guard let url = URL(string: trimmedURL) else {
+            return .unreachable(message: "The reporting URL isn't a valid address")
+        }
+        let scheme = url.scheme?.lowercased() ?? ""
+        guard scheme == "https" || scheme == "http" else {
+            return .unreachable(message: "The reporting URL must start with https://")
+        }
+        let object: [String: Any] = [
+            "schema": SyncPayload.schema,
+            "token": token,
+            "action": "pull",
+        ]
+        guard let body = try? JSONSerialization.data(withJSONObject: object) else {
+            return .unreachable(message: "The restore request could not be built")
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = Self.timeout
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = body
+
+        do {
+            var (data, response) = try await session.data(for: request, delegate: Self.redirectBlocker)
+            var hops = 0
+            while let http = response as? HTTPURLResponse, (300...308).contains(http.statusCode) {
+                guard hops < Self.maxRedirects else {
+                    return .unreachable(
+                        message: "The endpoint redirected more than \(Self.maxRedirects) times"
+                    )
+                }
+                guard let location = http.value(forHTTPHeaderField: "Location"),
+                      let next = URL(string: location, relativeTo: http.url) else {
+                    return .unreachable(message: "The endpoint redirected without a Location")
+                }
+                var hop = URLRequest(url: next.absoluteURL)
+                hop.httpMethod = "GET"
+                hop.timeoutInterval = Self.timeout
+                hop.setValue("application/json", forHTTPHeaderField: "Accept")
+                (data, response) = try await session.data(for: hop, delegate: Self.redirectBlocker)
+                hops += 1
+            }
+
+            guard let http = response as? HTTPURLResponse else {
+                return .unreachable(message: "Unexpected response from the reporting endpoint")
+            }
+            guard (200...299).contains(http.statusCode) else {
+                return .unreachable(message: "HTTP \(http.statusCode) from the reporting endpoint")
+            }
+            return Self.pullResponse(data)
+        } catch {
+            return .unreachable(message: Self.message(for: error))
+        }
+    }
+
+    /// Reads a pull's answer. Split from `pull` so the mapping is testable with no network.
+    ///
+    /// An older deployment ignores `action`, reads the request as an upload and refuses it with
+    /// `missing_syncId` before writing anything — that is the report being older than the app,
+    /// not a bad request from it.
+    static func pullResponse(_ data: Data) -> PullResult {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return .unreachable(
+                message: "The endpoint did not return JSON — check the /exec URL and that the deployment " +
+                    "grants access to anyone"
+            )
+        }
+        guard (object["ok"] as? Bool) == true else {
+            let error = (object["error"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "unknown_error"
+            if error == "missing_syncId" { return .reportTooOld }
+            let detail = (object["detail"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            return .rejected(error: error, detail: detail)
+        }
+        return .ok(json: data)
     }
 
     // MARK: - Redirects

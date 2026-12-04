@@ -292,6 +292,105 @@ final class SyncPayloadTests: XCTestCase {
     }
 }
 
+/// A pull's answer, read without a network: a deployment older than the app refuses the request as
+/// an upload (`missing_syncId`), which must not look like an upload error on the phone.
+final class PullResponseTests: XCTestCase {
+    func testAnOldDeploymentAnswersLikeAnUpload() {
+        XCTAssertEqual(
+            SyncClient.pullResponse(Data(#"{"ok":false,"error":"missing_syncId"}"#.utf8)),
+            .reportTooOld
+        )
+    }
+
+    func testARefusalKeepsItsCode() {
+        XCTAssertEqual(
+            SyncClient.pullResponse(Data(#"{"ok":false,"error":"unknown_token"}"#.utf8)),
+            .rejected(error: "unknown_token", detail: nil)
+        )
+    }
+
+    func testASuccessKeepsTheBody() {
+        let json = Data(#"{"ok":true,"sessions":[],"lines":[]}"#.utf8)
+        XCTAssertEqual(SyncClient.pullResponse(json), .ok(json: json))
+    }
+
+    func testAnHtmlAnswerIsUnreachable() {
+        XCTAssertEqual(
+            SyncClient.pullResponse(Data("<!doctype html><html>Sign in</html>".utf8)),
+            .unreachable(
+                message: "The endpoint did not return JSON — check the /exec URL and that the " +
+                    "deployment grants access to anyone"
+            )
+        )
+    }
+}
+
+/// The restore's rules: what comes back, what is skipped, and that a carried-forward owed line
+/// is not restored twice. Pure by design — no SwiftData store is built here.
+final class RestorePlanTests: XCTestCase {
+    private let json = Data("""
+    {"ok":true,"schema":1,"reporterId":"rep-1","reporterName":"Dana",
+     "reporterPlayerNumber":"12345","reporterDivisions":["012","034"],
+     "sessions":[
+      {"syncId":"s-new","name":"Fall 2026","createdDate":"2026-11-01",
+       "exportedAt":"2026-11-01","uploadedAt":"2026-11-01T00:00:00.000Z","lineCount":2},
+      {"syncId":"s-old","name":"Summer 2026","createdDate":"2026-05-01",
+       "exportedAt":"2026-07-20","uploadedAt":"2026-07-20T00:00:00.000Z","lineCount":2}],
+     "lines":[
+      {"syncId":"s-old","playerNumber":"12345","division":"012",
+       "dateEarned":"2026-06-02","patchName":"Mini Slam","awardedAtTime":false,
+       "fulfilledDate":null,"optedForRaffle":false},
+      {"syncId":"s-old","playerNumber":"12345","division":"012",
+       "dateEarned":"2026-06-02","patchName":"8-Ball on the Break","awardedAtTime":true,
+       "fulfilledDate":null,"optedForRaffle":false},
+      {"syncId":"s-new","playerNumber":"12345","division":"012",
+       "dateEarned":"2026-06-02","patchName":"Mini Slam","awardedAtTime":false,
+       "fulfilledDate":null,"optedForRaffle":false},
+      {"syncId":"s-new","playerNumber":"67890","division":"012",
+       "dateEarned":"2026-11-05","patchName":"Rackless","awardedAtTime":true,
+       "fulfilledDate":null,"optedForRaffle":false}]}
+    """.utf8)
+
+    private func plan(_ json: Data? = nil, existing: Set<String> = []) -> RestorePlanResult? {
+        RestorePlan.of(json: json ?? self.json, existingSyncIds: existing)
+    }
+
+    func testSessionsComeBackOldestFirst() {
+        XCTAssertEqual(plan()?.sessions.map(\.syncId), ["s-old", "s-new"])
+    }
+
+    func testAnOwedLineCarriedForwardIsKeptOnlyInTheNewerSession() {
+        let result = plan()
+        let older = result?.sessions.first { $0.syncId == "s-old" }
+        let newer = result?.sessions.first { $0.syncId == "s-new" }
+        XCTAssertEqual(older?.awards.flatMap(\.lines).count, 1)
+        XCTAssertEqual(newer?.awards.flatMap(\.lines).count, 2)
+        XCTAssertEqual(older?.awards.flatMap(\.lines).map(\.patchName), ["8-Ball on the Break"])
+    }
+
+    func testASessionThePhoneAlreadyHasIsSkipped() {
+        let result = plan(existing: ["s-old"])
+        XCTAssertEqual(result?.sessions.map(\.syncId), ["s-new"])
+        XCTAssertEqual(result?.skipped, 1)
+    }
+
+    func testAnEmptySessionIsSkipped() {
+        let onlyEmpty = Data(#"{"ok":true,"reporterName":"Dana","reporterPlayerNumber":"12345","reporterDivisions":[],"sessions":[{"syncId":"s-empty","name":"Fall 2026","createdDate":"2026-11-01"}],"lines":[]}"#.utf8)
+        XCTAssertEqual(plan(onlyEmpty)?.sessions.count, 0)
+    }
+
+    func testTheIdentityComesBack() {
+        XCTAssertEqual(
+            plan()?.identity,
+            RestoredIdentity(name: "Dana", playerNumber: "12345", divisions: ["012", "034"])
+        )
+    }
+
+    func testBrokenJsonIsNoRestore() {
+        XCTAssertNil(plan(Data("not json".utf8)))
+    }
+}
+
 /// A stub transport: answers every request through `handler`, recording what was sent so a test
 /// can assert the token travelled in the body.
 final class MockURLProtocol: URLProtocol {
