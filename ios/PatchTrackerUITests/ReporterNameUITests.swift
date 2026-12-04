@@ -29,84 +29,132 @@ final class ReporterNameUITests: XCTestCase {
 
         // A blank name is fine, so Sync stays usable and says nothing.
         openSeededSession(in: app)
-        XCTAssertTrue(syncNowButton(in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(exists(syncNowButton(in: app), in: app), "A finalized session with a waiting upload must offer Sync.")
         XCTAssertTrue(syncNowButton(in: app).isEnabled, "A blank reporter name must leave Sync usable.")
         XCTAssertFalse(reason(in: app).exists, "A blank name must not show a reason.")
 
         setReporterName(tooLongName, in: app)
         openSeededSession(in: app)
-        XCTAssertTrue(
-            reason(in: app).waitForExistence(timeout: 10),
-            "A 41-character name must explain why the upload would be rejected."
-        )
-        XCTAssertFalse(
-            syncNowButton(in: app).isEnabled,
-            "A name the league report would reject must disable Sync."
-        )
+        XCTAssertTrue(exists(reason(in: app), in: app), "A 41-character name must explain the rejection.")
+        XCTAssertFalse(syncNowButton(in: app).isEnabled, "A name the league report would reject must disable Sync.")
 
         // Exactly 40 characters is allowed, so both the reason and the disabled button go away.
         setReporterName(longestAllowedName, in: app)
         openSeededSession(in: app)
-        XCTAssertTrue(syncNowButton(in: app).waitForExistence(timeout: 10))
-        XCTAssertFalse(
-            reason(in: app).waitForExistence(timeout: 2),
-            "40 characters is allowed, so the reason must disappear."
-        )
-        XCTAssertTrue(
-            syncNowButton(in: app).isEnabled,
-            "A 40-character name must leave Sync usable."
-        )
+        XCTAssertTrue(exists(syncNowButton(in: app), in: app), "The session must still offer Sync.")
+        XCTAssertFalse(reason(in: app).waitForExistence(timeout: 1), "40 characters is allowed, so the reason must go.")
+        XCTAssertTrue(syncNowButton(in: app).isEnabled, "A 40-character name must leave Sync usable.")
     }
 
-    // MARK: - Helpers
+    // MARK: - Navigation
 
     private func openSeededSession(in app: XCUIApplication) {
         goBackToList(in: app)
-        app.tabBars.buttons["Sessions"].tap()
-        let row = seededSessionRow(in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "The seeded session should be listed.")
-        row.tap()
-        XCTAssertTrue(app.navigationBars["UI Test Session"].waitForExistence(timeout: 10))
-    }
+        openSessionsTab(in: app)
 
-    private func goBackToList(in app: XCUIApplication) {
-        let back = app.navigationBars.buttons["Sessions"]
-        if back.exists {
-            back.tap()
+        let row = seededSessionRow(in: app)
+        XCTAssertTrue(exists(row, in: app), "The seeded session should be listed.")
+        row.tap()
+
+        if !app.navigationBars["UI Test Session"].waitForExistence(timeout: 10) {
+            XCTFail("Tapping the seeded session did not open it.\n\(app.debugDescription)")
         }
     }
 
-    /// The row combines its children for VoiceOver, so match on the name rather than a label.
+    private func openSessionsTab(in app: XCUIApplication) {
+        // iOS 26 draws the tab bar as its own floating control, so the tab may be a plain button
+        // rather than one inside `app.tabBars`.
+        let inTabBar = app.tabBars.buttons["Sessions"]
+        if inTabBar.exists {
+            inTabBar.tap()
+        } else {
+            let tab = app.buttons["Sessions"]
+            XCTAssertTrue(exists(tab, in: app), "The Sessions tab should exist.")
+            tab.tap()
+        }
+        if !app.navigationBars["Sessions"].waitForExistence(timeout: 10) {
+            XCTFail("Selecting the Sessions tab did not show the list.\n\(app.debugDescription)")
+        }
+    }
+
+    /// Leaves a screen pushed on the Sessions list. The back button's label is the previous title,
+    /// but iOS 26 may expose it without text, so fall back to the first bar button.
+    private func goBackToList(in app: XCUIApplication) {
+        if app.navigationBars["Sessions"].exists { return }
+
+        let titled = app.navigationBars.buttons["Sessions"]
+        if titled.exists {
+            titled.tap()
+        } else {
+            let first = app.navigationBars.buttons.firstMatch
+            if first.exists { first.tap() }
+        }
+        _ = app.navigationBars["Sessions"].waitForExistence(timeout: 5)
+    }
+
+    /// The row combines its children for VoiceOver, so match on the name rather than a label. A
+    /// value-based `NavigationLink` shows up as a button or a cell depending on the iOS version.
     private func seededSessionRow(in app: XCUIApplication) -> XCUIElement {
         let predicate = NSPredicate(format: "label CONTAINS %@", "UI Test Session")
         let byButton = app.buttons.matching(predicate).firstMatch
         if byButton.waitForExistence(timeout: 5) { return byButton }
-        return app.cells.matching(predicate).firstMatch
+        let byCell = app.cells.matching(predicate).firstMatch
+        if byCell.waitForExistence(timeout: 2) { return byCell }
+        return app.descendants(matching: .any).matching(predicate).firstMatch
     }
+
+    // MARK: - Elements
 
     private func syncNowButton(in app: XCUIApplication) -> XCUIElement {
         app.buttons["syncNowButton"]
     }
 
     private func reason(in app: XCUIApplication) -> XCUIElement {
-        app.staticTexts
-            .matching(NSPredicate(format: "label CONTAINS %@", reasonFragment))
-            .firstMatch
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", reasonFragment)).firstMatch
     }
+
+    private func settingsButton(in app: XCUIApplication) -> XCUIElement {
+        let inBar = app.navigationBars.buttons["League reporting settings"]
+        if inBar.exists { return inBar }
+        return app.buttons["League reporting settings"]
+    }
+
+    private func doneButton(in app: XCUIApplication) -> XCUIElement {
+        // Scoped to the sheet's bar so the keyboard's own return key cannot be the one tapped.
+        let inBar = app.navigationBars.buttons["Done"]
+        if inBar.exists { return inBar }
+        return app.buttons["Done"].firstMatch
+    }
+
+    // MARK: - Actions
 
     private func setReporterName(_ name: String, in app: XCUIApplication) {
         goBackToList(in: app)
-        app.buttons["League reporting settings"].tap()
+        let settings = settingsButton(in: app)
+        XCTAssertTrue(exists(settings, in: app), "The league reporting settings should be reachable.")
+        settings.tap()
 
         let field = app.textFields["reporterNameField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "The name field should be in the sheet.")
-        field.tap()
+        XCTAssertTrue(exists(field, in: app), "The name field should be in the League Reporting sheet.")
         // Put the caret at the end of whatever is there, then clear it: tapping the middle of the
         // text would leave the first half of a previous name behind.
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60))
-        field.typeText(name)
+        let existing = (field.value as? String) ?? ""
+        let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(existing.count, 1))
+        field.typeText(deletes + name)
 
-        app.buttons["Done"].tap()
+        let done = doneButton(in: app)
+        XCTAssertTrue(exists(done, in: app), "The sheet's Done should close it.")
+        done.tap()
+    }
+
+    /// `exists` with a representation of the screen on failure, since a CI log is the only view
+    /// into a simulator run.
+    private func exists(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard element.waitForExistence(timeout: 10) else {
+            XCTFail("Expected \(element) on screen.\n\(app.debugDescription)")
+            return false
+        }
+        return true
     }
 }

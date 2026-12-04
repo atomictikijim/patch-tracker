@@ -191,6 +191,21 @@ workflows:
     name: Native iOS Unsigned Build
     instance_type: mac_mini_m2
     max_build_duration: 30
+    # Auto-fires on an iOS push so a rep-build-shaped, unsigned `.ipa` follows every change
+    # without someone starting it by hand. The changeset filter skips the whole build when nothing
+    # iOS-related moved; codemagic.yaml itself always runs it, so editing this workflow is checked.
+    # See PROGRESS.md 2026-12-04.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'freebuff/**'
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'ios/'
+          - 'codemagic.yaml'
     environment:
       xcode: latest
       vars:
