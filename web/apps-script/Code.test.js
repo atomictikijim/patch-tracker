@@ -898,6 +898,26 @@ test('a pull returns the divisions the upload declared', () => {
   assert.strictEqual(result.reporterName, 'Dana');
 });
 
+test('an empty upload clears that rep\'s rows', () => {
+  // Removing every patch is the one way to clear a session's rows, and the empty body must
+  // reach the sheet: the phones offer that tap once an upload has succeeded.
+  const clearEnv = makeSandbox();
+  clearEnv.initSheet();
+  const tokenNow = clearEnv.addRep('Dana');
+  const first = post(clearEnv, fixture(clearEnv, { token: tokenNow }));
+  assert.strictEqual(first.ok, true, JSON.stringify(first));
+
+  const cleared = post(clearEnv, fixture(clearEnv, { token: tokenNow, awards: [] }));
+  assert.strictEqual(cleared.ok, true, JSON.stringify(cleared));
+  assert.strictEqual(cleared.lines, 0);
+
+  const pull = post(clearEnv, { schema: 1, token: tokenNow, action: 'pull' });
+  assert.strictEqual(pull.ok, true, JSON.stringify(pull));
+  assert.strictEqual(pull.sessions.length, 1, 'the session row stays, with no lines');
+  assert.strictEqual(pull.sessions[0].lineCount, 0);
+  assert.strictEqual(pull.lines.length, 0);
+});
+
 // --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;

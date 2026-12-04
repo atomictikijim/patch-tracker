@@ -149,9 +149,18 @@ struct SyncSettingsView: View {
                 return
             }
             guard !plan.sessions.isEmpty else {
-                restoreMessage = "Nothing to restore: the league report has no sessions for this " +
-                    "token. If this is a replacement phone, the owner must run reissueRepToken for " +
-                    "you first."
+                // The identity comes back even when every session is already here, so a fully
+                // restored phone does not keep blank fields.
+                apply(plan.identity)
+                if plan.skipped > 0 {
+                    restoreMessage = "Nothing new to restore: " +
+                        "\(plan.skipped) \(plan.skipped == 1 ? "session was" : "sessions were") " +
+                        "already on this phone."
+                } else {
+                    restoreMessage = "Nothing to restore: the league report has no sessions for " +
+                        "this token. If this is a replacement phone, the owner must run " +
+                        "reissueRepToken for you first."
+                }
                 return
             }
             SessionRestore.apply(plan, context: context)

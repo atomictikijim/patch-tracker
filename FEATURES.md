@@ -402,9 +402,9 @@ iPhone/iPad it's on the Sessions tab:
   internal storage rather than failing.
 
 - **League Reporting** — the **Report URL** and **this device's token**, both
-  supplied by the league owner. With both filled in, a finalized session can be
-  sent to the league's online report with **Sync now** (see "Syncing to the league
-  report" above). The token identifies this phone — one per rep, never a shared
+  supplied by the league owner. With both filled in, any session can be sent to
+  the league's online report with **Sync now**, final or still in progress (see
+  "Syncing to the league report" above). The token identifies this phone — one per rep, never a shared
   one — and is stored only on this device. Below them, **Your divisions** is a
   comma-separated list of up to 10 codes (Android), so one token covers every
   division the rep reports for. Leave the URL and token blank to keep everything
@@ -417,5 +417,7 @@ iPhone/iPad it's on the Sessions tab:
 - All data lives on the device unless a report URL and token are set and you tap
   **Sync now** (see "Syncing to the league report" above) — nothing is ever
   uploaded on its own.
-- The only backup/restore path is per-session **Export** and **Review** described
-  above. Exporting a session is how you preserve a completed round.
+- The backup/restore paths are per-session **Export** and **Review** described
+  above, plus **Restore from the league report** (see "Restoring after losing the
+  phone"). Exporting a session is how you preserve a completed round, and a
+  replacement phone pulls back the sessions the sheet last received.

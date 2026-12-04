@@ -30,4 +30,12 @@ object SyncGate {
         lineCount > 0 || uploadedBefore -> SyncGateState.READY
         else -> SyncGateState.HIDDEN
     }
+
+    /**
+     * Whether an open session's live tap may send its body. A session that has never reached
+     * the sheet and has no awards has nothing to send, so it is refused; anything else may
+     * send — once an upload has succeeded, an empty body is the clear, not a mistake.
+     */
+    fun maySendOpenBody(lineCount: Int, uploadedBefore: Boolean): Boolean =
+        uploadedBefore || lineCount > 0
 }

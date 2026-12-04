@@ -260,7 +260,14 @@ fun SessionDetailScreen(
                                 // so a retry rebuilds and a later tap includes what was added.
                                 val syncId = viewModel.getOrCreateSyncId(sessionId)
                                 val lines = viewModel.getSessionAwardLines(sessionId)
-                                if (syncId == null || lines.isEmpty()) {
+                                if (syncId == null) {
+                                    syncMessage = "This session could not be prepared for upload."
+                                    syncing = false
+                                    return@launch
+                                }
+                                // A session the sheet has already seen must send even when every
+                                // patch was removed: that empty body is how its rows are cleared.
+                                if (!SyncGate.maySendOpenBody(lines.size, uploadedBefore)) {
                                     syncMessage = "Nothing to upload for this session yet."
                                     syncing = false
                                     return@launch

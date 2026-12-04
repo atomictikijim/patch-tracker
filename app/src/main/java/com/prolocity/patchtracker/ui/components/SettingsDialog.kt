@@ -321,16 +321,19 @@ private suspend fun restore(app: PatchTrackerApplication): RestoreOutcome {
             val plan = RestorePlan.of(pull.json, existing)
                 ?: return RestoreOutcome("The league report's answer could not be read.")
             if (plan.sessions.isEmpty()) {
-                return RestoreOutcome(
-                    if (plan.skipped > 0) {
-                        "Nothing to restore: every session on the league report is already on " +
-                            "this phone."
-                    } else {
-                        "Nothing to restore: the league report has no sessions for this token. " +
-                            "If this is a replacement phone, the owner must run reissueRepToken " +
-                            "for you first."
-                    }
-                )
+                // The identity comes back even when every session is already here, so a fully
+                // restored phone does not keep blank fields.
+                val message = if (plan.skipped > 0) {
+                    "Nothing new to restore: " +
+                        (if (plan.skipped == 1) "1 session was"
+                        else "${plan.skipped} sessions were") +
+                        " already on this phone."
+                } else {
+                    "Nothing to restore: the league report has no sessions for this token. " +
+                        "If this is a replacement phone, the owner must run reissueRepToken " +
+                        "for you first."
+                }
+                return RestoreOutcome(message, plan.identity)
             }
             app.repository.restoreSessions(plan)
             val sessions = plan.sessions.size

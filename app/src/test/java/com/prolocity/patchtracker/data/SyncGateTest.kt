@@ -1,6 +1,8 @@
 package com.prolocity.patchtracker.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // The session screen's League Report section shows for an open session too, so the table of states
@@ -31,6 +33,22 @@ class SyncGateTest {
     @Test
     fun aFinalizedSessionWithNothingPreparedSaysNothingToSync() {
         assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(true, 1, true, false))
+    }
+
+    @Test
+    fun anEmptyOpenSessionSyncedBeforeMayStillSend() {
+        // The clear: the rep removed every patch, and this tap is how the sheet's rows go.
+        assertTrue(SyncGate.maySendOpenBody(0, true))
+    }
+
+    @Test
+    fun anEmptyOpenSessionNeverSyncedMayNotSend() {
+        assertFalse(SyncGate.maySendOpenBody(0, false))
+    }
+
+    @Test
+    fun anOpenSessionWithLinesMaySend() {
+        assertTrue(SyncGate.maySendOpenBody(1, false))
     }
 
     @Test
