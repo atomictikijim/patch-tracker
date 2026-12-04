@@ -47,6 +47,7 @@ Requires the Android SDK and JDK 17. From the repo root (Windows uses `gradlew.b
 - **[CLAUDE.md](CLAUDE.md)** — architecture overview and developer conventions.
 - **[NOTES.md](NOTES.md)** — dated log of design decisions and notable fixes.
 - **[PROGRESS.md](PROGRESS.md)** — current state and per-session progress log.
+- **[docs/league-operator-setup.md](docs/league-operator-setup.md)** — click-by-click guide for the league operator: one Google Sheet, its Apps Script, tokens per rep and the league report. Screens to capture are listed in [docs/screenshots/README.md](docs/screenshots/README.md).
 
 ## Status
 
