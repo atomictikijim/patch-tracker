@@ -18,9 +18,11 @@ patches forward a second time — that is a rule in the operator guide, not a co
 - `Lines`: `syncId`, `playerNumber`, `division`, `dateEarned`, `patchName`, `awardedAtTime`,
   `fulfilledDate`, `optedForRaffle` (`lineIndex`/`rowKey` are the sheet's own keys and are not
   needed to rebuild).
+- `Devices`: `reporterName`, `playerNumber`, and a new `divisions` column holding the declared
+  list comma-joined (see below).
 - **Not held:** player names, award photos, prices, whether a session was finalized, and which
   session was current. A restored player comes back as its 5-digit number (named with that
-  number until the rep renames it), and photos and names are the rep's to redo.
+  number until the rep renames it), and photos and player names are the rep's to redo.
 - A line voided in `Voids` is still in `Lines` — voiding excludes a line from cost, it never
   deletes it — so it comes back as the rep recorded it.
 - Rows already carry the operator's `DivisionFixes` correction; it is applied as each line is
@@ -38,6 +40,10 @@ patches forward a second time — that is a rule in the operator guide, not a co
 - Still-owed lines are restored **once**: an owed line that appears in both an older session and
   a newer one (because finalizing carried it forward) is kept only in the newer, the same rule
   finalizing applies.
+- A session the rep **deleted on the phone comes back**, because deleting is local and the
+  league's Report still counts that session (see *Deleting is local* below).
+- The rep's name, roster number and declared divisions come back into Settings, filling only the
+  fields the rep has not typed on the new phone.
 - The pull carries the token in its **body**, like every upload, so it never lands in a URL or a
   log line.
 
@@ -63,6 +69,7 @@ patches forward a second time — that is a rule in the operator guide, not a co
 
 ```json
 {"ok":true,"schema":1,"reporterId":"rep-…","reporterName":"Dana","reporterPlayerNumber":"12345",
+ "reporterDivisions":["012","034"],
  "sessions":[{"syncId":"…","name":"Summer 2026","createdDate":"2026-05-01",
               "exportedAt":"2026-07-20","uploadedAt":"2026-07-20T18:04:11.000Z","lineCount":4}],
  "lines":[{"syncId":"…","playerNumber":"12345","division":"012","dateEarned":"2026-06-02",
@@ -76,6 +83,12 @@ patches forward a second time — that is a rule in the operator guide, not a co
   deployment is older than the app.
 - A rep's whole history is small (thousands of rows at most), so the pull is one JSON response;
   there is no paging in v1.
+
+### Server: the upload also records the declared divisions
+
+`handleUpload_` writes `declared.divisions.join(',')` onto the new `Devices.divisions` column
+(appended after `playerNumber`, added on demand the same way), so the pull can hand the same
+list back. A phone that sends no `reporter` block leaves it blank, exactly as before.
 
 ### Owner: a fresh token for the same rep
 
@@ -101,7 +114,10 @@ set, and not while a restore runs):
   - an owed line dropped from an older session when the same player, date and patch is owed in a
     newer one;
   - a session with no lines is skipped (there is nothing to rebuild);
-  - a session whose `syncId` is already on the phone is skipped untouched.
+  - a session whose `syncId` is already on the phone is skipped untouched;
+  - the identity comes back: the pull's name, number and divisions fill the Settings fields
+    that are **blank** on this phone, never overwriting what the rep has typed. A returned
+    list that `divisionsProblem` rejects is ignored rather than written.
 - Result message: "Restored 3 sessions, 12 awards, 18 patch lines." plus "2 sessions were already
   on this phone." when applicable, and "Nothing to restore: the league report has no sessions for
   this token." when the pull is empty — which is also what a token minted by `addRep` looks like,
@@ -109,6 +125,15 @@ set, and not while a restore runs):
 - Failures reuse the existing messages (`unknown_token`, unreachable, HTTP errors); a pull that an
   older deployment rejects as an upload becomes "The league report is older than this app — ask
   the owner to update the deployment."
+
+### Deleting is local
+
+Deleting a session on the phone removes the phone's copy only; the row stays on the sheet and
+the league's Report keeps counting it. So a restore brings that session back — that is the
+sheet's record, not the phone's wish — and the operator guide says a rep who deletes one will
+see it again after a restore unless the owner removes it from the sheet. Keeping a list of
+deleted ids on the phone was considered and rejected: it would be lost with the phone anyway,
+so it could only stop a restore on a phone that still has its data.
 
 ### What a restore cannot bring back
 
@@ -142,6 +167,8 @@ sessions that were finalized.
 
 ## What is left to the builder
 
+- Whether the restore is offered with a warning when the phone still has sessions (the delete
+  case above means they come back), or always with the result message alone.
 - The exact shape of the pull response and the local restore plan type on each phone, and whether
   the restore reuses `SessionBackup`'s importer or builds the records directly.
 - Where the restore's JVM tests live, and whether the pull's contract is pinned in
