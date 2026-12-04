@@ -191,21 +191,17 @@ workflows:
     name: Native iOS Unsigned Build
     instance_type: mac_mini_m2
     max_build_duration: 30
-    # Auto-fires on an iOS push so a rep-build-shaped, unsigned `.ipa` follows every change
-    # without someone starting it by hand. The changeset filter skips the whole build when nothing
-    # iOS-related moved; codemagic.yaml itself always runs it, so editing this workflow is checked.
-    # See PROGRESS.md 2026-12-04.
+    # On demand, not on every push: pushing an `ios-unsigned-*` tag starts it. Ask the agent to
+    # trigger a build and it tags the commit it wants built; a normal iOS push only runs `ios-ci`,
+    # so this does not spend a second macOS build on every change. No changeset filter here — the
+    # tag is the intent, and there is nothing else to check it against. See NOTES.md 2026-12-04.
     triggering:
       events:
-        - push
-      branch_patterns:
-        - pattern: 'freebuff/**'
+        - tag
+      tag_patterns:
+        - pattern: 'ios-unsigned-*'
+          include: true
       cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - 'ios/'
-          - 'codemagic.yaml'
     environment:
       xcode: latest
       vars:
