@@ -120,15 +120,71 @@ final class SyncPayloadTests: XCTestCase {
             appVersionCode: 8,
             reporterName: " Dana ",
             reporterPlayerNumber: " 12345 ",
-            reporterDivision: " 012 ",
+            reporterDivisions: [" 012 "],
             awards: []
         )
         let encoded = try json(body)
         let reporter = try XCTUnwrap(encoded["reporter"] as? [String: Any])
         XCTAssertEqual(reporter["name"] as? String, "Dana")
         XCTAssertEqual(reporter["playerNumber"] as? String, "12345")
+        XCTAssertEqual(reporter["divisions"] as? [String], ["012"])
         XCTAssertEqual(reporter["division"] as? String, "012")
-        XCTAssertEqual(Set(reporter.keys), ["name", "playerNumber", "division"])
+        XCTAssertEqual(Set(reporter.keys), ["name", "playerNumber", "divisions", "division"])
+    }
+
+    func testDivisionsTravelAsAnArray() throws {
+        // One token for a rep who covers several divisions; `division` is what an older
+        // deployment fills awards from, so it may only be sent when it is unambiguous.
+        let body = SyncPayload.makeBody(
+            syncId: "sync-abc",
+            sessionName: "Summer 2026",
+            createdDate: "2026-05-01",
+            exportedAt: "2026-07-20",
+            appVersionName: "1.0",
+            appVersionCode: 8,
+            reporterDivisions: ["012", " 034 "],
+            awards: []
+        )
+        let reporter = try XCTUnwrap(try json(body)["reporter"] as? [String: Any])
+        XCTAssertEqual(reporter["divisions"] as? [String], ["012", "034"])
+        XCTAssertNil(reporter["division"], "two divisions must not claim one")
+    }
+
+    func testLegacyDivisionIsSentOnlyForOne() throws {
+        let body = SyncPayload.makeBody(
+            syncId: "sync-abc",
+            sessionName: "Summer 2026",
+            createdDate: "2026-05-01",
+            exportedAt: "2026-07-20",
+            appVersionName: "1.0",
+            appVersionCode: 8,
+            reporterDivisions: ["013"],
+            awards: []
+        )
+        let reporter = try XCTUnwrap(try json(body)["reporter"] as? [String: Any])
+        XCTAssertEqual(reporter["division"] as? String, "013")
+        XCTAssertEqual(reporter["divisions"] as? [String], ["013"])
+    }
+
+    func testUndivisionedAwardsListTheNumberPatchAndDay() {
+        // The before-export warning lists what the rep already sees, not new data: the playe
+        // number the sheet uses, the patches and the day they were earned.
+        let withDivision = SyncAward(
+            playerNumber: "12345", division: "012", dateEarned: "2026-06-02",
+            patches: [patch("8-Ball on the Break")]
+        )
+        let noDivision = SyncAward(
+            playerNumber: "12345", division: "", dateEarned: "2026-06-02",
+            patches: [patch("Mini Slam"), patch("8-Ball on the Break")]
+        )
+        XCTAssertEqual(
+            ["12345 · 8-Ball on the Break, Mini Slam · 2026-06-02"],
+            SyncPayload.undivisionedAwards([noDivision, withDivision])
+        )
+        XCTAssertTrue(
+            SyncPayload.undivisionedAwards([withDivision]).isEmpty,
+            "an award with a division is not listed"
+        )
     }
 
     func testReporterNumberTravelsWithoutAName() throws {
@@ -182,13 +238,31 @@ final class SyncPayloadTests: XCTestCase {
         )
     }
 
-    func testDivisionMustBeThreeDigitsBeforeSending() {
+    func testDivisionListMustBeTenOrFewerAndThreeDigits() {
         // Same whole-upload rejection as the player number, so the same before-send check.
-        XCTAssertNil(SyncPayload.divisionProblem(""), "blank means no division")
-        XCTAssertNil(SyncPayload.divisionProblem(" 012 "), "surrounding spaces are trimmed")
-        XCTAssertNotNil(SyncPayload.divisionProblem("12"), "two digits")
-        XCTAssertNotNil(SyncPayload.divisionProblem("0123"), "four digits")
-        XCTAssertNotNil(SyncPayload.divisionProblem("01a"), "letters")
+        XCTAssertNil(SyncPayload.divisionsProblem([]), "no divisions means no list")
+        XCTAssertNil(SyncPayload.divisionsProblem([" 012 "]), "surrounding spaces are trimmed")
+        XCTAssertNil(
+            SyncPayload.divisionsProblem((0..<10).map { String(format: "0%02d", $0) }),
+            "ten is allowed"
+        )
+        XCTAssertNotNil(
+            SyncPayload.divisionsProblem((0..<11).map { String(format: "0%02d", $0) }),
+            "eleven is too many"
+        )
+        XCTAssertNotNil(SyncPayload.divisionsProblem(["12"]), "two digits")
+        XCTAssertNotNil(SyncPayload.divisionsProblem(["0123"]), "four digits")
+        XCTAssertNotNil(SyncPayload.divisionsProblem(["01a"]), "letters")
+        XCTAssertEqual(
+            "Each division in League Reporting must be 3 digits (or blank) — the league report " +
+                "would reject this upload.",
+            SyncPayload.divisionsProblem(["12"])
+        )
+        XCTAssertEqual(
+            "Up to 10 divisions can be listed in League Reporting — the league report would " +
+                "reject this upload.",
+            SyncPayload.divisionsProblem((0..<11).map { String(format: "0%02d", $0) })
+        )
     }
 
     func testReporterBlockIsOmittedWhenBlank() throws {

@@ -13,6 +13,7 @@ final class ReporterNameUITests: XCTestCase {
     private let tooLongName = String(repeating: "A", count: 41)
     private let longestAllowedName = String(repeating: "A", count: 40)
     private let reasonFragment = "must be 40 characters or fewer"
+    private let divisionReasonFragment = "Each division in League Reporting must be 3 digits"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -44,6 +45,34 @@ final class ReporterNameUITests: XCTestCase {
         XCTAssertTrue(exists(syncNowButton(in: app), in: app), "The session must still offer Sync.")
         XCTAssertFalse(reason(in: app).waitForExistence(timeout: 1), "40 characters is allowed, so the reason must go.")
         XCTAssertTrue(syncNowButton(in: app).isEnabled, "A 40-character name must leave Sync usable.")
+    }
+
+    func testReporterDivisionsGuardBlocksThenClearsSync() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-league_report_url", "http://127.0.0.1:9/exec",
+            "-league_report_token", "uitest-token",
+            "-league_report_reporter_player_number", "12345",
+            "-league_report_reporter_divisions", "012",
+            "--uitest-seed-finalized-session",
+        ]
+        app.launch()
+
+        // One 3-digit division is fine, so Sync stays usable.
+        openSeededSession(in: app)
+        XCTAssertTrue(exists(syncNowButton(in: app), in: app), "A finalized session with a waiting upload must offer Sync.")
+        XCTAssertTrue(syncNowButton(in: app).isEnabled, "One 3-digit division must leave Sync usable.")
+
+        setReporterDivisions("012, 0", in: app)
+        openSeededSession(in: app)
+        XCTAssertTrue(exists(divisionReason(in: app), in: app), "A two-digit division must explain the rejection.")
+        XCTAssertFalse(syncNowButton(in: app).isEnabled, "A division the league report would reject must disable Sync.")
+
+        setReporterDivisions("012, 034", in: app)
+        openSeededSession(in: app)
+        XCTAssertTrue(exists(syncNowButton(in: app), in: app), "The session must still offer Sync.")
+        XCTAssertFalse(divisionReason(in: app).waitForExistence(timeout: 1), "Two 3-digit divisions are fine, so the reason must go.")
+        XCTAssertTrue(syncNowButton(in: app).isEnabled, "Two 3-digit divisions must leave Sync usable.")
     }
 
     // MARK: - Navigation
@@ -113,6 +142,12 @@ final class ReporterNameUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", reasonFragment)).firstMatch
     }
 
+    private func divisionReason(in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", divisionReasonFragment)
+        ).firstMatch
+    }
+
     private func settingsButton(in app: XCUIApplication) -> XCUIElement {
         let inBar = app.navigationBars.buttons["League reporting settings"]
         if inBar.exists { return inBar }
@@ -142,6 +177,25 @@ final class ReporterNameUITests: XCTestCase {
         let existing = (field.value as? String) ?? ""
         let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(existing.count, 1))
         field.typeText(deletes + name)
+
+        let done = doneButton(in: app)
+        XCTAssertTrue(exists(done, in: app), "The sheet's Done should close it.")
+        done.tap()
+    }
+
+    private func setReporterDivisions(_ divisions: String, in app: XCUIApplication) {
+        goBackToList(in: app)
+        let settings = settingsButton(in: app)
+        XCTAssertTrue(exists(settings, in: app), "The league reporting settings should be reachable.")
+        settings.tap()
+
+        let field = app.textFields["reporterDivisionsField"]
+        XCTAssertTrue(exists(field, in: app), "The divisions field should be in the League Reporting sheet.")
+        // From the end, then clear: tapping the middle would leave the first half behind.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        let existing = (field.value as? String) ?? ""
+        let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(existing.count, 1))
+        field.typeText(deletes + divisions)
 
         let done = doneButton(in: app)
         XCTAssertTrue(exists(done, in: app), "The sheet's Done should close it.")

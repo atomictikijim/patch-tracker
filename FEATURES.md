@@ -318,9 +318,8 @@ and on iPhone/iPad.
 - **Who is reporting is set once.** The rep fills in **Your player number** (the
   same 5-digit number they have on the roster), **Your name on the report** and
   **Your divisions** in Settings (Android) or under League Reporting (the gear on
-  the iPhone/iPad Sessions tab — there it is still a single **Your division** until
-  that screen gets the list). On Android the divisions are one comma-separated
-  field, up to 10 codes, so a rep who covers several divisions — the owner's case
+  the iPhone/iPad Sessions tab). The divisions are one comma-separated field, up
+  to 10 codes, so a rep who covers several divisions — the owner's case
   is five — reports all of them with the one token they already have. Each upload
   then says who it is from, so the league report labels that rep's own tab from it
   (like `Dana (#12345) · 012, 034`), and the tab is still one per rep and

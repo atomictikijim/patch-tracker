@@ -74,6 +74,7 @@ fun SessionDetailScreen(
     var showCantDeleteCurrentDialog by remember { mutableStateOf(false) }
     var showMustFinalizeDialog by remember { mutableStateOf(false) }
     var showExportBlockedDialog by remember { mutableStateOf(false) }
+    var showDivisionWarning by remember { mutableStateOf(false) }
 
     // Exporting carries this session's still-owed patches into the current session. That needs a
     // *different* current session to move them into — if this session is itself the current one (or
@@ -211,10 +212,13 @@ fun SessionDetailScreen(
 
             OutlinedButton(
                 onClick = {
-                    if (current.isFinalized || carryTarget != null) {
-                        exportLauncher.launch("PatchTracker_${current.name}_${LocalDate.now()}.zip")
-                    } else {
-                        showExportBlockedDialog = true
+                    when {
+                        // Exporting an unfinalized session needs somewhere for its owed patches to go.
+                        !current.isFinalized && carryTarget == null -> showExportBlockedDialog = true
+                        // A warning, never a gate: the backup is the rep's, even with a blank division.
+                        SyncPayload.undivisionedAwards(sessionLines).isEmpty() ->
+                            exportLauncher.launch("PatchTracker_${current.name}_${LocalDate.now()}.zip")
+                        else -> showDivisionWarning = true
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -378,6 +382,29 @@ fun SessionDetailScreen(
                 onBack()
             },
             onDismiss = { showDeleteDialog = false }
+        )
+    }
+
+    if (showDivisionWarning) {
+        ConfirmDialog(
+            title = "Export this session?",
+            text = buildString {
+                val missing = SyncPayload.undivisionedAwards(sessionLines)
+                append(
+                    if (missing.size == 1) "1 award has no division"
+                    else "${missing.size} awards have no division"
+                )
+                append(". Exporting finalizes and locks this session, so this is the last chance to add one.\n\n")
+                missing.forEach { append("• ").append(it).append('\n') }
+            },
+            confirmLabel = "Export anyway",
+            onConfirm = {
+                showDivisionWarning = false
+                session?.let { current ->
+                    exportLauncher.launch("PatchTracker_${current.name}_${LocalDate.now()}.zip")
+                }
+            },
+            onDismiss = { showDivisionWarning = false }
         )
     }
 

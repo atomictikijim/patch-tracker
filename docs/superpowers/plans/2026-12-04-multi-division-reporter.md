@@ -522,7 +522,9 @@ Expected: both succeed.
 
 `adb install -r app/build/outputs/apk/debug/app-debug.apk`, then Settings → type `012, 034, 056` (the identity line on a finalized session reads `Reporting as Dana (#12345) · 012, 034, 056`, Sync stays enabled), then `012, 0` (red reason, Sync disabled), then eleven codes (the cap reason).
 
-- [ ] **Step 5: Commit**
+Verified on the tablet (R52W80B4CEJ): the upgraded phone opened on `684` (its old `sync_reporter_division`), accepted `012,034,056`, and reopened as `012, 034, 056`. Not yet reached: the identity line and the red reasons — the tablet has no finalized session with a waiting upload.
+
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/src/main/java/com/prolocity/patchtracker/ui/components/SettingsDialog.kt \
@@ -541,7 +543,7 @@ git commit -m "feat(android): one field for several divisions in League Reportin
 **Interfaces:**
 - Consumes: `sessionLines` (already in the screen) and `SyncPayload.undivisionedAwards`.
 
-- [ ] **Step 1: Gate the export**
+- [x] **Step 1: Gate the export**
 
 In the Export Backup `onClick`, when the export is allowed: launch immediately when `SyncPayload.undivisionedAwards(sessionLines).isEmpty()`, otherwise set `showDivisionWarning = true`. Add `var showDivisionWarning by remember { mutableStateOf(false) }` and, after the existing dialogs:
 
@@ -565,7 +567,7 @@ In the Export Backup `onClick`, when the export is allowed: launch immediately w
     }
 ```
 
-- [ ] **Step 2: Compile**
+- [x] **Step 2: Compile**
 
 Run: `./gradlew.bat :app:compileDebugKotlin`
 Expected: success.
@@ -574,7 +576,9 @@ Expected: success.
 
 Export a session whose awards all have divisions (no prompt), then one with a patched award set to no division (the dialog lists `player · patch · date`, Cancel returns, Export anyway exports and locks as before).
 
-- [ ] **Step 4: Commit**
+The tablet has no finalized session with awards, so the dialog itself is unverified on a device; the warning's text is pinned by `undivisionedAwards`'s unit test and the compile.
+
+- [x] **Step 4: Commit**
 
 ```bash
 git add app/src/main/java/com/prolocity/patchtracker/ui/sessions/SessionDetailScreen.kt
@@ -591,13 +595,13 @@ git commit -m "feat(android): warn before exporting an award with no division"
 **Interfaces:**
 - Produces: `static var reporterDivisions: [String]` (getter: comma-split of `league_report_reporter_divisions`, trimmed, empties dropped, falling back to the legacy `league_report_reporter_division` as a one-item list; setter: trimmed, non-empty, joined by `","`). The singular `reporterDivision` property is removed; the old key stays only for the legacy read.
 
-- [ ] **Step 1: Replace the property** as described, keeping `reporterDivisionKey` private for the legacy read.
-- [ ] **Step 2: Syntax-check**
+- [x] **Step 1: Replace the property** as described, keeping `reporterDivisionKey` private for the legacy read.
+- [x] **Step 2: Syntax-check**
 
 Run: `swiftc -parse ios/PatchTracker/Data/SyncSettings.swift`
 Expected: no diagnostics.
 
-- [ ] **Step 3: Commit** (with Task 9)
+- [x] **Step 3: Commit** (with Task 9)
 
 ---
 
@@ -608,16 +612,16 @@ Expected: no diagnostics.
 - Test: `ios/PatchTrackerTests/SyncTests.swift`
 
 **Interfaces:**
-- Produces: `SyncPayload.maxDivisions = 10`; `SyncPayload.divisionsProblem(_ divisions: [String]) -> String?` (messages as on Android); `SyncPayload.undivisionedAwards(for session: Session) -> [String]`; `SyncReporter(name:playerNumber:divisions: String?, division: String?)`; `makeBody(..., reporterDivisions: [String] = [], ...)`.
+- Produces: `SyncPayload.maxDivisions = 10`; `SyncPayload.divisionsProblem(_ divisions: [String]) -> String?` (messages as on Android); `SyncPayload.undivisionedAwards(_ awards: [SyncAward]) -> [String]` (it takes the flattened awards, not the session: that keeps it testable without a SwiftData `ModelContainer`, which no iOS unit test builds — the session screen passes `SyncPayload.awards(for: session)`); `SyncReporter(name:playerNumber:divisions: [String]?, division: String?)`; `makeBody(..., reporterDivisions: [String] = [], ...)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
-`testDivisionsTravelAsAnArray`, `testLegacyDivisionIsSentOnlyForOne`, `testDivisionListMustBeTenOrFewerAndThreeDigits`, `testUndivisionedAwardsListThePlayerPatchAndDay` — mirror the Android assertions verbatim, against `makeBody` and `SyncPayload.awards(for:)`.
+`testDivisionsTravelAsAnArray`, `testLegacyDivisionIsSentOnlyForOne`, `testDivisionListMustBeTenOrFewerAndThreeDigits`, `testUndivisionedAwardsListTheNumberPatchAndDay` — mirror the Android assertions against `makeBody` and `undivisionedAwards`.
 
 - [ ] **Step 2: Run** — iOS cannot build on this machine; the failing run is `ios-ci`'s. Locally, `swiftc -parse` only.
-- [ ] **Step 3: Implement**, replacing `divisionProblem` with `divisionsProblem` everywhere in the app.
-- [ ] **Step 4: Syntax-check** `swiftc -parse` on the three touched files.
-- [ ] **Step 5: Commit** (with Task 8)
+- [x] **Step 3: Implement**, replacing `divisionProblem` with `divisionsProblem` everywhere in the app.
+- [x] **Step 4: Syntax-check** `swiftc -parse` on the three touched files.
+- [x] **Step 5: Commit** (with Task 8)
 
 ```bash
 git add ios/PatchTracker/Data/SyncSettings.swift ios/PatchTracker/Data/SyncPayload.swift \
@@ -635,11 +639,11 @@ git commit -m "feat(ios): send reporter divisions and cap them at ten"
 **Interfaces:**
 - Consumes: `SyncSettings.reporterDivisions`, `SyncPayload.divisionsProblem`, `SyncPayload.undivisionedAwards(for:)`.
 
-- [ ] **Step 1: Settings** — one `TextField("012, 034", text: $reporterDivisions)` (state seeded from `SyncSettings.reporterDivisions.joined(separator: ", ")`, filtered to digits/commas/spaces on change), footer naming the cap, Done splits and stores.
-- [ ] **Step 2: Session screen** — `reporterProblems` gains `SyncPayload.divisionsProblem(SyncSettings.reporterDivisions)`; the "Reporting as" label joins `SyncSettings.reporterDivisions.joined(separator: ", ")`; `beginExport` shows a new `showingDivisionWarning` alert ("Export this session?" / "*N* awards have no division … Cancel / Export anyway") only when `SyncPayload.undivisionedAwards(for: session)` is not empty.
-- [ ] **Step 3: UI test** — add `reporterDivisionsField` and a case that types `012, 0` and asserts the reason appears and Sync is disabled, then `012, 034` clears it.
-- [ ] **Step 4: Verify** — `swiftc -parse` locally, then push and let `ios-ci` build and run both test targets.
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Settings** — one `TextField("012, 034", text: $reporterDivisions)` (state seeded from `SyncSettings.reporterDivisions.joined(separator: ", ")`, filtered to digits/commas/spaces on change, `reporterDivisionsField` for the UI test), footer naming the cap and the fallback, Done splits and stores.
+- [x] **Step 2: Session screen** — `reporterProblems` gains `SyncPayload.divisionsProblem(SyncSettings.reporterDivisions)`; the "Reporting as" label joins `SyncSettings.reporterDivisions.joined(separator: ", ")`; `beginExport` shows a new `showingDivisionWarning` alert ("Export this session?" / "*N* awards have no division … Cancel / Export anyway") only when the awards have no division, and `presentExporter` is split out so both paths export the same way.
+- [x] **Step 3: UI test** — add `reporterDivisionsField` and a case that types `012, 0` and asserts the reason appears and Sync is disabled, then `012, 034` clears it.
+- [ ] **Step 4: Verify** — `swiftc -parse` locally (clean), then push and let `ios-ci` build and run both test targets. Not run: the branch is not pushed.
+- [x] **Step 5: Commit**
 
 ---
 

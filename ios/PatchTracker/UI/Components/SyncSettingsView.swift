@@ -27,7 +27,7 @@ struct SyncSettingsView: View {
     @State private var token = SyncSettings.token
     @State private var reporterName = SyncSettings.reporterName
     @State private var reporterPlayerNumber = SyncSettings.reporterPlayerNumber
-    @State private var reporterDivision = SyncSettings.reporterDivision
+    @State private var reporterDivisions = SyncSettings.reporterDivisions.joined(separator: ", ")
 
     var body: some View {
         NavigationStack {
@@ -57,20 +57,26 @@ struct SyncSettingsView: View {
                     TextField("Dana", text: $reporterName)
                         .textContentType(.name)
                         .accessibilityIdentifier("reporterNameField")
-                    TextField("012", text: $reporterDivision)
-                        .keyboardType(.numberPad)
-                        .onChange(of: reporterDivision) { _, new in
-                            reporterDivision = String(new.filter(\.isNumber).prefix(SyncPayload.divisionLength))
+                    TextField("012, 034", text: $reporterDivisions)
+                        .keyboardType(.numbersAndPunctuation)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("reporterDivisionsField")
+                        .onChange(of: reporterDivisions) { _, new in
+                            reporterDivisions = String(
+                                new.filter { $0.isNumber || $0 == "," || $0 == " " }.prefix(60)
+                            )
                         }
                 } header: {
                     Text("Who is reporting")
                 } footer: {
-                    Text("Your player number, name and division tell the league report which rep " +
-                         "this phone is reporting for, so your patches land on your own tab (like " +
-                         "\"Dana (#12345) · 012\"). Reps are players too, so that 5-digit number is " +
-                         "the identity the league can rely on. Leave the name blank to use the one " +
-                         "the league owner set for your token; a division here fills in awards " +
-                         "logged without one.")
+                    Text("Your player number, name and divisions tell the league report which " +
+                         "rep this phone is reporting for, so your patches land on your own tab " +
+                         "(like \"Dana (#12345) · 012, 034\"). Reps are players too, so that " +
+                         "5-digit number is the identity the league can rely on. List up to 10 " +
+                         "divisions, separated by commas; if you list exactly one it fills in awards " +
+                         "logged without one, and with several an award logged without a division " +
+                         "stays division-less rather than being guessed. Leave the name blank to use " +
+                         "the one the league owner set for your token.")
                 }
             }
             .navigationTitle("League Reporting")
@@ -82,7 +88,8 @@ struct SyncSettingsView: View {
                         SyncSettings.token = token
                         SyncSettings.reporterName = reporterName
                         SyncSettings.reporterPlayerNumber = reporterPlayerNumber
-                        SyncSettings.reporterDivision = reporterDivision
+                        SyncSettings.reporterDivisions = reporterDivisions
+                            .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
                         dismiss()
                     }
                 }

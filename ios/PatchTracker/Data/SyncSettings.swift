@@ -12,6 +12,8 @@ enum SyncSettings {
     private static let tokenKey = "league_report_token"
     private static let reporterNameKey = "league_report_reporter_name"
     private static let reporterPlayerNumberKey = "league_report_reporter_player_number"
+    private static let reporterDivisionsKey = "league_report_reporter_divisions"
+    // Only read, to carry an upgraded phone's single declared division over.
     private static let reporterDivisionKey = "league_report_reporter_division"
 
     static var endpointURL: String {
@@ -60,13 +62,27 @@ enum SyncSettings {
         }
     }
 
-    static var reporterDivision: String {
-        get { UserDefaults.standard.string(forKey: reporterDivisionKey) ?? "" }
+    /// The divisions this phone reports for, in the order the rep entered them: one token covers
+    /// a rep who reports for several divisions (up to `SyncPayload.maxDivisions`), exactly like the
+    /// Android settings. Stored comma-joined under its own key, so a phone upgraded from the
+    /// single-division build keeps the division it used to declare (read from the old key below).
+    static var reporterDivisions: [String] {
+        get {
+            let stored = UserDefaults.standard.string(forKey: reporterDivisionsKey) ?? ""
+            let entered = stored
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            if !entered.isEmpty { return entered }
+            let legacy = (UserDefaults.standard.string(forKey: reporterDivisionKey) ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return legacy.isEmpty ? [] : [legacy]
+        }
         set {
-            UserDefaults.standard.set(
-                newValue.trimmingCharacters(in: .whitespacesAndNewlines),
-                forKey: reporterDivisionKey
-            )
+            let cleaned = newValue
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            UserDefaults.standard.set(cleaned.joined(separator: ","), forKey: reporterDivisionsKey)
         }
     }
 

@@ -36,6 +36,7 @@ struct SessionDetailView: View {
     @State private var showingCantDeleteCurrent = false
     @State private var showingMustFinalizeFirst = false
     @State private var showingExportBlocked = false
+    @State private var showingDivisionWarning = false
     @State private var exportDocument: ZipDocument?
     @State private var showingExporter = false
     @State private var hasPendingUpload = false
@@ -62,7 +63,7 @@ struct SessionDetailView: View {
         [
             SyncPayload.reporterNameProblem(SyncSettings.reporterName),
             SyncPayload.playerNumberProblem(SyncSettings.reporterPlayerNumber),
-            SyncPayload.divisionProblem(SyncSettings.reporterDivision)
+            SyncPayload.divisionsProblem(SyncSettings.reporterDivisions)
         ].compactMap { $0 }
     }
 
@@ -71,7 +72,8 @@ struct SessionDetailView: View {
         // Same label the sheet's tab gets: "Dana (#12345) · 012".
         let name = (SyncSettings.reporterName + (number.isEmpty ? "" : " (#\(number))"))
             .trimmingCharacters(in: .whitespaces)
-        let parts = [name, SyncSettings.reporterDivision].filter { !$0.isEmpty }
+        let parts = [name, SyncSettings.reporterDivisions.joined(separator: ", ")]
+            .filter { !$0.isEmpty }
         return parts.isEmpty ? nil : "Reporting as " + parts.joined(separator: " · ")
     }
 
@@ -199,6 +201,12 @@ struct SessionDetailView: View {
         } message: {
             Text("This is the current session, so there's nowhere to carry its still-owed patches. Start a new session (or set another as current) first, then export this one.")
         }
+        .alert("Export this session?", isPresented: $showingDivisionWarning) {
+            Button("Export anyway") { presentExporter() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(divisionWarningMessage)
+        }
         .fileExporter(
             isPresented: $showingExporter,
             document: exportDocument,
@@ -235,10 +243,31 @@ struct SessionDetailView: View {
             showingExportBlocked = true
             return
         }
+        // A warning, never a gate: the backup is the rep's, even with a blank division.
+        if !session.isFinalized,
+           !SyncPayload.undivisionedAwards(SyncPayload.awards(for: session)).isEmpty {
+            showingDivisionWarning = true
+            return
+        }
+        presentExporter()
+    }
+
+    private func presentExporter() {
         let data = SessionBackup.buildData(for: session)
         guard let zipData = try? SessionBackup.makeZipData(for: data) else { return }
         exportDocument = ZipDocument(data: zipData)
         showingExporter = true
+    }
+
+    /// What the before-export warning lists: the count and every `number · patch · date` line.
+    private var divisionWarningMessage: String {
+        let missing = SyncPayload.undivisionedAwards(SyncPayload.awards(for: session))
+        let heading = missing.count == 1
+            ? "1 award has no division"
+            : "\(missing.count) awards have no division"
+        return heading +
+            ". Exporting finalizes and locks this session, so this is the last chance to add one.\n\n" +
+            missing.map { "• \($0)" }.joined(separator: "\n")
     }
 
     /// Keeps the league upload body for when the rep taps Sync now, then finalizes.

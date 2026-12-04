@@ -50,15 +50,19 @@ struct SyncSessionInfo: Codable, Equatable {
     let exportedAt: String
 }
 
-/// Who the phone says is reporting: the rep's name and their division. Optional in the body — a
-/// phone that never filled them in sends nothing and the sheet uses the name the league owner set
-/// for that token. The name only labels that rep's own tab; the token still decides whose rows these
-/// are, so a wrong name here cannot write into someone else's tab.
+/// Who the phone says is reporting: the rep's name and the divisions they report for. Optional in
+/// the body — a phone that never filled them in sends nothing and the sheet uses the name the league
+/// owner set for that token. The name only labels that rep's own tab; the token still decides whose
+/// rows these are, so a wrong name here cannot write into someone else's tab.
 struct SyncReporter: Codable, Equatable {
     let name: String
     /// The rep's 5-digit roster player number — reps are players, and it is unique league-wide.
     let playerNumber: String
-    let division: String
+    /// The declared divisions, collapsed and in the order typed; nil when none is declared.
+    let divisions: [String]?
+    /// An older deployment fills a rep's awards from this one field, so it is sent only when
+    /// exactly one division is declared — never alongside two or more.
+    let division: String?
 }
 
 /// The whole upload body. Deliberately carries no player names, phone numbers, emails, photos or
@@ -86,8 +90,11 @@ enum SyncPayload {
     /// The sheet's `reporter.playerNumber` is exactly this many digits, or blank.
     static let playerNumberLength = 5
 
-    /// The sheet's `reporter.division` is exactly this many digits, or blank.
+    /// Each entry of the sheet's `reporter.divisions` is exactly this many digits.
     static let divisionLength = 3
+
+    /// The endpoint refuses more declared divisions than this (`too_many_divisions`, `max: 10`).
+    static let maxDivisions = 10
 
     /// The sheet trims `reporter.name` and rejects anything longer than this many characters.
     static let reporterNameMaxLength = 40
@@ -106,17 +113,37 @@ enum SyncPayload {
             "report would reject this upload."
     }
 
-    /// Why the rep's declared division cannot be sent, or nil when it can.
+    /// Why the divisions the rep declares cannot be sent, or nil when they can.
     ///
-    /// Same deal as `playerNumberProblem`: `reporter.division` must be 3 digits, and anything else
-    /// rejects the entire upload, so it is worth saying here where the rep can still fix it. Blank is
-    /// fine — the award lines carry their own divisions and the sheet uses those.
-    static func divisionProblem(_ division: String) -> String? {
-        let trimmed = division.trimmingCharacters(in: .whitespaces)
-        let looksRight = trimmed.count == divisionLength && trimmed.allSatisfy(\.isNumber)
-        if trimmed.isEmpty || looksRight { return nil }
-        return "Your division in League Reporting must be 3 digits (or blank) — the league report " +
-            "would reject this upload."
+    /// Same deal as `playerNumberProblem`: every entry must be 3 digits and there can be at most
+    /// `maxDivisions`, and anything else rejects the entire upload, so it is worth saying here where
+    /// the rep can still fix it. Blank is fine — the award lines carry their own divisions and the
+    /// sheet uses those.
+    static func divisionsProblem(_ divisions: [String]) -> String? {
+        let entered = divisions
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        if entered.contains(where: { $0.count != divisionLength || !$0.allSatisfy(\.isNumber) }) {
+            return "Each division in League Reporting must be 3 digits (or blank) — the league " +
+                "report would reject this upload."
+        }
+        if entered.count > maxDivisions {
+            return "Up to \(maxDivisions) divisions can be listed in League Reporting — the " +
+                "league report would reject this upload."
+        }
+        return nil
+    }
+
+    /// The awards in this session that carry no division, as the lines a before-export warning
+    /// shows: `<player number> · <patch(es)> · <date earned>`. Exporting finalizes the session, so
+    /// this is the last moment those divisions can be filled in — but it is a warning, never a gate.
+    static func undivisionedAwards(_ awards: [SyncAward]) -> [String] {
+        awards
+            .filter { $0.division.trimmingCharacters(in: .whitespaces).isEmpty }
+            .map { award in
+                let patches = award.patches.map(\.name).sorted().joined(separator: ", ")
+                return "\(award.playerNumber) · \(patches) · \(award.dateEarned)"
+            }
     }
 
     /// Why the rep's declared name cannot be sent, or nil when it can.
@@ -144,12 +171,14 @@ enum SyncPayload {
         appVersionCode: Int,
         reporterName: String = "",
         reporterPlayerNumber: String = "",
-        reporterDivision: String = "",
+        reporterDivisions: [String] = [],
         awards: [SyncAward]
     ) -> SyncPayloadBody {
         let name = reporterName.trimmingCharacters(in: .whitespaces)
         let playerNumber = reporterPlayerNumber.trimmingCharacters(in: .whitespaces)
-        let division = reporterDivision.trimmingCharacters(in: .whitespaces)
+        let divisions = reporterDivisions
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
         return SyncPayloadBody(
             schema: schema,
             syncId: syncId,
@@ -158,9 +187,14 @@ enum SyncPayload {
             appVersionCode: appVersionCode,
             // Both blank means no block at all, so an unconfigured phone sends the same body it
             // always did and older deployments keep working.
-            reporter: (name.isEmpty && playerNumber.isEmpty && division.isEmpty)
+            reporter: (name.isEmpty && playerNumber.isEmpty && divisions.isEmpty)
                 ? nil
-                : SyncReporter(name: name, playerNumber: playerNumber, division: division),
+                : SyncReporter(
+                    name: name,
+                    playerNumber: playerNumber,
+                    divisions: divisions.isEmpty ? nil : divisions,
+                    division: divisions.count == 1 ? divisions[0] : nil
+                ),
             session: SyncSessionInfo(name: sessionName, createdDate: createdDate, exportedAt: exportedAt),
             awards: awards
         )
@@ -187,7 +221,7 @@ enum SyncPayload {
                 // whoever this phone said it was when the session was reported.
                 reporterName: SyncSettings.reporterName,
                 reporterPlayerNumber: SyncSettings.reporterPlayerNumber,
-                reporterDivision: SyncSettings.reporterDivision,
+                reporterDivisions: SyncSettings.reporterDivisions,
                 awards: awards(for: session)
             )
         )
