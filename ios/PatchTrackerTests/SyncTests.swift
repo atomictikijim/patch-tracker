@@ -493,3 +493,43 @@ final class SyncClientTests: XCTestCase {
         }
     }
 }
+
+/// The League Report section's gate: an open session can be synced, an empty one only once it
+/// has had a successful upload, and a finalized one only while its prepared body is waiting.
+final class SyncGateTests: XCTestCase {
+    func testAnOpenSessionWithLinesIsReady() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 1, uploadedBefore: false, hasPendingUpload: false),
+            .ready
+        )
+    }
+
+    func testAnEmptyOpenSessionNeverSyncedIsHidden() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: false, hasPendingUpload: false),
+            .hidden
+        )
+    }
+
+    func testAnEmptyOpenSessionSyncedBeforeIsReady() {
+        // It can still clear its rows on the sheet after the rep removed every award.
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: true, hasPendingUpload: false),
+            .ready
+        )
+    }
+
+    func testAFinalizedSessionWithAPreparedBodyIsReady() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: true, lineCount: 1, uploadedBefore: true, hasPendingUpload: true),
+            .ready
+        )
+    }
+
+    func testAFinalizedSessionWithNothingPreparedSaysNothingToSync() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: true, lineCount: 1, uploadedBefore: true, hasPendingUpload: false),
+            .nothingToSync
+        )
+    }
+}

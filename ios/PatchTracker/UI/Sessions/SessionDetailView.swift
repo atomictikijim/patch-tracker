@@ -40,6 +40,7 @@ struct SessionDetailView: View {
     @State private var exportDocument: ZipDocument?
     @State private var showingExporter = false
     @State private var hasPendingUpload = false
+    @State private var uploadedBefore = false
     @State private var isSyncing = false
     @State private var syncMessage: String?
 
@@ -55,6 +56,17 @@ struct SessionDetailView: View {
     private var syncConfigured: Bool { SyncSettings.isConfigured }
 
     private var sessionLines: [PatchAwardLine] { session.events.flatMap(\.lines) }
+
+    /// What the League Report section offers: an open session can be synced (the body is built
+    /// live at the tap), and a finalized one only while its prepared body is waiting.
+    private var gate: SyncGateState {
+        SyncGate.of(
+            finalized: session.isFinalized,
+            lineCount: sessionLines.count,
+            uploadedBefore: uploadedBefore,
+            hasPendingUpload: hasPendingUpload
+        )
+    }
 
     /// "Reporting as Dana · 012" — who the sheet will label this rep's tab with. Nil when the
     /// reporter fields are blank, because then the league owner's name for the token is used.
@@ -107,7 +119,10 @@ struct SessionDetailView: View {
                 .disabled(awardCount == 0)
             }
 
-            if session.isFinalized {
+            // An open session can be synced too: the body is built from its awards at the tap,
+            // and syncing never finalizes it. The section leaves the finalized-only guard so the
+            // identity line and the problems below are seen before any tap.
+            if gate != .hidden {
                 Section {
                     Button {
                         Task { await syncNow() }
@@ -117,13 +132,13 @@ struct SessionDetailView: View {
                                 ProgressView().controlSize(.small)
                                 Text("Uploading…")
                             } else {
-                                Text(hasPendingUpload ? "Sync now" : "Nothing to sync")
+                                Text(gate == .ready ? "Sync now" : "Nothing to sync")
                             }
                         }
                     }
                     // A bad name, number or division rejects the whole upload server-side, so it is
                     // here, before the rep presses Sync.
-                    .disabled(!hasPendingUpload || isSyncing || !syncConfigured || !reporterProblems.isEmpty)
+                    .disabled(gate != .ready || isSyncing || !syncConfigured || !reporterProblems.isEmpty)
                     .accessibilityIdentifier("syncNowButton")
 
                     if let reporterLabel {
@@ -303,6 +318,7 @@ struct SessionDetailView: View {
     }
 
     private func refreshPendingUpload() {
+        uploadedBefore = SessionSyncState.hasUploaded(sessionId: session.syncId ?? "")
         guard let syncId = session.syncId else {
             hasPendingUpload = false
             return
@@ -314,6 +330,11 @@ struct SessionDetailView: View {
         if !syncConfigured {
             return "Add the league's report URL and your token under League Reporting (the gear on the Sessions tab) first."
         }
+        if !session.isFinalized {
+            return "Sends this session's patch lines as they stand now. Syncing doesn't finalize " +
+                "anything — exporting still locks the session and sends the final copy. Safe to " +
+                "retry: a repeat replaces this session's rows instead of adding a second copy."
+        }
         if hasPendingUpload {
             return "Sends this session's patch lines to the league report. Safe to retry — a repeat replaces this session instead of adding a second copy."
         }
@@ -322,9 +343,16 @@ struct SessionDetailView: View {
         return "Nothing left to send for this session: it has already been uploaded, or it was finalized before reporting was set up."
     }
 
-    /// Uploads the waiting body and clears it only on success, so a failed attempt can be retried.
+    /// Uploads a finalized session's waiting body, or builds an open session's body live at the
+    /// tap. A finalized session's body is cleared only on success, so a failed attempt can be
+    /// retried; an open session's is never stored, because nothing has been deleted and a retry
+    /// simply rebuilds from the current awards.
     @MainActor
     private func syncNow() async {
+        if !session.isFinalized {
+            await syncLive()
+            return
+        }
         guard let syncId = session.syncId, let payload = PendingSync.load(syncId: syncId) else {
             hasPendingUpload = false
             syncMessage = "Nothing left to upload for this session."
@@ -360,6 +388,53 @@ struct SessionDetailView: View {
         isSyncing = false
     }
 
+    /// Builds an open session's body from its awards right now and uploads it. The `syncId` is
+    /// saved before the request, so the later export reuses it and replaces these rows instead of
+    /// appending a second copy.
+    @MainActor
+    private func syncLive() async {
+        let syncId = session.syncId ?? UUID().uuidString
+
+        isSyncing = true
+        syncMessage = nil
+
+        if session.syncId == nil {
+            session.syncId = syncId
+            try? context.save()
+        }
+
+        guard let payload = SyncPayload.build(for: session, syncId: syncId) else {
+            syncMessage = "This session's awards could not be prepared for upload."
+            isSyncing = false
+            return
+        }
+
+        let result = await SyncClient(endpointURL: SyncSettings.endpointURL)
+            .upload(payload: payload, token: SyncSettings.token)
+
+        switch result {
+        case .uploaded(let lineCount, let unpriced):
+            SessionSyncState.markUploaded(sessionId: syncId)
+            uploadedBefore = true
+            var message: String
+            if lineCount == 1 {
+                message = "Uploaded 1 patch line so far."
+            } else {
+                message = "Uploaded \(lineCount) patch lines so far."
+            }
+            if !unpriced.isEmpty {
+                message += " No price set yet for: \(unpriced.joined(separator: ", "))."
+            }
+            syncMessage = message
+        case .rejected(let error, _):
+            syncMessage = "The league report rejected this upload (\(error))."
+        case .unreachable(let message):
+            syncMessage = "Couldn't reach the league report: \(message)"
+        }
+
+        isSyncing = false
+    }
+
     private func handleDeleteTap() {
         if session.isCurrent {
             showingCantDeleteCurrent = true
@@ -371,7 +446,10 @@ struct SessionDetailView: View {
     }
 
     private func deleteSession() {
-        if let syncId = session.syncId { PendingSync.clear(syncId: syncId) }
+        if let syncId = session.syncId {
+            PendingSync.clear(syncId: syncId)
+            SessionSyncState.clear(sessionId: syncId)
+        }
         context.delete(session)
         try? context.save()
         dismiss()
