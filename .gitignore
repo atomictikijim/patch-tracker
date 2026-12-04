@@ -31,3 +31,4 @@ app/release/
 /keystore.properties
 /keystore/
 .kotlin/
+.superpowers/
