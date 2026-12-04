@@ -15,6 +15,7 @@ class PatchTrackerApplication : Application() {
 
     val repository by lazy {
         PatchRepository(
+            database,
             database.playerDao(),
             database.patchTypeDao(),
             database.patchAwardDao(),

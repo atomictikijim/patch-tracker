@@ -1,10 +1,14 @@
 package com.prolocity.patchtracker.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.util.UUID
 
 class PatchRepository(
+    // Only for withTransaction: a restore inserts a session, its events and its lines (and the
+    // players and patch types they need) as one unit, so a failure never leaves half a session.
+    private val db: AppDatabase,
     private val playerDao: PlayerDao,
     private val patchTypeDao: PatchTypeDao,
     private val patchAwardDao: PatchAwardDao,
@@ -236,4 +240,71 @@ class PatchRepository(
         patchAwardDao.getLineDetailsForSession(sessionId)
 
     suspend fun getAllAwardPhotoPaths(): Set<String> = patchAwardDao.getAllPhotoPaths().toSet()
+
+    // Rebuilds a restored pull on this phone. Only sessions the phone does not already have are
+    // inserted (matched by syncId), each editable and never finalized; the newest becomes current
+    // only when no session is current. Players come back as their roster number (that is the only
+    // identity the sheet holds) and missing patch types are created so the lines render.
+    suspend fun restoreSessions(plan: RestorePlanResult) {
+        db.withTransaction {
+            val playersByNumber = playerDao.getAllList().associateBy { it.playerNumber }.toMutableMap()
+            val existing = sessionDao.getAllList().mapNotNull { it.syncId }.toSet()
+            val inserted = mutableListOf<Long>()
+
+            plan.sessions.forEach { restored ->
+                if (restored.syncId in existing) return@forEach
+                val sessionId = sessionDao.insert(
+                    Session(
+                        name = restored.name,
+                        createdDate = restored.createdDate,
+                        isFinalized = false,
+                        syncId = restored.syncId
+                    )
+                )
+                inserted += sessionId
+
+                restored.awards.forEach { award ->
+                    val playerId = playersByNumber[award.playerNumber]?.id
+                        ?: run {
+                            val newPlayerId = playerDao.insert(
+                                Player(name = award.playerNumber, playerNumber = award.playerNumber)
+                            )
+                            playersByNumber[award.playerNumber] = Player(
+                                id = newPlayerId,
+                                name = award.playerNumber,
+                                playerNumber = award.playerNumber
+                            )
+                            newPlayerId
+                        }
+                    val eventId = patchAwardDao.insertEvent(
+                        PatchAwardEvent(
+                            playerId = playerId,
+                            sessionId = sessionId,
+                            division = award.division,
+                            dateEarned = award.dateEarned
+                        )
+                    )
+                    award.lines.forEach { line ->
+                        val patchTypeId = patchTypeDao.findByName(line.patchName)?.id
+                            ?: patchTypeDao.insert(PatchType(name = line.patchName))
+                        patchAwardDao.insertLine(
+                            PatchAwardLine(
+                                eventId = eventId,
+                                patchTypeId = patchTypeId,
+                                awardedAtTime = line.awardedAtTime,
+                                fulfilledDate = line.fulfilledDate,
+                                optedForRaffle = line.optedForRaffle
+                            )
+                        )
+                    }
+                }
+            }
+
+            // The newest restored session becomes current only when nothing is current: a rep who
+            // already started a session on the replacement phone keeps that one.
+            if (sessionDao.getCurrentOnce() == null && inserted.isNotEmpty()) {
+                sessionDao.setCurrent(inserted.last())
+            }
+        }
+    }
 }

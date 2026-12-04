@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.prolocity.patchtracker.PatchTrackerApplication
+import com.prolocity.patchtracker.data.PullResult
+import com.prolocity.patchtracker.data.RestorePlan
+import com.prolocity.patchtracker.data.RestoredIdentity
+import com.prolocity.patchtracker.data.SyncClient
+import com.prolocity.patchtracker.data.SyncPayload
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 // A top-bar Settings button, following the AboutAction/HelpAction convention. Scoped to the
 // Patches screen only (not every screen, unlike Help/About) since this setting is specifically
@@ -55,8 +64,12 @@ fun SettingsAction() {
 @Composable
 fun SettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val settings = remember { (context.applicationContext as PatchTrackerApplication).settings }
+    val app = remember { context.applicationContext as PatchTrackerApplication }
+    val settings = remember { app.settings }
+    val scope = rememberCoroutineScope()
     val sdCardDir = remember { availableSdCardDir(context) }
+    var restoring by remember { mutableStateOf(false) }
+    var restoreMessage by remember { mutableStateOf<String?>(null) }
     var useSdCard by remember { mutableStateOf(settings.useSdCardForAwardPhotos) }
     var syncEndpoint by remember { mutableStateOf(settings.syncEndpointUrl) }
     var syncToken by remember { mutableStateOf(settings.syncToken) }
@@ -225,8 +238,122 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                restoring = true
+                                restoreMessage = null
+                                val outcome = restore(app)
+                                outcome.identity?.let { identity ->
+                                    if (identity.name.isNotBlank() && syncReporterName.isBlank()) {
+                                        syncReporterName = identity.name
+                                        settings.syncReporterName = identity.name
+                                    }
+                                    if (identity.playerNumber.isNotBlank() &&
+                                        syncReporterPlayerNumber.isBlank()
+                                    ) {
+                                        syncReporterPlayerNumber = identity.playerNumber
+                                        settings.syncReporterPlayerNumber = identity.playerNumber
+                                    }
+                                    if (identity.divisions.isNotEmpty() &&
+                                        settings.syncReporterDivisions.isEmpty() &&
+                                        SyncPayload.divisionsProblem(identity.divisions) == null
+                                    ) {
+                                        val joined = identity.divisions.joinToString(", ")
+                                        syncReporterDivisions = joined
+                                        settings.syncReporterDivisions = identity.divisions
+                                    }
+                                }
+                                restoreMessage = outcome.message
+                                restoring = false
+                            }
+                        },
+                        enabled = !restoring &&
+                            settings.syncEndpointUrl.isNotBlank() && settings.syncToken.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (restoring) "Restoring…" else "Restore from the league report"
+                        )
+                    }
+                    restoreMessage?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+/** What a restore did: the message to show, and the identity to fill into blank fields. */
+private data class RestoreOutcome(
+    val message: String,
+    val identity: RestoredIdentity? = null
+)
+
+// Pulls and rebuilds what the sheet holds for this phone's token. Only what was last uploaded
+// can come back, and only into blank identity fields — the rep's typing always wins.
+private suspend fun restore(app: PatchTrackerApplication): RestoreOutcome {
+    val settings = app.settings
+    return when (val pull = SyncClient(settings.syncEndpointUrl).pull(settings.syncToken)) {
+        is PullResult.ReportTooOld -> RestoreOutcome(
+            "The league report is older than this app — ask the owner to update the deployment."
+        )
+        is PullResult.Rejected -> when (pull.error) {
+            "unknown_token" -> RestoreOutcome(
+                "The league report didn't recognize this phone's token. " +
+                    "A replacement phone needs the owner to run reissueRepToken for you."
+            )
+            else -> RestoreOutcome(
+                "The league report rejected this: ${pull.error}" +
+                    (pull.detail?.let { " — $it" } ?: "")
+            )
+        }
+        is PullResult.Unreachable -> RestoreOutcome(
+            "Couldn't reach the league report: ${pull.message}"
+        )
+        is PullResult.Ok -> {
+            val existing = app.repository.sessions.first().mapNotNull { it.syncId }.toSet()
+            val plan = RestorePlan.of(pull.json, existing)
+                ?: return RestoreOutcome("The league report's answer could not be read.")
+            if (plan.sessions.isEmpty()) {
+                return RestoreOutcome(
+                    if (plan.skipped > 0) {
+                        "Nothing to restore: every session on the league report is already on " +
+                            "this phone."
+                    } else {
+                        "Nothing to restore: the league report has no sessions for this token. " +
+                            "If this is a replacement phone, the owner must run reissueRepToken " +
+                            "for you first."
+                    }
+                )
+            }
+            app.repository.restoreSessions(plan)
+            val sessions = plan.sessions.size
+            val awards = plan.sessions.sumOf { session -> session.awards.size }
+            val lines = plan.sessions.sumOf { session -> session.awards.sumOf { it.lines.size } }
+            val message = buildString {
+                append("Restored ")
+                append(if (sessions == 1) "1 session" else "$sessions sessions")
+                append(", ")
+                append(if (awards == 1) "1 award" else "$awards awards")
+                append(", ")
+                append(if (lines == 1) "1 patch line" else "$lines patch lines")
+                append('.')
+                if (plan.skipped > 0) {
+                    append(' ')
+                    append(
+                        if (plan.skipped == 1) "1 session was"
+                        else "${plan.skipped} sessions were"
+                    )
+                    append(" already on this phone.")
+                }
+            }
+            RestoreOutcome(message, plan.identity)
         }
     }
 }

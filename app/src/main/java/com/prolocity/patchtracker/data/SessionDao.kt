@@ -19,6 +19,14 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun getById(id: Long): Session?
 
+    // One-shot snapshots for the restore, which needs the current session and every syncId
+    // before it writes anything (a restore never half-inserts a session it then skips).
+    @Query("SELECT * FROM sessions WHERE isCurrent = 1 LIMIT 1")
+    suspend fun getCurrentOnce(): Session?
+
+    @Query("SELECT * FROM sessions")
+    suspend fun getAllList(): List<Session>
+
     @Insert
     suspend fun insert(session: Session): Long
 

@@ -23,6 +23,56 @@ sealed interface SyncResult {
     data class Unreachable(val message: String) : SyncResult
 }
 
+/** What happened when the phone asked the endpoint for that rep's rows (a restore). */
+sealed interface PullResult {
+    /** The endpoint returned the pull body; [json] is handed to [RestorePlan.of]. */
+    data class Ok(val json: String) : PullResult
+
+    /** The endpoint answered and understood the request, but refused it. */
+    data class Rejected(val error: String, val detail: String?) : PullResult
+
+    /**
+     * The deployment predates the pull `action`, so it read the request as an upload and refused
+     * it before writing anything (`missing_syncId`). The phone says the report needs updating
+     * instead of showing a confusing upload error.
+     */
+    data object ReportTooOld : PullResult
+
+    /** The request never produced a usable answer. */
+    data class Unreachable(val message: String) : PullResult
+}
+
+/**
+ * Reads the pull's answer with the same body `ok`/`error` check as an upload's.
+ *
+ * The one case that matters on a replacement phone is an old deployment: it ignores the unknown
+ * `action`, treats the request as an upload and refuses it at the `syncId` check, so the body says
+ * `missing_syncId`. That becomes [PullResult.ReportTooOld], never an upload error.
+ */
+object PullResponse {
+    fun of(body: String): PullResult {
+        val json = try {
+            JSONObject(body)
+        } catch (e: Exception) {
+            return PullResult.Unreachable(
+                "The endpoint did not return JSON — check the /exec URL and that the deployment " +
+                    "grants access to anyone"
+            )
+        }
+
+        if (!json.optBoolean("ok", false)) {
+            val error = json.optString("error").ifEmpty { "unknown_error" }
+            if (error == "missing_syncId") return PullResult.ReportTooOld
+            return PullResult.Rejected(
+                error = error,
+                detail = json.optString("detail").takeIf { it.isNotEmpty() }
+            )
+        }
+
+        return PullResult.Ok(body)
+    }
+}
+
 /**
  * Posts a finished session to the league reporting endpoint.
  *
@@ -72,6 +122,44 @@ class SyncClient(private val endpointUrl: String) {
             }
         } catch (e: IOException) {
             SyncResult.Unreachable(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    suspend fun pull(token: String): PullResult =
+        withContext(Dispatchers.IO) { pullBlocking(token) }
+
+    /** Blocking form, so the pull can be exercised from a plain JVM unit test. */
+    fun pullBlocking(token: String): PullResult {
+        val url = endpointUrl.trim()
+        if (url.isEmpty()) return PullResult.Unreachable("No reporting URL is set")
+
+        // The token travels in the body, exactly as an upload's does: a URL would put it in the
+        // owner's Executions log and any access log, so it is never on the query string.
+        val body = JSONObject()
+            .put("schema", 1)
+            .put("token", token)
+            .put("action", "pull")
+            .toString()
+
+        return try {
+            var response = post(url, body)
+            var hops = 0
+            while (response.code in 301..308 && hops < MAX_REDIRECTS) {
+                val location = response.location
+                    ?: return PullResult.Unreachable("The endpoint redirected without a Location")
+                response = get(location)
+                hops++
+            }
+
+            when {
+                response.code in 301..308 ->
+                    PullResult.Unreachable("The endpoint redirected more than $MAX_REDIRECTS times")
+                response.code !in 200..299 ->
+                    PullResult.Unreachable("HTTP ${response.code} from the reporting endpoint")
+                else -> PullResponse.of(response.body)
+            }
+        } catch (e: IOException) {
+            PullResult.Unreachable(e.message ?: e.javaClass.simpleName)
         }
     }
 
