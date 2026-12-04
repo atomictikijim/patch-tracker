@@ -1,0 +1,33 @@
+package com.prolocity.patchtracker.data
+
+/**
+ * How much of the League Report section a session screen shows. [HIDDEN] means the session has
+ * nothing to report and has never been synced; [NOTHING_TO_SYNC] means it is finalized and has no
+ * prepared body left; [READY] means Sync is offered.
+ */
+enum class SyncGateState { HIDDEN, NOTHING_TO_SYNC, READY }
+
+/**
+ * The session screen's League Report states, split out of Compose so a JVM test can pin the table.
+ *
+ * An open (unfinalized) session is offered Sync as soon as it has award lines, so a rep can keep
+ * the league report current during league night without exporting — and an open session whose last
+ * patch was removed is still offered Sync once an upload has succeeded, because that tap is the
+ * only way to clear its rows on the sheet. A first attempt that fails never sets the marker (see
+ * [SessionSyncState]), so an empty session the sheet has never seen cannot send an empty body.
+ *
+ * A finalized session keeps today's behaviour: offered Sync when its prepared [PendingSync] body
+ * is waiting, "nothing to sync" otherwise.
+ */
+object SyncGate {
+    fun of(
+        finalized: Boolean,
+        lineCount: Int,
+        uploadedBefore: Boolean,
+        hasPendingUpload: Boolean
+    ): SyncGateState = when {
+        finalized -> if (hasPendingUpload) SyncGateState.READY else SyncGateState.NOTHING_TO_SYNC
+        lineCount > 0 || uploadedBefore -> SyncGateState.READY
+        else -> SyncGateState.HIDDEN
+    }
+}

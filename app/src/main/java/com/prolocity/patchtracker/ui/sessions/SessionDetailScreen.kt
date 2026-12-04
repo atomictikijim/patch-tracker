@@ -34,7 +34,10 @@ import com.prolocity.patchtracker.BuildConfig
 import com.prolocity.patchtracker.PatchTrackerApplication
 import com.prolocity.patchtracker.data.PendingSync
 import com.prolocity.patchtracker.data.Session
+import com.prolocity.patchtracker.data.SessionSyncState
 import com.prolocity.patchtracker.data.SyncClient
+import com.prolocity.patchtracker.data.SyncGate
+import com.prolocity.patchtracker.data.SyncGateState
 import com.prolocity.patchtracker.data.SyncPayload
 import com.prolocity.patchtracker.data.SyncResult
 import com.prolocity.patchtracker.data.buildSessionBackupData
@@ -75,6 +78,7 @@ fun SessionDetailScreen(
     var showMustFinalizeDialog by remember { mutableStateOf(false) }
     var showExportBlockedDialog by remember { mutableStateOf(false) }
     var showDivisionWarning by remember { mutableStateOf(false) }
+    var uploadedBefore by remember { mutableStateOf(false) }
 
     // Exporting carries this session's still-owed patches into the current session. That needs a
     // *different* current session to move them into — if this session is itself the current one (or
@@ -84,6 +88,9 @@ fun SessionDetailScreen(
     LaunchedEffect(sessionId) {
         session = viewModel.getSession(sessionId)
         pendingUpload = withContext(Dispatchers.IO) { PendingSync.has(context, sessionId) }
+        uploadedBefore = withContext(Dispatchers.IO) {
+            SessionSyncState.hasUploaded(context, sessionId)
+        }
     }
 
     val sessionLines = remember(patchAwards, sessionId) {
@@ -224,58 +231,118 @@ fun SessionDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Export Backup") }
 
-            if (current.isFinalized) {
-                val syncConfigured =
-                    settings.syncEndpointUrl.isNotBlank() && settings.syncToken.isNotBlank()
-                // Checked here, not left to the server: a bad name, number or division rejects the
-                // whole upload, so the rep should hear about it before pressing Sync.
-                val playerNumberProblem =
-                    SyncPayload.playerNumberProblem(settings.syncReporterPlayerNumber)
-                val reporterNameProblem = SyncPayload.reporterNameProblem(settings.syncReporterName)
-                val divisionsProblem =
-                    SyncPayload.divisionsProblem(settings.syncReporterDivisions)
+            // The League Report section shows for an open session too: the rep sends the awards
+            // logged so far without exporting, and a final export still sends the final copy after.
+            val syncConfigured =
+                settings.syncEndpointUrl.isNotBlank() && settings.syncToken.isNotBlank()
+            // Checked here, not left to the server: a bad name, number or division rejects the
+            // whole upload, so the rep should hear about it before pressing Sync.
+            val playerNumberProblem =
+                SyncPayload.playerNumberProblem(settings.syncReporterPlayerNumber)
+            val reporterNameProblem = SyncPayload.reporterNameProblem(settings.syncReporterName)
+            val divisionsProblem =
+                SyncPayload.divisionsProblem(settings.syncReporterDivisions)
+            val syncGate = SyncGate.of(
+                finalized = current.isFinalized,
+                lineCount = sessionLines.size,
+                uploadedBefore = uploadedBefore,
+                hasPendingUpload = pendingUpload
+            )
+            if (syncGate != SyncGateState.HIDDEN) {
                 OutlinedButton(
                     onClick = {
                         coroutineScope.launch {
                             syncing = true
                             syncMessage = null
-                            val payload = withContext(Dispatchers.IO) {
-                                PendingSync.load(context, sessionId)
-                            }
-                            if (payload == null) {
-                                syncMessage = "Nothing left to upload for this session."
-                                syncing = false
-                                return@launch
-                            }
-                            val result = SyncClient(settings.syncEndpointUrl)
-                                .upload(payload, settings.syncToken)
-                            syncMessage = when (result) {
-                                is SyncResult.Uploaded -> {
-                                    withContext(Dispatchers.IO) {
-                                        PendingSync.clear(context, sessionId)
-                                    }
-                                    pendingUpload = false
-                                    buildString {
-                                        append(
-                                            if (result.lineCount == 1) "Uploaded 1 patch line."
-                                            else "Uploaded ${result.lineCount} patch lines."
-                                        )
-                                        if (result.unpriced.isNotEmpty()) {
-                                            append(" No price set yet for: ")
-                                            append(result.unpriced.joinToString(", "))
-                                            append('.')
+                            val endpoint = settings.syncEndpointUrl
+                            if (!current.isFinalized) {
+                                // Built from the live awards at the tap: nothing has been deleted,
+                                // so a retry rebuilds and a later tap includes what was added.
+                                val syncId = viewModel.getOrCreateSyncId(sessionId)
+                                val lines = viewModel.getSessionAwardLines(sessionId)
+                                if (syncId == null || lines.isEmpty()) {
+                                    syncMessage = "Nothing to upload for this session yet."
+                                    syncing = false
+                                    return@launch
+                                }
+                                val payload = SyncPayload.build(
+                                    session = current,
+                                    lines = lines,
+                                    syncId = syncId,
+                                    appVersionName = BuildConfig.VERSION_NAME,
+                                    appVersionCode = BuildConfig.VERSION_CODE,
+                                    reporterName = settings.syncReporterName,
+                                    reporterPlayerNumber = settings.syncReporterPlayerNumber,
+                                    reporterDivisions = settings.syncReporterDivisions
+                                )
+                                syncMessage = when (
+                                    val result = SyncClient(endpoint)
+                                        .upload(payload, settings.syncToken)
+                                ) {
+                                    is SyncResult.Uploaded -> {
+                                        // Only now does this session count as synced, so a failed
+                                        // first attempt can never clear rows the sheet never held.
+                                        withContext(Dispatchers.IO) {
+                                            SessionSyncState.markUploaded(context, sessionId)
+                                        }
+                                        uploadedBefore = true
+                                        buildString {
+                                            append(
+                                                if (result.lineCount == 1) "Uploaded 1 patch line so far."
+                                                else "Uploaded ${result.lineCount} patch lines so far."
+                                            )
+                                            if (result.unpriced.isNotEmpty()) {
+                                                append(" No price set yet for: ")
+                                                append(result.unpriced.joinToString(", "))
+                                                append('.')
+                                            }
                                         }
                                     }
+                                    is SyncResult.Rejected ->
+                                        "The league report rejected this upload (${result.error})."
+                                    is SyncResult.Unreachable ->
+                                        "Couldn't reach the league report: ${result.message}"
                                 }
-                                is SyncResult.Rejected ->
-                                    "The league report rejected this upload (${result.error})."
-                                is SyncResult.Unreachable ->
-                                    "Couldn't reach the league report: ${result.message}"
+                            } else {
+                                val payload = withContext(Dispatchers.IO) {
+                                    PendingSync.load(context, sessionId)
+                                }
+                                if (payload == null) {
+                                    syncMessage = "Nothing left to upload for this session."
+                                    syncing = false
+                                    return@launch
+                                }
+                                syncMessage = when (
+                                    val result = SyncClient(endpoint)
+                                        .upload(payload, settings.syncToken)
+                                ) {
+                                    is SyncResult.Uploaded -> {
+                                        withContext(Dispatchers.IO) {
+                                            PendingSync.clear(context, sessionId)
+                                        }
+                                        pendingUpload = false
+                                        buildString {
+                                            append(
+                                                if (result.lineCount == 1) "Uploaded 1 patch line."
+                                                else "Uploaded ${result.lineCount} patch lines."
+                                            )
+                                            if (result.unpriced.isNotEmpty()) {
+                                                append(" No price set yet for: ")
+                                                append(result.unpriced.joinToString(", "))
+                                                append('.')
+                                            }
+                                        }
+                                    }
+                                    is SyncResult.Rejected ->
+                                        "The league report rejected this upload (${result.error})."
+                                    is SyncResult.Unreachable ->
+                                        "Couldn't reach the league report: ${result.message}"
+                                }
                             }
                             syncing = false
                         }
                     },
-                    enabled = pendingUpload && !syncing && syncConfigured &&
+                    enabled = syncGate == SyncGateState.READY && !syncing && syncConfigured &&
                         reporterNameProblem == null && playerNumberProblem == null &&
                         divisionsProblem == null,
                     modifier = Modifier.fillMaxWidth()
@@ -283,7 +350,7 @@ fun SessionDetailScreen(
                     Text(
                         when {
                             syncing -> "Uploading…"
-                            pendingUpload -> "Sync now"
+                            syncGate == SyncGateState.READY -> "Sync now"
                             else -> "Nothing to sync"
                         }
                     )
@@ -292,6 +359,11 @@ fun SessionDetailScreen(
                     text = when {
                         !syncConfigured ->
                             "Add the league's report URL and your token in Settings first."
+                        !current.isFinalized ->
+                            "Sends this session's patch lines as they stand now. Syncing doesn't " +
+                                "finalize anything — exporting still locks the session and sends " +
+                                "the final copy. Safe to retry: a repeat replaces this session's " +
+                                "rows instead of adding a second copy."
                         pendingUpload ->
                             "Sends this session's patch lines to the league report. Safe to retry — " +
                                 "a repeat replaces this session instead of adding a second copy."
@@ -377,6 +449,7 @@ fun SessionDetailScreen(
             onConfirm = {
                 session?.let { viewModel.deleteSession(it) }
                 PendingSync.clear(context, sessionId)
+                SessionSyncState.clear(context, sessionId)
                 pendingUpload = false
                 showDeleteDialog = false
                 onBack()
