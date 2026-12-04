@@ -18,7 +18,7 @@ owner's to confirm.
 
 **In scope**
 
-- An **ingest endpoint** that accepts a finalized session from **each rep's** phone into one shared league spreadsheet.
+- An **ingest endpoint** that accepts a finalized session from **each rep's** phone into one shared league spreadsheet. *(Superseded 2026-12-04: a session may be uploaded before it is finalized, so the report shows a running count — see `docs/superpowers/specs/2026-12-04-sync-before-finalize-design.md`, which also adds a pull for restore, `…-restore-from-league-report-design.md`.)*
 - A **store** that survives independent of any one device (the app's local SQLite stays the
   source of truth for data entry).
 - **Owner-only reports**: patch counts by type/division/team/session/date, and their cost.
@@ -108,7 +108,7 @@ pipeline.
 | Android | Real `MIGRATION_13_14`. **Blocked on removing `fallbackToDestructiveMigration()`** — one migration mistake would otherwise erase the league's award history. |
 | Android | `SyncClient` on `Dispatchers.IO` using `HttpURLConnection` (avoids adding OkHttp/Retrofit). Retry on app launch + a manual "Sync now" action; no WorkManager dependency in v1. |
 | iOS | `URLSession` data task; endpoint in `@AppStorage`, **token in the Keychain** (not `UserDefaults`). Retry on launch + "Sync now". |
-| Both | Upload is triggered **after** finalize succeeds, and its failure never blocks or reverts finalize. |
+| Both | Upload is triggered **after** finalize succeeds, and its failure never blocks or reverts finalize. *(Superseded 2026-12-04: the upload is still the rep's explicit tap, but it may happen during the session as well, and export still prepares the final one — `docs/superpowers/specs/2026-12-04-sync-before-finalize-design.md`.)* |
 
 ---
 

@@ -308,9 +308,10 @@ the next session first — otherwise the owed patches would have nowhere to go.
 
 ### Syncing to the league report
 
-If the league owner has set up the online report and given this phone a token, a
-**finalized** session's screen shows a **Sync now** button — the same on Android
-and on iPhone/iPad.
+If the league owner has set up the online report and given this phone a token,
+**any** session's screen shows a **Sync now** button — the same on Android and on
+iPhone/iPad — so you can keep the league up to date during the night, without
+finishing the session first.
 
 - **Exporting prepares the upload.** Exporting a session also gets its upload
   ready, so you can export now and sync later. The prepared upload waits on the
@@ -346,10 +347,44 @@ and on iPhone/iPad.
 - **Afterwards** it tells you how many patch lines went up, and names any patch
   the league hasn't priced yet — that's the owner's to-do list, not a problem on
   the phone.
+- **Syncing never finishes the session.** A tap during league night sends the
+  patches logged so far, and every later tap replaces those rows with the newer
+  count. Exporting is still what locks the session, and the export's final upload
+  replaces the night's rows with the complete session. The league report shows a
+  running count, so a night's total can still change until the session is
+  exported.
+- **Voids and division fixes belong to the final upload.** A re-sync renumbers the
+  lines, so a `rowKey` copied from an unfinished session can point at a different
+  line later; add voids and fixes after that session's final upload.
+- **An empty session has nothing to send.** The button appears once at least one
+  patch has been logged, or once that session has been synced before (which is
+  how a rep who removed every patch clears its rows).
+- **Nothing is ever uploaded on its own.** It is always a tap, never a background
+  job or an upload triggered by an edit. If the report URL and token aren't set,
+  everything stays on the device.
 
-Only finalized sessions can be synced: a session still being worked on isn't
-finished, and syncing it repeatedly would keep replacing what was already sent.
-If the report URL and token aren't set, everything stays on the device.
+### Restoring after losing the phone
+
+The league's sheet keeps what each phone has sent, so a replacement phone can
+pull it back:
+
+- **Restore from the league report** in Settings (Android) or under League
+  Reporting (the gear on the iPhone/iPad Sessions tab). It brings back every
+  session that phone sent, with its awards and patch lines; the newest becomes
+  the current session unless one already is.
+- **Only what was last synced comes back.** Patches logged after the last tap of
+  Sync are gone with the phone. Player names, award photos and prices were never
+  uploaded, so those are yours to redo — each player comes back as their roster
+  number, ready to rename.
+- **It only adds.** A session already on the phone is left exactly as it is, so
+  running a restore twice adds nothing.
+- **A session you deleted comes back.** Deleting removes the phone's copy only;
+  the league's Report still counts that session, so a restore returns it.
+- **Your name, number and divisions come back too**, filling only the fields you
+  haven't typed on the new phone.
+- **The owner must reissue your token** for that same rep (`reissueRepToken`);
+  a brand-new rep token would find none of your old rows, and the restore would
+  have nothing to add.
 
 ---
 

@@ -196,6 +196,8 @@ One token per rep. This is the single most important habit in the whole setup.
 
 Repeat this step once per rep. You can identify each row in `Devices` by its `reporterId`; nothing in the sheet reveals a token.
 
+**If a rep loses their phone**, run **`reissueRepToken('rep-…')`** for that same rep instead: it mints a fresh token that keeps their `reporterId`, so their rows, their tab and a **restore** (Step 12) stay theirs, and the old token stops working. `addRep('Name')` would make a **new** rep that sees none of the old rows.
+
 ## Step 7 — Share the token and the sheet with that rep
 
 Give the rep **exactly this**, and nothing else is needed to report:
@@ -232,13 +234,13 @@ Fill in:
 | **This device's token** | That rep's token from Step 6 | One per phone — never shared |
 | **Your player number** | Their 5-digit roster number | Exactly 5 digits, or blank |
 | **Your name on the report** | The human's name | 40 characters or fewer (or blank) |
-| **Your division** | Their division | Exactly 3 digits, or blank |
+| **Your divisions** | The divisions they report for | Up to 10 codes, separated by commas; each exactly 3 digits (or blank) |
 
-All three identity fields are optional; blank keeps the old behaviour exactly. The number and division fields accept **only digits** as they are typed, so most typos cannot be entered at all.
+All three identity fields are optional; blank keeps the old behaviour exactly. The number and division fields accept **only digits** (and the commas between codes) as they are typed, so most typos cannot be entered at all.
 
 Why bother: the token decides whose rows an upload is, and it always wins. The name, number and division are how the **sheet labels that rep's own tab** (like `Dana (#12345) · 012`) and how an award logged without a division lands in the right place. The player number is the tie-breaker that keeps two reps with the same name apart.
 
-**What the guardrails look like on the phone:** a finalized session's screen shows a line like **`Reporting as Dana (#12345) · 012`** before anything is sent. If the name is over 40 characters, the number is not 5 digits, or the division is not 3, the screen prints a **red reason** naming the bad field and **disables Sync now** — because the league report rejects the **entire upload** over any of them, and it is better to say so where the rep can fix it than to let a typo quietly cost the session's upload. Correct the field in date and the red reason disappears and Sync comes back.
+**What the guardrails look like on the phone:** a session's screen shows a line like **`Reporting as Dana (#12345) · 012, 034`** before anything is sent. If the name is over 40 characters, the number is not 5 digits, a division is not 3 digits, or more than 10 are listed, the screen prints a **red reason** naming the bad field and **disables Sync now** — because the league report rejects the **entire upload** over any of them, and it is better to say so where the rep can fix it than to let a typo quietly cost the session's upload. Correct the field in date and the red reason disappears and Sync comes back.
 
 Also set the phone up to keep the data local until the rep actually syncs: with the URL and token blank, everything stays on the device and nothing is ever uploaded.
 
@@ -256,8 +258,9 @@ This is what you show the rep once; everything after is habit.
    - Start the **next** session when play moves on (or set another session as current).
    - Then **export the old session**. Exporting writes its backup **and finalizes it**: its awarded patches are cleared from the live data (the `.zip` backup keeps the full record), and its **still-owed patches carry into the current session**, dated the day they were earned. That is why the next session has to exist first — if you try to export the session that is still current, the app stops you and says so.
    - Exporting also **prepares the upload**, so you can export now and sync later; the waiting upload survives closing the app.
-6. **Send it.** Open the now-finalized session → **Sync now**. (Only finalized sessions can be synced; a session still being worked on has nothing waiting.) The screen tells you how many patch lines went up, and names any patch the league has not priced yet — that is **your** to-do list on the sheet, not a problem on the phone.
-   - **Safe to retry:** syncing the same session again replaces its rows instead of adding a second copy. If it fails, the reason is shown (no connection, wrong URL, or the report refusing it) and the upload stays waiting; nothing is lost.
+6. **Send it whenever you like — the night does not have to be over.** Any session's screen has **Sync now**, finalized or not. Tapping it during the night sends the patches logged so far, so the league operator's Report is current; every later tap replaces those rows with the newer count, and the export's final upload replaces them with the complete session. Syncing never finishes or locks a session — only exporting does.
+   - The screen tells you how many patch lines went up, and names any patch the league has not priced yet — that is **your** to-do list on the sheet, not a problem on the phone.
+   - **Safe to retry:** syncing the same session again replaces its rows instead of adding a second copy. If it fails, the reason is shown (no connection, wrong URL, or the report refusing it) and the upload stays waiting; nothing is lost. Nothing is ever uploaded on its own: it is always a tap.
 7. **What actually goes up:** player numbers, divisions, dates earned, patch names, each patch's status (awarded / owed / raffle), and the rep's own name and division. **Never:** player names, phone numbers, emails, photos, or prices.
 
 ## Step 11 — What you do on the sheet
@@ -270,6 +273,8 @@ The sheet is the league report, the price book and the audit trail. Four habits:
 
 **3. Read the Report.** `Report` tab, rewritten on every upload and every refresh — **don't hand-edit it**. It totals the patches actually **issued**: awarded at the time, or a still-owed patch since marked fulfilled. It deliberately **excludes**: raffle-opted lines (no patch taken, no cost), still-owed lines (a liability, not spend), lines voided in `Voids`, and unpriced lines (counted in **Unpriced** instead). There is a per-session **By session** block below the detail.
 
+**Voids and division fixes are for the final upload.** Each line's `rowKey` is built from its position in that session's upload, and a re-sync renumbers the lines, so a `rowKey` you copied while the session was still unfinished can point at a different line — or at nothing — after the rep's next tap. Sync during the night is for the running count; add `Voids` and `DivisionFixes` rows after that session's **final** upload.
+
 **4. Watch the Duplicates tab.** After each refresh it lists every line that shares a session, player number, patch type, division and date with a line from a **different** rep — a likely double entry. To resolve one: keep the line you trust, copy the **other** line's `rowKey` into `Voids` (with a date, your name, and a note), then refresh. The pair disappears from `Duplicates` and the voided line drops out of the cost total. Nothing is merged automatically — two genuine breaks by one player in one session look exactly like a double entry, so it stays your decision. Raffle lines, already-voided lines and repeats **within one rep** are deliberately not flagged.
 
 Per-rep tabs: `Dana (#12345) · 012` — one tab per rep and division, created on that rep's first upload, and removed on refresh if they have nothing left to show. **Counts only — no cost**, so a tab can be handed around. Same display name for two reps is split by reporter id rather than sharing a tab.
@@ -280,7 +285,8 @@ Other tabs you will rarely touch: `SessionMap` (`rawName` → `canonicalName`, s
 
 - **Rep leaves the league:** run `revokeRep('rep-1a2b3c4d')` from the script editor (that is their `reporterId` from `Devices`). Their existing rows stay in `Sessions` and `Lines`; future uploads from that token get `{"ok":false,"error":"unknown_token"}` and write nothing.
 - **Lost or leaked token:** mint a fresh one (Step 6) and give it to the rep. The old one keeps working until you revoke it, so revoke it in the same sitting — `revokeRep('rep-…')`.
-- **Rep changed phone:** mint a new token rather than copying the old one off the old phone; revoke the old token.
+- **Rep lost their phone (or replaced it):** run **`reissueRepToken('rep-…')`** for that same rep and give them the new token. Their rows, their tab and a restore stay theirs; the old token stops working at once. Then on the new phone, **Restore from the league report** (Android Settings → League Reporting; iPhone/iPad the gear on the Sessions tab) brings back every session that phone last uploaded, with its awards and patch lines — only what was **last synced**, so patches logged after that tap are gone with the phone, and player names, photos and prices (never uploaded) are the rep's to redo. It only **adds**: a session already on the phone is left alone, running it twice adds nothing, and a session the rep deleted comes back (the delete was local; your Report still counts it). It fills their name, number and divisions only into the fields they have not typed on the new phone.
+- **Rep changed phone voluntarily:** the same `reissueRepToken` plus a restore, if they want the old history back on the new phone; revoke the old token either way.
 - **Two reps were given one token:** their uploads are already mixed under one `reporterId` and cannot be separated after the fact. Mint a separate token for each (Step 6), and from then on they are separate. This is the reason for the one-token-per-rep rule.
 
 ## Step 13 — Troubleshooting
@@ -294,6 +300,8 @@ Other tabs you will rarely touch: `SessionMap` (`rawName` → `canonicalName`, s
 | Phone says `payload_too_large` or `busy` | The upload is over 200 KB or two uploads collided | `busy` is safe to retry — tap **Sync now** again. `payload_too_large` should be impossible from the app; tell me if you see it |
 | Report has blanks and a high `Unpriced` count | Those patches have no price | Fill in `Prices`, then **Patch Tracker → Refresh reports** |
 | Report numbers are stale | It only recomputes on upload or refresh | **Patch Tracker → Refresh reports** |
+| Phone says the report is older than this app | The deployment predates the pull/`action` field | **Deploy → Manage deployments → Edit → Version: New version → Deploy**, then pull again |
+| Restore says "nothing to restore" | The token is a **new** rep's (from `addRep`), so it has no rows, or that rep has never uploaded | Run `reissueRepToken('rep-…')` for that same rep and restore with the new token |
 | A rep's tab is missing | It is created on that rep's first upload, and removed on refresh when it has nothing left to show | Check their upload succeeded (`Devices.lastUploadAt`); if it did and the tab is gone, every line in it is voided or raffled |
 | Reps can see each other's tabs | You shared the whole spreadsheet — permissions are per file | Un-share the file; send them only their token and URL. Move the Report to a second spreadsheet if spend must stay private |
 | Re-ran `initSheet` and the sheet looks mixed up | It rewrites headers | Reset the sheet layout rather than mixing old and new; nothing was deleted |

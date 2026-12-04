@@ -3,9 +3,10 @@
 The ingest + reporting half of [`WEB_REPORTING_PLAN.md`](../../WEB_REPORTING_PLAN.md), working
 end-to-end from a phone before any app-side sync code exists.
 
-**What this does:** receives a finalized session as JSON, merges it into one spreadsheet
-idempotently, and keeps a **Report** tab totalling patches issued and their cost by session and
-patch type.
+**What this does:** receives a session as JSON — while it is still being worked on, or once it
+is finalized — merges it into one spreadsheet idempotently, keeps a **Report** tab totalling
+patches issued and their cost by session and patch type, and hands a rep's rows back so a
+replacement phone can restore them.
 
 **What this does not do (yet):** talk to the apps. There is no `SyncClient` on either platform
 yet — the upload is tested from the phone's browser.
@@ -58,6 +59,38 @@ Hard platform limits, not choices. Read them before changing the contract.
 **Idempotency check:** tap Send again without changing anything. `Sessions` should still hold one
 row for that `syncId` and `Lines` the same four — a resend replaces that rep's rows rather than
 appending. Change the `syncId` and you get a second upload, as you should.
+
+**A session need not be finalized to be uploaded.** A rep can tap **Sync now** during league
+night, and each tap replaces that session's rows with the count so far; exporting the session and
+syncing again replaces them with the final copy. There is nothing on the sheet that marks a row
+as "in progress" — `Sessions.uploadedAt` shows when it last arrived, and the final upload is
+the last one before the session is locked.
+
+## Pull a rep's rows back
+
+One `POST` with `"action": "pull"` returns that token's `Sessions` and `Lines` rows and changes
+nothing. It is how a replacement phone restores what was last uploaded:
+
+```bash
+curl -sS -L -X POST "$EXEC_URL" -H 'Content-Type: application/json' \
+  --data '{"schema":1,"token":"YOUR_TOKEN","action":"pull"}'
+```
+
+```json
+{"ok":true,"schema":1,"reporterId":"rep-…","reporterName":"Dana","reporterPlayerNumber":"12345",
+ "reporterDivisions":["012","034"],
+ "sessions":[{"syncId":"…","name":"Summer 2026","createdDate":"2026-05-01",
+              "exportedAt":"2026-07-20","uploadedAt":"2026-07-20T18:04:11.000Z","lineCount":4}],
+ "lines":[{"syncId":"…","playerNumber":"12345","division":"012","dateEarned":"2026-06-02",
+           "patchName":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,
+           "optedForRaffle":false}]}
+```
+
+A bad or revoked token is still `unknown_token`. `reporterDivisions` is the list the rep's phone
+declared, as stored on their `Devices` row. The rows come back **as they were written**: a
+`DivisionFixes` or `Voids` row the owner added afterwards shows up on that rep's next upload,
+not on this pull. An older deployment ignores `action`, reads the request as an upload and
+answers `missing_syncId`, which the phones report as "the report is older than this app".
 
 The test page is pre-filled from `FIXTURE_JSON` in `Code.gs` — the single copy of the fixture, so
 it can't drift from the tests. From a computer, the same body posts with:
