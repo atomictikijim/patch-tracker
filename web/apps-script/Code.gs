@@ -9,7 +9,7 @@
  * Deploy as: Execute as = Me, Who has access = Anyone. The device token is the only gate.
  *
  * Identity: the token decides *which* rep's data this is (its `Devices` row), and the phone may
- * declare who is reporting in an optional `reporter: {name, playerNumber, division}` block. A
+ * declare who is reporting in an optional `reporter: {name, playerNumber, divisions}` block. A
  * non-blank name is adopted onto that token's `Devices` row, so the per-rep tabs read "Dana · 012"
  * without the owner having to rename anything; the rep's 5-digit roster number (they are players
  * too, and it is unique league-wide) is stored alongside the name and shown in the tab's heading
@@ -63,6 +63,9 @@ var LIMITS = {
 
 var PLAYER_NUMBER_LENGTH = 5;
 var DIVISION_LENGTH = 3;
+// A rep can cover several divisions (the owner's case is five), but this is a short list of codes,
+// not a place to paste a roster: every entry is validated and the list is capped at this many.
+var MAX_REPORTER_DIVISIONS = 10;
 var SUPPORTED_SCHEMA = 1;
 // A rep's display name is a sheet tab name and a report label, not data: long enough for a real
 // name, short enough that the tab name stays readable.
@@ -260,10 +263,10 @@ function handleUpload_(e) {
   if (reporterName.length > REPORTER_NAME_MAX) {
     return json_({ ok: false, error: 'invalid_reporter_name', max: REPORTER_NAME_MAX });
   }
-  var reporterDivision = String(reporter.division == null ? '' : reporter.division).trim();
-  if (reporterDivision !== '' && !digits_(reporterDivision, DIVISION_LENGTH)) {
-    return json_({ ok: false, error: 'invalid_division', field: 'reporter.division' });
-  }
+  // Several divisions, or the single legacy `division` older builds send. A bad entry rejects the
+  // whole upload, exactly as a single bad division always has.
+  var declared = declaredDivisions_(reporter);
+  if (declared.error) return json_(declared.error);
   // The rep is a roster player, so their number identifies them positively: a display name can be
   // typed differently on two phones, a league player number cannot.
   var reporterPlayerNumber = String(
@@ -312,9 +315,9 @@ function handleUpload_(e) {
     if (division !== '' && !digits_(division, DIVISION_LENGTH)) {
       return json_({ ok: false, error: 'invalid_division', awardIndex: i });
     }
-    // An award logged without a division inherits the rep's own, so its line still lands on that
-    // rep's "… · 012" tab instead of a division-less one.
-    if (division === '') division = reporterDivision;
+    // An award logged without a division inherits the rep's only when that is unambiguous: one
+    // declared division fills it, several leave it blank ("no division") rather than guessing.
+    if (division === '' && declared.divisions.length === 1) division = declared.divisions[0];
 
     var dateEarned = dateOrNull_(award.dateEarned);
     if (!dateEarned) {
@@ -390,6 +393,7 @@ function handleUpload_(e) {
     reporterId: device.reporterId,
     reporterName: device.reporterName,
     reporterPlayerNumber: device.playerNumber,
+    reporterDivisions: declared.divisions,
     sessionKey: sessionKey,
     lines: lineRows.length,
     skippedAwards: skippedAwards,
@@ -1051,6 +1055,49 @@ function normalizeName_(value) {
 function digits_(value, length) {
   var s = String(value == null ? '' : value).replace(/\s+/g, '');
   return new RegExp('^\\d{' + length + '}$').test(s) ? s : null;
+}
+
+/** The rejection for a declared division the endpoint cannot accept (the whole upload is refused). */
+function invalidDivisions_() {
+  return { ok: false, error: 'invalid_division', field: 'reporter.divisions' };
+}
+
+/**
+ * The `reporter` block's declared divisions: `divisions` when the phone sends it, otherwise the
+ * legacy `division` string as a one-item list (blank meaning none). An empty array and an absent
+ * field both mean "no declared divisions".
+ * @return {{divisions: string[], error: Object}} codes in entered order with duplicates collapsed,
+ *     or the rejection to return: a bad entry refuses the whole upload, and so does an eleventh.
+ */
+function declaredDivisions_(reporter) {
+  var list = [];
+
+  if (reporter.divisions === null || reporter.divisions === undefined) {
+    var legacy = String(reporter.division == null ? '' : reporter.division).trim();
+    if (legacy === '') return { divisions: list, error: null };
+    var code = digits_(legacy, DIVISION_LENGTH);
+    if (!code) return { divisions: [], error: invalidDivisions_() };
+    return { divisions: [code], error: null };
+  }
+
+  if (Object.prototype.toString.call(reporter.divisions) !== '[object Array]') {
+    return { divisions: [], error: invalidDivisions_() };
+  }
+
+  for (var i = 0; i < reporter.divisions.length; i++) {
+    var value = digits_(reporter.divisions[i], DIVISION_LENGTH);
+    if (!value) return { divisions: [], error: invalidDivisions_() };
+    if (list.indexOf(value) === -1) list.push(value);
+  }
+
+  if (list.length > MAX_REPORTER_DIVISIONS) {
+    return {
+      divisions: [],
+      error: { ok: false, error: 'too_many_divisions', max: MAX_REPORTER_DIVISIONS }
+    };
+  }
+
+  return { divisions: list, error: null };
 }
 
 /** Accepts a strict yyyy-MM-dd calendar day; rejects 2026-02-31 and other rollovers. */

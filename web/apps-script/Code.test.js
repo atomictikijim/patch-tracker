@@ -515,6 +515,100 @@ test('an award with no division inherits the reporter division', () => {
   assert.ok(repTab(fresh.env, 'Dana', '013'), 'the tab is keyed by the rep division');
 });
 
+/** The same payload with every award stripped of its division and a declared list attached. */
+function declared(payload, divisions) {
+  payload.reporter = { name: 'Dana', divisions: divisions };
+  payload.awards.forEach((award) => { award.division = ''; });
+  return payload;
+}
+
+test('several declared divisions leave an award with none blank', () => {
+  const fresh = freshEnv('Dana');
+  const res = post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), ['012', '034']));
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.deepStrictEqual(res.reporterDivisions, ['012', '034'], 'the response echoes the list');
+
+  const lines = rowsOf(fresh.env, 'Lines').slice(1);
+  assert.ok(lines.length > 0, 'precondition: lines were written');
+  assert.ok(
+    lines.every((r) => String(r[4]) === ''),
+    'no division is guessed: ' + JSON.stringify(lines.map((r) => String(r[4])))
+  );
+  assert.ok(repTab(fresh.env, 'Dana', 'no division'), 'they land on the division-less tab');
+});
+
+test('one declared division fills an award with none', () => {
+  const fresh = freshEnv('Dana');
+  const res = post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), [' 013 ']));
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.deepStrictEqual(res.reporterDivisions, ['013']);
+
+  const lines = rowsOf(fresh.env, 'Lines').slice(1);
+  assert.ok(lines.every((r) => String(r[4]) === '013'), 'the only declared division fills the line');
+  assert.ok(repTab(fresh.env, 'Dana', '013'), 'and keys the tab');
+});
+
+test('a declared list collapses duplicates and keeps the entered order', () => {
+  const fresh = freshEnv('Dana');
+  const res = post(
+    fresh.env,
+    declared(fixture(fresh.env, { token: fresh.token }), ['034', '012', '034'])
+  );
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.deepStrictEqual(res.reporterDivisions, ['034', '012']);
+});
+
+test('more than ten declared divisions is rejected before anything is written', () => {
+  const fresh = freshEnv('Dana');
+  const eleven = ['012', '013', '014', '015', '016', '017', '018', '019', '020', '021', '022'];
+  const res = post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), eleven));
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(res.error, 'too_many_divisions');
+  assert.strictEqual(res.max, 10);
+  assert.strictEqual(rowsOf(fresh.env, 'Lines').length, 1, 'a rejected upload writes no lines');
+});
+
+test('ten declared divisions is allowed', () => {
+  const fresh = freshEnv('Dana');
+  const ten = ['012', '013', '014', '015', '016', '017', '018', '019', '020', '021'];
+  const res = post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), ten));
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.strictEqual(res.reporterDivisions.length, 10);
+});
+
+test('an entry that is not three digits rejects the whole upload', () => {
+  const fresh = freshEnv('Dana');
+  const res = post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), ['012', '12']));
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(res.error, 'invalid_division');
+  assert.strictEqual(res.field, 'reporter.divisions');
+  assert.strictEqual(rowsOf(fresh.env, 'Lines').length, 1, 'a rejected upload writes no lines');
+});
+
+test('divisions wins over a legacy division', () => {
+  const fresh = freshEnv('Dana');
+  const payload = declared(fixture(fresh.env, { token: fresh.token }), ['034', '056']);
+  payload.reporter.division = '012'; // an older build still sending the string
+  const res = post(fresh.env, payload);
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.deepStrictEqual(res.reporterDivisions, ['034', '056'], 'the array wins');
+  assert.ok(
+    rowsOf(fresh.env, 'Lines').slice(1).every((r) => String(r[4]) === ''),
+    'and nothing is guessed'
+  );
+});
+
+test('a legacy division alone still fills', () => {
+  const fresh = freshEnv('Dana');
+  const res = post(
+    fresh.env,
+    withoutDivisions(fixture(fresh.env, { token: fresh.token, reporter: { name: 'Dana', division: '013' } }))
+  );
+  assert.strictEqual(res.ok, true, JSON.stringify(res));
+  assert.deepStrictEqual(res.reporterDivisions, ['013']);
+  assert.ok(rowsOf(fresh.env, 'Lines').slice(1).every((r) => String(r[4]) === '013'));
+});
+
 test('a rep is also a player, so their number is stored and shown', () => {
   const fresh = freshEnv('Rep One');
   const res = post(
@@ -572,7 +666,7 @@ test('invalid reporter fields are rejected and write nothing', () => {
   );
   assert.strictEqual(badDivision.ok, false);
   assert.strictEqual(badDivision.error, 'invalid_division');
-  assert.strictEqual(badDivision.field, 'reporter.division');
+  assert.strictEqual(badDivision.field, 'reporter.divisions');
 
   const badNumber = post(
     fresh.env,
