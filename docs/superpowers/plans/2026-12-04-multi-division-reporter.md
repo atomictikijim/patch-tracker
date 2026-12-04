@@ -220,7 +220,7 @@ git commit -m "feat(apps-script): accept up to ten declared reporter divisions"
 - Consumes: the `rowKey` format `reporterId|syncId|lineIndex` already written to `Lines`.
 - Produces: `SHEETS.divisionFixes = 'DivisionFixes'`, `HEADERS.divisionFixes = ['rowKey', 'division', 'fixedAt', 'fixedBy', 'note']`, `ensureDivisionFixesTab_()` (creates the tab and its bold headers when missing), `readDivisionFixes_()` returning `{ fixes: Object<string,string>, ignored: number }`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test('a DivisionFixes row corrects a division-less line, and survives a re-upload', () => {
@@ -262,12 +262,12 @@ test('the DivisionFixes tab is created lazily when an older sheet lacks it', () 
 });
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `node web/apps-script/Code.test.js`
 Expected: FAIL — `ensureDivisionFixesTab_` is not a function, no `DivisionFixes` tab.
 
-- [ ] **Step 3: Implement the tab**
+- [x] **Step 3: Implement the tab**
 
 Add `divisionFixes: 'DivisionFixes'` to `SHEETS`, and `divisionFixes: ['rowKey', 'division', 'fixedAt', 'fixedBy', 'note']` to `HEADERS` (with the same comment style as `voids`). `initSheet` needs no change (it iterates `SHEETS`).
 
@@ -295,12 +295,12 @@ In `refreshReport`, call `ensureDivisionFixesTab_()` and append to the header li
       (fixes.ignored ? ' · ' + fixes.ignored + ' division fix(es) ignored — not 3 digits' : '') +
 ```
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `node web/apps-script/Code.test.js`
 Expected: all PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add web/apps-script/Code.gs web/apps-script/Code.test.js

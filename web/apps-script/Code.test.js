@@ -477,6 +477,49 @@ test('never removes the fixed tabs when cleaning up', () => {
     .forEach((name) => assert.ok(fresh.env.sheets.get(name), 'missing tab ' + name));
 });
 
+// --- DivisionFixes: a division corrected on the sheet ------------------------------------------
+
+test('a DivisionFixes row corrects a division-less line, and survives a re-upload', () => {
+  const fresh = freshEnv('Dana');
+  const payload = declared(fixture(fresh.env, { token: fresh.token }), ['012', '034']);
+  post(fresh.env, payload);
+
+  const line = rowsOf(fresh.env, 'Lines').slice(1).find((r) => String(r[6]) === '8-Ball on the Break');
+  fresh.env.sheets.get('DivisionFixes').appendRow([String(line[11]), '012', '2026-12-04', 'owner', '']);
+
+  post(fresh.env, payload); // the rep's next re-upload of the same syncId
+  const fixed = rowsOf(fresh.env, 'Lines').find((r) => String(r[11]) === String(line[11]));
+  assert.strictEqual(String(fixed[4]), '012', 'the fix is applied on write');
+  assert.ok(repTab(fresh.env, 'Dana', '012'), 'and the per-rep tab reads the corrected division');
+});
+
+test('a bad DivisionFixes row is ignored and counted, never applied', () => {
+  const fresh = freshEnv('Dana');
+  post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), ['012', '034']));
+
+  const line = rowsOf(fresh.env, 'Lines').slice(1)[0];
+  fresh.env.sheets.get('DivisionFixes').appendRow([String(line[11]), '12', '2026-12-04', 'owner', 'typo']);
+
+  fresh.env.refreshReport();
+  const reloaded = rowsOf(fresh.env, 'Lines').find((r) => String(r[11]) === String(line[11]));
+  assert.strictEqual(String(reloaded[4]), '', 'the line is not invented');
+  const header = rowsOf(fresh.env, 'Report')[1][0];
+  assert.ok(
+    String(header).includes('1 division fix(es) ignored'),
+    'the refresh counts it: ' + header
+  );
+});
+
+test('the DivisionFixes tab is created lazily when an older sheet lacks it', () => {
+  const fresh = freshEnv('Dana');
+  fresh.env.sheets.delete('DivisionFixes');
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+
+  const sh = fresh.env.sheets.get('DivisionFixes');
+  assert.ok(sh, 'the tab exists after an upload');
+  assert.deepStrictEqual(sh.rows[0], ['rowKey', 'division', 'fixedAt', 'fixedBy', 'note']);
+});
+
 test('an upload adopts the reporter name the phone declares', () => {
   const fresh = freshEnv('Rep One');
   const res = post(
