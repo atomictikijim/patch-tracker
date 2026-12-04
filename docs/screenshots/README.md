@@ -1,34 +1,33 @@
-# Operator guide screenshots — capture manifest
+# Operator guide screenshots
 
-Real screenshots of the Google Sheets / Apps Script UI, captured in the Local browser tab (signed in to the league Google account), not mock-ups. File names below are the ones `docs/league-operator-setup.md` will embed.
+Real screenshots of the live Google Sheets / Apps Script UI, taken in a signed-in browser on a **scratch** spreadsheet — never on the league's own sheet. PNG, cropped to the browser content area, captured at a 1280×900 viewport.
 
-Crop each image to the browser content area (no desktop chrome), width at least 1200 px, PNG. Where a token is visible on screen, blur it before saving.
+Some things are redacted on purpose: the `initSheet` device token (`11`), the deployment ID and `/exec` URL (`17`, `18`, `19`), and the signed-in address in the Execute-as field (`15`). Do not replace them with real values in a public repo.
 
-| File | Screen to capture | Guide step | Must show |
+| File | Screen | Guide step | What it shows |
 | --- | --- | --- | --- |
-| `01-sheets-new.png` | Blank spreadsheet opened with `sheets.new` | Step 1 | File title **Untitled spreadsheet**, league account avatar top-right |
-| `02-extensions-menu.png` | **Extensions** menu open | Step 2, Part 1 | **Apps Script** item visible (and *Insert*/ *Help* neighbours) |
-| `03-apps-script-editor.png` | Bound script editor, fresh | Step 2, Part 1 | Project name, **Files** list with `Code.gs`, `function myFunction()` |
-| `04-rename-project.png` | Project rename box | Step 2, Part 1 | Name typed, **Rename** button |
-| `05-project-settings.png` | **Project Settings** page | Step 2, Part 2 | Gear icon, **Show `appsscript.json` manifest file in editor** ticked |
-| `06-manifest-in-files.png` | Editor after enabling the manifest | Step 2, Part 2 | `appsscript.json` listed under `Code.gs` |
-| `07-function-dropdown.png` | Function dropdown open | Step 3 | `initSheet` selectable next to **Run** |
-| `08-authorization-required.png` | First-run consent box | Step 3 | **Authorization required** / **Review permissions** |
-| `09-unverified-app.png` | Unverified-app warning | Step 3 | **Advanced** and the **Go to … (unsafe)** link |
-| `10-permissions-allow.png` | Final consent screen | Step 3 | **Allow** (or tick boxes / **Continue** on the newer screen) |
-| `11-execution-log-token.png` | Execution log after `initSheet` | Step 3 | `New rep "Rep One"` and the token line (token blurred) |
-| `12-tabs-after-init.png` | Spreadsheet bottom tab bar | Step 3 | **Devices, Sessions, Lines, Prices, SessionMap, Voids, Report, Duplicates** |
-| `13-devices-tab.png` | **Devices** tab | Step 3 | Header row + `Rep One` row |
-| `14-deploy-menu.png` | **Deploy** menu | Step 4 | **New deployment** and **Manage deployments** |
-| `15-select-type.png` | New deployment, type picker | Step 4 | Gear labelled **Enable deployment types settings** → **Web app** |
-| `16-deployment-fields.png` | Deployment configuration | Step 4 | **Description**, **Execute as: Me**, **Who has access: Anyone** |
-| `17-web-app-url.png` | Deployment success | Step 4 | **Web app URL** ending `/exec` with **Copy** |
-| `18-manage-deployments.png` | **Manage deployments** list | Step 4 update | Active deployment with **pencil (Edit)** |
-| `19-new-version.png` | Edit deployment | Step 4 update | **Version → New version**, then **Deploy** |
-| `20-test-page.png` | `/exec` test page | Step 5 | Token box + **Send test upload** |
-| `21-test-answer.png` | Test answer | Step 5 | `"ok":true` response text |
-| `22-report-tab.png` | **Report** tab | Step 11 | Cost totals, **Unpriced** column, **By session** block |
-| `23-prices-tab.png` | **Prices** tab | Step 11 | `patchName`, `unitCostCents`, `effectiveFrom` rows |
-| `24-duplicates-tab.png` | **Duplicates** tab | Step 11 | A flagged pair with `rowKey` |
-| `25-rep-tab.png` | A per-rep tab | Step 11 | `Dana (#12345) · 012` with counts only |
-| `26-phone-sync-settings.png` | Phone **League Reporting** settings | Step 9 | The five fields (supplied by the operator — needs a device) |
+| `01-sheets-new.png` | Blank spreadsheet opened with `sheets.new` | Step 1 | **Untitled spreadsheet**, the league account's avatar top-right |
+| `02-extensions-menu.png` | **Extensions** menu open | Step 2, Part 1 | **Apps Script** among *Add-ons*, *Macros*, *AppSheet*, *Data Studio* (and a *Claude* add-on) |
+| `03-apps-script-editor.png` | The bound script editor, untouched | Step 2, Part 1 | **Files** list with only `Code.gs`, `function myFunction()`, the function dropdown and **Run** |
+| `04-rename-project.png` | The **Rename Project** dialog | Step 2, Part 1 | **Project title** box filled, **Cancel** / **Rename** buttons |
+| `05-project-settings.png` | **Project Settings** page | Step 2, Part 2 | **Show "appsscript.json" manifest file in editor** ticked, **General settings**, **IDs** |
+| `06-manifest-in-files.png` | Editor after ticking it | Step 2, Part 2 | `appsscript.json` listed above `Code.gs` |
+| `07-function-dropdown.png` | Function dropdown open | Step 3 | `initSheet` among `onOpen`, `addRep`, `revokeRep`, `doPost`, `doGet`, `refreshReport` |
+| `08-authorization-required.png` | First-run consent box | Step 3 | **Authorization required**, *"This app might not work as expected without providing all requested permissions."*, **Cancel** / **Review permissions** |
+| `11-execution-log-token.png` | Execution log after `initSheet` | Step 3 | `Execution started`, `New rep "Rep One" (rep-…)`, the token line (token redacted here), `Execution completed` |
+| `12-tabs-after-init.png` | The tab bar, with **All Sheets** open | Step 3 | Sheet1, Devices, Sessions, Lines, Prices, SessionMap, Voids, Duplicates, Report |
+| `13-devices-tab.png` | The **Devices** tab | Step 3 | Header row `tokenHash | reporterId | reporterName | createdAt | lastUploadAt | revoked` and the `Rep One` row |
+| `14-deploy-menu.png` | The **Deploy** menu | Step 4 | **New deployment**, **Manage deployments**, **Test deployments** |
+| `15-deployment-fields.png` | **New deployment** dialog | Step 4 | **Select type → Web app** (gear: *Enable deployment types*), **Description**, **Execute as: Me**, **Who has access: Anyone** |
+| `17-web-app-url.png` | Deployment success | Step 4 | *Deployment successfully updated.*, **Web app URL** ending `/exec`, **Copy**, **Done** |
+| `18-manage-deployments.png` | **Manage deployments** | Step 4 update | **Active → League report v1**, the **pencil (Edit)**, **Archive deployment**, Version/Description greyed until Edit |
+| `19-new-version.png` | Edit deployment | Step 4 update | **Version → New version**, the same URL, **Deploy** |
+| `20-test-page.png` | The `/exec` test page | Step 5 | The Google banner *"This application was created by a Google Apps Script user"*, the editable JSON body with `"token": "PASTE-YOUR-TOKEN-HERE"`, **Send test upload** |
+
+## Not captured — described in words only
+
+| Screen | Why | What it says |
+| --- | --- | --- |
+| Google account chooser, *"Google hasn't verified this app"*, and the final **Allow** screen | They open in a **separate popup window** that the embedded browser panel cannot address | Choose the league account; on the warning take either **Advanced → Go to … (unsafe) → Allow** or the newer *"You're given access to an app that's currently being tested"* → **Continue**; the last screen ends in **Allow** (or tick boxes then **Continue**) |
+| The test answer after **Send test upload** | The form renders inside Google's sandboxed frame and posts through Google's own redirect, so it can be neither driven nor read from the panel | A block of text like `{"ok":true,…,"lines":4,…}`; `"ok":true` means it worked |
+| `Report`, `Prices`, `Duplicates`, a per-rep tab | They need a real upload from a rep's phone (or the test upload) to have rows worth showing | Counts and totals as described in Step 11 |

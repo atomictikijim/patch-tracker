@@ -12,7 +12,7 @@ Two rules keep the data straight, and everything below follows from them:
 1. **One token per rep, never a shared token.** The token is the only thing that decides *whose* rows an upload is — one rep's upload can never touch another's rows. If two reps share a token, their seasons land in one pile.
 2. **The sheet's permissions are per file, not per tab.** Anyone you share the spreadsheet with can open *every* tab, including the league **Report** with its costs. Keep that in mind in Step 7 — the per-rep tabs deliberately show counts only, with no money, but sharing the file still exposes the Report tab.
 
-> **Which screenshots this guide uses.** Real capture files live in [`screenshots/`](screenshots/), one per screen named in [`screenshots/README.md`](screenshots/README.md). Google changes its menus and buttons from time to time; where a label in this guide and the screen disagree, the screen wins — send me the difference and I will correct the guide.
+> **Which screenshots this guide uses.** Every screenshot here was taken from the live Google Sheets / Apps Script UI in a signed-in browser, on a **scratch** spreadsheet — never on the league's own sheet. [`screenshots/README.md`](screenshots/README.md) says which screen each file is and what was redacted (device tokens, deployment IDs, your account address). Two screens are only described in words: Google's sign-in consent opens in a **separate popup window** that the embedded browser panel cannot capture, and the test answer renders inside Google's sandboxed frame. Google changes its menus and buttons from time to time; where a label in this guide and the screen disagree, the screen wins — send me the difference and I will correct the guide.
 
 ---
 
@@ -41,6 +41,8 @@ You do **not** need a server, a phone, a paid account, or Google Workspace — S
 
 ## Step 1 — Create the Google Sheet
 
+![A blank spreadsheet, opened with sheets.new](screenshots/01-sheets-new.png)
+
 1. Open **Google Chrome** and type `sheets.new` in the address bar, then press Enter. A brand-new, blank spreadsheet opens. (In Drive, **New → Google Sheets** does the same thing; `sheets.new` is just faster.)
 2. Check you're signed in to the league's Google account — the round picture in the top-right corner of the spreadsheet should be it. If it's the wrong account, click that picture and switch before going further.
 3. Click the words **Untitled spreadsheet** in the top-left corner. They turn into a box you can type in.
@@ -59,11 +61,17 @@ The one fiddly part: the script has **two files**, `Code.gs` (the program) and `
 
 ### Part 1 — Replace the starter code with `Code.gs`
 
+![Extensions → Apps Script](screenshots/02-extensions-menu.png)
+
+![The bound script editor before any edits](screenshots/03-apps-script-editor.png)
+
 1. With the spreadsheet open, click **Extensions** in the menu bar across the very top (between *Insert* and *Help*).
 2. Click **Apps Script**. A **new browser tab** opens with a code editor — leave the spreadsheet tab open behind it.
 3. If Google asks you to sign in, use the same league account.
 4. In the new tab, check you're in the right place: a project name at the top-left ("Untitled project"), a narrow **Files** list down the left with `Code.gs`, and a large white code area showing `function myFunction() { … }`. *(A **Gemini** panel may open itself on the right of the editor the first time. Close it with the **×** — this guide never uses it.)*
-5. Click the project name **Untitled project**. A small **Rename project** box opens: type `Patch Tracker — League report` in it and click **Rename**. (Pressing Enter may not rename it — use the button.)
+5. Click the project name **Untitled project**. A **Rename Project** dialog opens with a **Project title** box: type `Patch Tracker — League report` and click **Rename**. (Pressing Enter may not rename it — use the button.)
+
+   ![The Rename Project dialog](screenshots/04-rename-project.png)
 6. Open the league's `Code.gs` on your computer in a plain text editor — **Notepad** on Windows, **TextEdit** on Mac (choose **Format → Make Plain Text** first). Select everything (Ctrl+A on Windows, Cmd+A on Mac) and copy it.
 7. Back in the Apps Script tab: click anywhere in the code area, select all of it (Ctrl+A / Cmd+A), then press **Backspace / Delete**. The area is now empty.
 8. Paste (Ctrl+V / Cmd+V). Chrome may ask **"Allow paste?"** — click **Allow**. The whole script appears.
@@ -71,15 +79,23 @@ The one fiddly part: the script has **two files**, `Code.gs` (the program) and `
 
 ### Part 2 — Add the hidden settings file (`appsscript.json`)
 
+![Project Settings, with the manifest ticked](screenshots/05-project-settings.png)
+
 1. In the Apps Script tab, look at the very left edge: a narrow strip of icons. Click the **gear** — its tooltip says **Project Settings**.
 2. On that page, tick the checkbox **Show `appsscript.json` manifest file in editor**. It's the only thing this step needs.
 3. Click the **`< >` (Editor)** icon in that same left strip to go back to the code.
 4. `appsscript.json` now appears in the **Files** list, under `Code.gs`. Click it — the code area now shows settings instead of code.
+
+   ![appsscript.json in the Files list](screenshots/06-manifest-in-files.png)
 5. Click in the code area, select all (Ctrl+A / Cmd+A), delete, then paste the league's `appsscript.json` the same way you pasted `Code.gs`, and click **Save**.
 6. If `appsscript.json` still isn't in the Files list, the tick didn't stick: go back to Project Settings, tick it again, and refresh the tab (F5 / Cmd+R).
 7. In the pasted file, find the line `"access": "ANYONE_ANONYMOUS"`. It is the line that lets a rep's phone send without a Google sign-in; it must be there.
 
 ## Step 3 — Initialise the sheet
+
+![The function dropdown, with initSheet chosen](screenshots/07-function-dropdown.png)
+
+![Authorization required](screenshots/08-authorization-required.png)
 
 The script can now build every tab and its first token. This runs **once**, by hand from the editor, and Google will ask you to confirm access the first time.
 
@@ -94,8 +110,14 @@ The script can now build every tab and its first token. This runs **once**, by h
 7. If no warning appears and the code starts straight away, the account already trusts it: carry on.
 8. The code runs for a second or two. At the bottom of the tab is the **Execution log** (if you don't see it, click **Execution log** along the bottom edge).
 9. Read it: `New rep "Rep One" (rep-…)`, then **Token (copy now, shown once):** followed by 64 letters and numbers. Select that long string (click just before it, drag to its end) and copy it (Ctrl+C / Cmd+C).
+
+   ![The execution log after initSheet — the token is redacted here](screenshots/11-execution-log-token.png)
 10. Paste it somewhere safe — a password manager, or a note to yourself. That is the **first** token (`Rep One`), not a rep's; you can revoke it later (Step 12).
-11. Switch back to the spreadsheet tab and refresh the page (F5 / Cmd+R). Along the bottom-left the new tabs appear: **Devices, Sessions, Lines, Prices, SessionMap, Voids, Report, Duplicates**. Click **Devices**: it has a header row and one row reading `Rep One`.
+11. Switch back to the spreadsheet tab and refresh the page (F5 / Cmd+R). Along the bottom-left the new tabs appear: **Devices, Sessions, Lines, Prices, SessionMap, Voids, Report, Duplicates** — and a **Patch Tracker** menu appears in the menu bar, right of *Help*. Click **Devices**: it has a header row and one row reading `Rep One`.
+
+    ![The tabs initSheet created (All Sheets)](screenshots/12-tabs-after-init.png)
+
+    ![The Devices tab, with the first token's row](screenshots/13-devices-tab.png)
 12. If the tabs aren't there, the run didn't finish: return to the Apps Script tab, read the Execution log, and run `initSheet` again. Running it twice is safe — it never duplicates the first token.
 
 > **The warning is normal.** The script is yours, but Google has never seen this copy of it, so it asks once. **Cancel** (or **Back to safety**) writes nothing to the sheet — just run it again and approve. Google changes this wording every so often, which is why the two routes above exist. If you use a Google Cloud project in **Testing**, Google may ask again after about a week; approving again is safe and changes nothing in the sheet.
@@ -104,32 +126,44 @@ If the run fails, the log's red line says why — copy that line and send it to 
 
 ## Step 4 — Deploy the web app and copy its `/exec` URL
 
+![The Deploy menu](screenshots/14-deploy-menu.png)
+
+![New deployment: Select type → Web app, and the three fields](screenshots/15-deployment-fields.png)
+
 So far the script only runs by hand. A **deployment** publishes it at a web address a phone can send to. You deploy once, and that address stays the same.
 
 1. In the Apps Script tab, click **Deploy** in the top-right, then **New deployment**.
-2. A window opens with **Select type** at the top-left. Click the **gear** beside it — its menu label is **Enable deployment types settings** — and choose **Web app**.
+2. A window opens with **Select type** at the top-left. Click the **gear** beside it — its tooltip reads **Enable deployment types** — and choose **Web app**. (Once the manifest is in place Google often preselects **Web app** for you.)
 3. Fill in the three fields:
    - **Description** — type `League report v1` (a note to yourself);
    - **Execute as** — choose **Me** (your league account);
    - **Who has access** — choose **Anyone**. This is what lets a phone send without a Google sign-in; the token is what actually keeps it safe.
 4. Click **Deploy**. If asked to review permissions again, repeat **Review permissions → Advanced → Go to … (unsafe) → Allow** (or the newer **Continue** route).
-5. A **Web app URL** appears, ending in **`/exec`**, like `https://script.google.com/macros/s/AKfy…/exec`. Click **Copy** beside it.
+5. A **Web app URL** appears, ending in **`/exec`**, like `https://script.google.com/macros/s/AKfy…/exec` (the dialog also lists that same string as the *Deployment ID*), under **Deployment successfully updated.** Click **Copy** beside the URL.
+
+   ![The Web app URL — the deployment ID is redacted here](screenshots/17-web-app-url.png)
 6. Store it with the token — every rep's phone needs this same URL. Don't put it in a group chat.
 
-> **If you later change `Code.gs`, the live app does not change until you deploy a new version.** Use **Deploy → Manage deployments**, click the **pencil (Edit)** on the active deployment, set **Version** to **New version**, then **Deploy**. The URL stays the same, so no phone needs touching. Do **not** use **New deployment** for an update — that creates a *new* address and every phone would need it.
+> **If you later change `Code.gs`, the live app does not change until you deploy a new version.** Use **Deploy → Manage deployments**, click the **pencil (Edit)** on the active deployment, set **Version** to **New version**, then **Deploy**. The URL stays the same, so no phone needs touching. Do **not** use **New deployment** for an update — that creates a *new* address and every phone would need it. (The Deploy menu also offers **Test deployments** — that is a short-lived test link, not what a rep's phone uses.)
+
+![Manage deployments, with the pencil (Edit)](screenshots/18-manage-deployments.png)
+
+![Edit → Version: New version → Deploy](screenshots/19-new-version.png)
 
 ## Step 5 — Test one upload yourself before any rep is involved
 
 The `/exec` address carries a small test page, so you can prove the whole path from your computer, including what a phone will send. Use the token you copied in Step 3.
 
-1. Open a new browser tab, paste the `/exec` URL into the address bar, and press Enter. A simple page appears, with a token box and a **Send test upload** button.
-2. Paste the token into the token box, replacing `PASTE-YOUR-TOKEN-HERE`.
+1. Open a new browser tab, paste the `/exec` URL into the address bar, and press Enter. A simple page appears: a big editable JSON request body (the same body a phone sends) and a **Send test upload** button. On the first visit Google also shows a banner — *"This application was created by a Google Apps Script user"* — with **Report abuse**, **Learn more** and **Dismiss**; click **Dismiss**.
+2. In that body, find the line `"token": "PASTE-YOUR-TOKEN-HERE"` and replace `PASTE-YOUR-TOKEN-HERE` with the token from Step 3, keeping the quotes. There is no separate token box.
+
+   ![The /exec test page](screenshots/20-test-page.png)
 3. Click **Send test upload**. A block of text appears — the script's answer, like `{"ok":true,…,"lines":4,…}`.
 4. `"ok":true` means it worked. Switch to the spreadsheet: **Sessions** has one new row, **Lines** has four, and **Report** shows totals. (If **Report** looks empty, click **Patch Tracker → Refresh reports**.)
 5. Click **Send test upload** a second time without changing anything. **Sessions** must still show **one** row for that test and **Lines** the same four — a resend replaces that rep's rows instead of doubling them. That is what makes a phone's **Sync now** safe to retry.
 6. Those test rows are ordinary rows for `Rep One`. Leave them, or delete them from **Sessions** and **Lines** before the season starts; **Report** rebuilds on the next upload or refresh.
 
-The page is deliberately plain: one box for the token, one button, and the answer as text. It sends the same body a phone sends, so a success here means a phone's upload will be accepted too. It can't prove the app itself builds that body correctly — that is what the unit tests beside each app are for.
+The page is deliberately plain: one body box, one button, and the answer as text. It sends the same body a phone sends, so a success here means a phone's upload will be accepted too. It can't prove the app itself builds that body correctly — that is what the unit tests beside each app are for.
 
 If the page says **not found** or is blank, the URL is wrong or the deployment isn't live: re-copy it from **Deploy → Manage deployments** and check **Who has access** is **Anyone**. If the answer says `unknown_token`, the token was copied wrong or has been revoked: copy it again from your notes, or mint a new one in the next step.
 
