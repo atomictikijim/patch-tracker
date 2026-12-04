@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.17 · last updated 2026-12-03
+Version 0.1.17 · last updated 2026-12-04
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
@@ -317,18 +317,28 @@ and on iPhone/iPad.
   phone until it succeeds and survives closing the app.
 - **Who is reporting is set once.** The rep fills in **Your player number** (the
   same 5-digit number they have on the roster), **Your name on the report** and
-  **Your division** in Settings (Android) or under League Reporting (the gear on
-  the iPhone/iPad Sessions tab). Each upload then says who it is from, so the
-  league report labels that rep's own tab from it (like `Dana (#12345) · 012`),
-  and a division fills in awards logged without one. The player number is what
-  keeps two reps with the same name apart. Leave the name blank to use the name
-  the league owner set for the phone's token. A session screen shows the identity
-  it is reporting as before you send it, and won't send if the name is over 40
-  characters, the number is not 5 digits, or the division is not 3, saying which
-  one is wrong — because the league report rejects the whole upload over any of
-  them. Number and division take only digits (5 and 3), so most typos can't be typed.
+  **Your divisions** in Settings (Android) or under League Reporting (the gear on
+  the iPhone/iPad Sessions tab — there it is still a single **Your division** until
+  that screen gets the list). On Android the divisions are one comma-separated
+  field, up to 10 codes, so a rep who covers several divisions — the owner's case
+  is five — reports all of them with the one token they already have. Each upload
+  then says who it is from, so the league report labels that rep's own tab from it
+  (like `Dana (#12345) · 012, 034`), and the tab is still one per rep and
+  division. The player number is what keeps two reps with the same name apart.
+  Leave the name blank to use the name the league owner set for the phone's token.
+  A session screen shows the identity it is reporting as before you send it, and
+  won't send if the name is over 40 characters, the number is not 5 digits, a
+  division is not 3 digits, or more than 10 divisions are listed, saying which one
+  is wrong — because the league report rejects the whole upload over any of them.
+  Number and divisions take only digits (5 and 3), so most typos can't be typed.
+- **A division fills in awards logged without one only when there is exactly one.**
+  A rep who declares one division gets today's fallback exactly. A rep who declares
+  several does **not** have their awards guessed into one of them: an award logged
+  with no division stays division-less (on the `… · no division` tab), and exporting
+  warns first, naming those awards, so a division can still be added before the
+  session is locked. The warning never stops the export — **Export anyway** proceeds.
 - **What is sent:** player numbers, divisions, dates earned, patch names, each
-  patch's status (awarded / owed / raffle), and the rep's own name and division.
+  patch's status (awarded / owed / raffle), and the rep's own name and divisions.
   **Not sent:** player names, phone numbers, emails, photos — and never prices.
 - **Safe to retry.** Syncing the same session twice replaces its rows in the
   report instead of adding a second copy, so a retry can't double the totals.
@@ -361,7 +371,9 @@ iPhone/iPad it's on the Sessions tab:
   supplied by the league owner. With both filled in, a finalized session can be
   sent to the league's online report with **Sync now** (see "Syncing to the league
   report" above). The token identifies this phone — one per rep, never a shared
-  one — and is stored only on this device. Leave both blank to keep everything
+  one — and is stored only on this device. Below them, **Your divisions** is a
+  comma-separated list of up to 10 codes (Android), so one token covers every
+  division the rep reports for. Leave the URL and token blank to keep everything
   local: nothing is ever uploaded.
 
 ---

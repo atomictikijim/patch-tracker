@@ -298,6 +298,30 @@ check('a declared reporter relabels that rep\'s own tab', () => {
   assert.strictEqual(String(row[6]), '12345', 'its roster number is recorded too');
 });
 
+check('two declared divisions leave an undivisioned line blank, never guessed', () => {
+  // The checked-in dumps predate the block, so it is merged in here rather than dumped.
+  const merged = Object.assign({}, android, {
+    syncId: '55555555-5555-4555-8555-555555555555',
+    token: danaToken,
+    reporter: { name: 'Dana', playerNumber: '12345', divisions: ['012', '034'] }
+  });
+  merged.awards = merged.awards.map((award) => Object.assign({}, award, { division: '' }));
+
+  const result = post(env, merged);
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  assert.deepStrictEqual(result.reporterDivisions, ['012', '034'], 'the response echoes the list');
+
+  const lines = rowsOf(env, 'Lines').filter((r) => String(r[0]) === merged.syncId);
+  assert.strictEqual(lines.length, 4, 'all four lines of the Android payload were stored');
+  lines.forEach((r) => {
+    assert.strictEqual(String(r[4]), '', 'a division must never be guessed');
+  });
+  assert.ok(
+    repTab(env, 'Dana (#12345)', 'no division'),
+    'they land on the division-less tab'
+  );
+});
+
 // --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;

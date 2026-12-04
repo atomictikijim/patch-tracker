@@ -319,7 +319,7 @@ git commit -m "feat(apps-script): keep a DivisionFixes correction across re-uplo
 - Consumes: `declaredDivisions_`/`DivisionFixes` from Tasks 1–2.
 - Produces: no new functions; `verify-clients.js` gains one check that merges `reporter.divisions` into the checked-in Android fixture.
 
-- [ ] **Step 1: Add the failing check**
+- [x] **Step 1: Add the failing check**
 
 In the reporter section of `verify-clients.js`, after "a payload with no reporter block keeps the token's name":
 
@@ -343,21 +343,21 @@ check('two declared divisions leave an undivisioned line blank, never guessed', 
 });
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `node web/apps-script/verify-clients.js`
 Expected: FAIL with `result.reporterDivisions` undefined.
 
-- [ ] **Step 3: Update the fixture and the docs**
+- [x] **Step 3: Update the fixture and the docs**
 
 `FIXTURE_JSON.reporter` becomes `{ name: '', playerNumber: '', divisions: [] }` with a comment that the tester can add `"012", "034"`. `README.md`: the wire-format block shows `"divisions": ["012", "034"]`, the error table gains `too_many_divisions` (max 10) and rewrites the `invalid_division` row to say `reporter.divisions` (each entry 3 digits), and the tabs table gains `DivisionFixes`. Update the tester page's step 1 copy to mention divisions.
 
-- [ ] **Step 4: Run both checks**
+- [x] **Step 4: Run both checks**
 
 Run: `node web/apps-script/Code.test.js && node web/apps-script/verify-clients.js`
 Expected: both print all-ok summaries and exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add web/apps-script/Code.gs web/apps-script/README.md web/apps-script/verify-clients.js
@@ -374,7 +374,7 @@ git commit -m "docs(apps-script): document reporter divisions and DivisionFixes"
 **Interfaces:**
 - Produces: `var syncReporterDivisions: List<String>` (getter: comma-split, trimmed, blank entries dropped; when empty, the legacy `sync_reporter_division` value read as a one-item list. Setter: `joinToString(",")` under `sync_reporter_divisions`). Removes `syncReporterDivision`.
 
-- [ ] **Step 1: Replace the property**
+- [x] **Step 1: Replace the property**
 
 ```kotlin
     // Divisions this phone reports for, in the order the rep entered them. Stored comma-joined so
@@ -393,12 +393,12 @@ git commit -m "docs(apps-script): document reporter divisions and DivisionFixes"
 
 with `KEY_SYNC_REPORTER_DIVISIONS = "sync_reporter_divisions"` beside the old key (which stays for the legacy read).
 
-- [ ] **Step 2: Compile**
+- [x] **Step 2: Compile**
 
 Run: `./gradlew.bat :app:compileDebugKotlin`
-Expected: two errors in `SettingsDialog.kt`/`SessionDetailScreen.kt` for the removed property (fixed in Task 6) — nothing else.
+Expected: two errors in `SettingsDialog.kt`/`SessionDetailScreen.kt` for the removed property; they are fixed in Task 5's Step 3 (the unit-test task compiles the app too), so the two are committed together.
 
-- [ ] **Step 3: Commit** (with Task 5's edits, since the app does not compile between them)
+- [x] **Step 3: Commit** (with Task 5's edits, since the app does not compile between them)
 
 ---
 
@@ -412,7 +412,7 @@ Expected: two errors in `SettingsDialog.kt`/`SessionDetailScreen.kt` for the rem
 - Consumes: `PatchAwardLineDetails` (`eventId`, `playerName`, `playerNumber`, `division`, `patchName`, `dateEarned`).
 - Produces: `const val MAX_DIVISIONS = 10`; `fun divisionsProblem(divisions: List<String>): String?`; `fun undivisionedAwards(lines: List<PatchAwardLineDetails>): List<String>` (one entry per award with no division, `"<player> · <patch(es)> · <date>"`); `build(..., reporterDivisions: List<String> = emptyList(), ...)` replacing `reporterDivision`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```kotlin
     @Test
@@ -472,21 +472,21 @@ Expected: two errors in `SettingsDialog.kt`/`SessionDetailScreen.kt` for the rem
 
 Update `namesTheReportingRepSoTheirTabCanBeLabelled` and `sendsOnlyTheDivisionWhenNoNameIsSet` to `reporterDivisions = listOf("012")` / `listOf("013")`, and replace `flagsADivisionTheServerWouldReject` with the list test above.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `./gradlew.bat :app:testDebugUnitTest --tests "com.prolocity.patchtracker.data.SyncPayloadTest"`
 Expected: compile error — no `reporterDivisions` parameter, no `divisionsProblem`.
 
-- [ ] **Step 3: Implement in `SyncPayload.kt`**
+- [x] **Step 3: Implement in `SyncPayload.kt`, and update the three call sites** so the app still compiles: `SessionDetailScreen.kt` passes `settings.syncReporterDivisions`, uses `divisionsProblem`, and joins the list in its "Reporting as" line; `SettingsDialog.kt` edits a comma-separated field into `settings.syncReporterDivisions` (its final copy lands in Task 6's device check).
 
 `MAX_DIVISIONS = 10` beside `DIVISION_LENGTH`; `divisionsProblem` beside `divisionProblem` (which it replaces, with the two messages asserted above); `undivisionedAwards` after `reporterNameProblem`; `build` takes `reporterDivisions: List<String> = emptyList()`, and the reporter block (built when name, number or list is non-empty) writes `divisions` when non-empty and `division` + first entry only when `sentDivisions.size == 1`.
 
-- [ ] **Step 4: Run to verify it passes**
+- [x] **Step 4: Run to verify it passes**
 
 Run: `./gradlew.bat :app:testDebugUnitTest --tests "com.prolocity.patchtracker.data.SyncPayloadTest"`
 Expected: PASS, every test in the class.
 
-- [ ] **Step 5: Commit** (with Task 4)
+- [x] **Step 5: Commit** (with Task 4)
 
 ```bash
 git add app/src/main/java/com/prolocity/patchtracker/AppSettings.kt \
@@ -505,15 +505,15 @@ git commit -m "feat(android): send reporter divisions and cap them at ten"
 **Interfaces:**
 - Consumes: `AppSettings.syncReporterDivisions`, `SyncPayload.divisionsProblem`, `SyncPayload.build(reporterDivisions = …)`.
 
-- [ ] **Step 1: Replace the settings field**
+- [x] **Step 1: Replace the settings field** (landed with Task 5 so the app compiles)
 
 One field, `label = { Text("Your divisions") }`, `placeholder = { Text("012, 034") }`, filtering on change with `entered.filter { it.isDigit() || it == ',' || it == ' ' }.take(60)`, then `settings.syncReporterDivisions = cleaned.split(',').map { it.trim() }.filter { it.isNotEmpty() }`. The footer text names the cap and the fallback rule ("Up to 10 … a division here fills in an award logged without one; with several, awards are never guessed").
 
-- [ ] **Step 2: Wire the session screen**
+- [x] **Step 2: Wire the session screen**
 
 `SyncPayload.build(..., reporterDivisions = settings.syncReporterDivisions, …)`; `val divisionsProblem = SyncPayload.divisionsProblem(settings.syncReporterDivisions)`; Sync's `enabled` includes `divisionsProblem == null`; the problems list uses `divisionsProblem`; the "Reporting as" line joins `settings.syncReporterDivisions.joinToString(", ")`.
 
-- [ ] **Step 3: Compile and run the unit tests**
+- [x] **Step 3: Compile and run the unit tests**
 
 Run: `./gradlew.bat :app:compileDebugKotlin && ./gradlew.bat :app:testDebugUnitTest`
 Expected: both succeed.

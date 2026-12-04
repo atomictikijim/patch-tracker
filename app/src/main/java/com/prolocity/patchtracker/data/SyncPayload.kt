@@ -22,9 +22,9 @@ import java.time.LocalDate
  *
  * What IS here about identity: an optional `reporter` block naming the division rep this phone
  * belongs to — their 5-digit roster player number (reps are players, and that number is unique
- * league-wide), the name to label the tab with, and their division. The token still decides which
- * rep's rows these are; all three blank means the block is left out entirely, which older
- * deployments already handle.
+ * league-wide), the name to label the tab with, and the divisions they report for (one token, up
+ * to [MAX_DIVISIONS]). The token still decides which rep's rows these are; all blank means the
+ * block is left out entirely, which older deployments already handle.
  */
 object SyncPayload {
 
@@ -33,8 +33,11 @@ object SyncPayload {
     /** The sheet's `reporter.playerNumber` is exactly this many digits, or blank. */
     const val PLAYER_NUMBER_LENGTH = 5
 
-    /** The sheet's `reporter.division` is exactly this many digits, or blank. */
+    /** Each entry of the sheet's `reporter.divisions` is exactly this many digits. */
     const val DIVISION_LENGTH = 3
+
+    /** The endpoint refuses more declared divisions than this (`too_many_divisions`, `max: 10`). */
+    const val MAX_DIVISIONS = 10
 
     /** The sheet trims `reporter.name` and rejects anything longer than this many characters. */
     const val REPORTER_NAME_MAX_LENGTH = 40
@@ -56,19 +59,39 @@ object SyncPayload {
     }
 
     /**
-     * Why the rep's declared division cannot be sent, or null when it can.
+     * Why the divisions the rep declares cannot be sent, or null when they can.
      *
-     * Same deal as [playerNumberProblem]: `reporter.division` must be 3 digits, and anything else
-     * rejects the entire upload, so it is worth saying here where the rep can still fix it. Blank is
-     * fine — the award lines carry their own divisions and the sheet uses those.
+     * Same deal as [playerNumberProblem]: every entry must be 3 digits and there can be at most
+     * [MAX_DIVISIONS], and anything else rejects the entire upload, so it is worth saying here
+     * where the rep can still fix it. Blank is fine — the award lines carry their own divisions
+     * and the sheet uses those.
      */
-    fun divisionProblem(division: String): String? {
-        val trimmed = division.trim()
-        val looksRight = trimmed.length == DIVISION_LENGTH && trimmed.all { it.isDigit() }
-        if (trimmed.isEmpty() || looksRight) return null
-        return "Your division in Settings must be 3 digits (or blank) — the league report would " +
-            "reject this upload."
+    fun divisionsProblem(divisions: List<String>): String? {
+        val entered = divisions.map { it.trim() }.filter { it.isNotEmpty() }
+        if (entered.any { it.length != DIVISION_LENGTH || it.any { c -> !c.isDigit() } }) {
+            return "Each division in Settings must be 3 digits (or blank) — the league report " +
+                "would reject this upload."
+        }
+        if (entered.size > MAX_DIVISIONS) {
+            return "Up to $MAX_DIVISIONS divisions can be listed in Settings — the league report " +
+                "would reject this upload."
+        }
+        return null
     }
+
+    /**
+     * The awards in this session that carry no division, as the lines a before-export warning
+     * shows: `<player> · <patch(es)> · <date earned>`. Exporting finalizes the session, so this is
+     * the last moment those divisions can be filled in — but it is a warning, never a gate.
+     */
+    fun undivisionedAwards(lines: List<PatchAwardLineDetails>): List<String> =
+        lines.groupBy { it.eventId }.toSortedMap().values
+            .filter { group -> group.first().division.trim().isEmpty() }
+            .map { group ->
+                val first = group.first()
+                "${first.playerName} · ${group.map { it.patchName }.sorted().joinToString(", ")} · " +
+                    first.dateEarned
+            }
 
     /**
      * Why the rep's declared name cannot be sent, or null when it can.
@@ -93,7 +116,7 @@ object SyncPayload {
         appVersionCode: Int,
         reporterName: String = "",
         reporterPlayerNumber: String = "",
-        reporterDivision: String = "",
+        reporterDivisions: List<String> = emptyList(),
         exportedAt: LocalDate = LocalDate.now()
     ): String {
         // One award entry per patch-award event, the same grouping the backup uses. Sorted by event
@@ -133,14 +156,19 @@ object SyncPayload {
             put("appVersionCode", appVersionCode)
             val trimmedName = reporterName.trim()
             val trimmedNumber = reporterPlayerNumber.trim()
-            val trimmedDivision = reporterDivision.trim()
-            if (trimmedName.isNotEmpty() || trimmedNumber.isNotEmpty() || trimmedDivision.isNotEmpty()) {
+            val sentDivisions = reporterDivisions.map { it.trim() }.filter { it.isNotEmpty() }
+            if (trimmedName.isNotEmpty() || trimmedNumber.isNotEmpty() || sentDivisions.isNotEmpty()) {
                 put(
                     "reporter",
                     JSONObject().apply {
                         put("name", trimmedName)
                         put("playerNumber", trimmedNumber)
-                        put("division", trimmedDivision)
+                        if (sentDivisions.isNotEmpty()) {
+                            put("divisions", JSONArray().apply { sentDivisions.forEach { put(it) } })
+                        }
+                        // An older deployment fills a rep's awards from this one field, so it is sent
+                        // only when unambiguous — never alongside two or more declarations.
+                        if (sentDivisions.size == 1) put("division", sentDivisions.first())
                     }
                 )
             }

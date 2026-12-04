@@ -81,6 +81,7 @@ list, not an error.
 | `Prices` | `patchName`, `unitCostCents`, `effectiveFrom`. **Integer cents — 500 means $5.00.** |
 | `SessionMap` | `rawName` → `canonicalName`, so "summer" and "Summer '26" land on one league session. |
 | `Voids` | `rowKey`, `voidedAt`, `voidedBy`, `note`. Excludes a line from cost without deleting it. |
+| `DivisionFixes` | `rowKey`, `division`, `fixedAt`, `fixedBy`, `note`. Corrects the division on one line **without deleting it**, and survives that rep's next re-upload — see *Why `Voids` is a separate tab* below, same reason. |
 | `Report` | **Generated** by `refreshReport()`. Don't hand-edit — it is rewritten on every upload. |
 | `Duplicates` | **Generated.** Same player, patch, division and date reported by two different reps in one session — one row per involved line, with the `rowKey` to void. |
 
@@ -91,20 +92,28 @@ never touch another's rows. The upload may also say who the human is (all fields
 one validated before anything is written):
 
 ```json
-"reporter": { "name": "Dana", "playerNumber": "12345", "division": "012" }
+"reporter": { "name": "Dana", "playerNumber": "12345", "divisions": ["012", "034"] }
 ```
 
 That is what the rep typed into **Your player number**, **Your name on the report** and **Your
-division** on the phone. A non-blank name is written onto that token's **own** `Devices` row, so the
-per-rep tabs below read `Dana · 012` without the owner renaming anything after `addRep('Rep One')`,
-and the response echoes the adopted name as `reporterName`.
+divisions** on the phone: one token for a rep who covers several divisions (up to 10 — an
+eleventh rejects the upload), each entry 3 digits, duplicates collapsed in the order entered. A
+non-blank name is written onto that token's **own** `Devices` row, so the per-rep tabs below read
+`Dana · 012` without the owner renaming anything after `addRep('Rep One')`, and the response echoes
+the adopted name as `reporterName` and the list as `reporterDivisions`.
+
+The older `"division": "012"` string is still accepted as a one-item list, and `divisions` wins
+when both are present; the phone sends `division` only when exactly one is declared, so a build
+talking to an older deployment fills a single-division rep's awards exactly as before.
 
 **Reps are players too**, so `playerNumber` is the identity that actually holds up: it is the same
 unique 5-digit number the roster uses, it is stored in the token's own `Devices` row (`playerNumber`,
 column 7 — added on demand to a sheet that predates it), and it is shown in the tab heading and in
 the Duplicates tab's *Reported by* column: `Dana (#12345) · 012`. Two reps who type the same name
-still land on separate tabs. A declared division is used for any award the app logged without one,
-so the line still lands on that rep's tab instead of a division-less one.
+still land on separate tabs. A declared division fills an award the app logged without one **only
+when exactly one is declared**: with several, the line stays division-less (the `… · no division`
+tab) rather than being guessed into one of them, which is what the before-export warning on both
+phones is for.
 
 The block is optional: a build that predates it sends nothing, and the `Devices` name is used exactly
 as before. Both fields are validated (a name up to 40 characters, a division of 3 digits or blank)
@@ -155,6 +164,13 @@ An upload **rewrites** `Sessions` and `Lines` for that reporter's `syncId`. A `v
 would be silently cleared the next time that rep re-sent the session. Keeping voids in their own
 tab, keyed by `rowKey`, survives every re-upload — and never deletes the audit trail on a sheet
 that drives money.
+
+`DivisionFixes` is the same shape for the same reason. To correct a division: filter `Lines` to
+the rows with a blank `division`, copy the `rowKey` into `DivisionFixes` and type the 3-digit code.
+It is applied as each line row is written (not only at report time), so the `Lines` tab, the
+per-rep tab and the Report agree, and it survives that rep's next re-upload. An override that is
+not 3 digits is ignored and counted in the Report's header line (`… · 1 division fix(es) ignored`)
+— it is a typo on the sheet, so it never rejects a phone's upload or a refresh.
 
 ## The Report tab
 
@@ -259,7 +275,8 @@ they are the backwards-compatibility case — the block itself is exercised by m
 | `false` | `invalid_json` / `empty_body` / `payload_too_large` | Malformed or > 200 KB. |
 | `false` | `missing_syncId` / `missing_session_name` / `missing_patch_name` | A required field is blank. |
 | `false` | `invalid_date` | Not a real `yyyy-MM-dd` day (`2026-02-31` is rejected). |
-| `false` | `invalid_player_number` / `invalid_division` | Must be 5 digits / 3 digits (or blank). A bad `reporter.playerNumber` returns `invalid_player_number` and a bad `reporter.division` returns `invalid_division`, each with its `field`. |
+| `false` | `invalid_player_number` / `invalid_division` | Must be 5 digits / 3 digits (or blank). A bad `reporter.playerNumber` returns `invalid_player_number`; a `reporter.divisions` entry that is not 3 digits returns `invalid_division` with `field: "reporter.divisions"` (a bad legacy `reporter.division` reports the same field). |
+| `false` | `too_many_divisions` | More than 10 entries in `reporter.divisions`. Returns `max: 10`; nothing is written. |
 | `false` | `invalid_reporter_name` | The declared rep name is longer than 40 characters. |
 | `false` | `busy` | Another upload held the script lock for 30 s. Retry. |
 | `false` | `server_error` | Unexpected — check **Executions** in the Apps Script editor. |

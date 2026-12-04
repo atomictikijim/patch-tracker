@@ -130,7 +130,7 @@ fun SessionDetailScreen(
                         // and the sheet labels their tab from it.
                         reporterName = settings.syncReporterName,
                         reporterPlayerNumber = settings.syncReporterPlayerNumber,
-                        reporterDivision = settings.syncReporterDivision,
+                        reporterDivisions = settings.syncReporterDivisions,
                         exportedAt = data.exportedAt
                     )
                     withContext(Dispatchers.IO) { PendingSync.save(context, sessionId, payload) }
@@ -228,7 +228,8 @@ fun SessionDetailScreen(
                 val playerNumberProblem =
                     SyncPayload.playerNumberProblem(settings.syncReporterPlayerNumber)
                 val reporterNameProblem = SyncPayload.reporterNameProblem(settings.syncReporterName)
-                val divisionProblem = SyncPayload.divisionProblem(settings.syncReporterDivision)
+                val divisionsProblem =
+                    SyncPayload.divisionsProblem(settings.syncReporterDivisions)
                 OutlinedButton(
                     onClick = {
                         coroutineScope.launch {
@@ -272,7 +273,7 @@ fun SessionDetailScreen(
                     },
                     enabled = pendingUpload && !syncing && syncConfigured &&
                         reporterNameProblem == null && playerNumberProblem == null &&
-                        divisionProblem == null,
+                        divisionsProblem == null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -300,21 +301,21 @@ fun SessionDetailScreen(
                 )
                 val reporterName = settings.syncReporterName
                 val reporterNumber = settings.syncReporterPlayerNumber
-                val reporterDivision = settings.syncReporterDivision
-                if (reporterName.isNotBlank() || reporterNumber.isNotBlank() || reporterDivision.isNotBlank()) {
+                val reporterDivisions = settings.syncReporterDivisions
+                if (reporterName.isNotBlank() || reporterNumber.isNotBlank() || reporterDivisions.isNotEmpty()) {
                     // Same label the sheet's tab gets: "Dana (#12345) · 012".
                     val nameLabel = (reporterName +
                         if (reporterNumber.isNotBlank()) " (#$reporterNumber)" else "").trim()
                     Text(
                         text = "Reporting as " +
-                            listOf(nameLabel, reporterDivision)
+                            listOf(nameLabel, reporterDivisions.joinToString(", "))
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                listOfNotNull(reporterNameProblem, playerNumberProblem, divisionProblem)
+                listOfNotNull(reporterNameProblem, playerNumberProblem, divisionsProblem)
                     .forEach { problem ->
                     Text(
                         text = problem,

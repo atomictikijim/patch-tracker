@@ -62,7 +62,9 @@ fun SettingsDialog(onDismiss: () -> Unit) {
     var syncToken by remember { mutableStateOf(settings.syncToken) }
     var syncReporterName by remember { mutableStateOf(settings.syncReporterName) }
     var syncReporterPlayerNumber by remember { mutableStateOf(settings.syncReporterPlayerNumber) }
-    var syncReporterDivision by remember { mutableStateOf(settings.syncReporterDivision) }
+    var syncReporterDivisions by remember {
+        mutableStateOf(settings.syncReporterDivisions.joinToString(", "))
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -195,14 +197,15 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = syncReporterDivision,
+                        value = syncReporterDivisions,
                         onValueChange = { entered ->
-                            val digits = entered.filter(Char::isDigit).take(3)
-                            syncReporterDivision = digits
-                            settings.syncReporterDivision = digits
+                            val cleaned = entered.filter { it.isDigit() || it == ',' || it == ' ' }.take(60)
+                            syncReporterDivisions = cleaned
+                            settings.syncReporterDivisions = cleaned
+                                .split(',').map { it.trim() }.filter { it.isNotEmpty() }
                         },
-                        label = { Text("Your division") },
-                        placeholder = { Text("012") },
+                        label = { Text("Your divisions") },
+                        placeholder = { Text("012, 034") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
@@ -211,12 +214,14 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Your player number, name and division tell the league report which rep " +
-                            "this phone is reporting for, so your patches land on your own tab (like " +
-                            "\"Dana (#12345) · 012\"). Reps are players too, so that 5-digit number is " +
-                            "the one identity the league can rely on. Leave the name blank to use the " +
-                            "one the league owner set for your token; a division here fills in awards " +
-                            "logged without one.",
+                        text = "Your player number, name and divisions tell the league report which " +
+                            "rep this phone is reporting for, so your patches land on your own tab " +
+                            "(like \"Dana (#12345) · 012, 034\"). Reps are players too, so that " +
+                            "5-digit number is the one identity the league can rely on. List up to 10 " +
+                            "divisions, separated by commas; if you list exactly one it fills in awards " +
+                            "logged without one, and with several an award logged without a division " +
+                            "stays division-less rather than being guessed. Leave the name blank to use " +
+                            "the one the league owner set for your token.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

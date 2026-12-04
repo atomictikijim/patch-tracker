@@ -152,13 +152,56 @@ class SyncPayloadTest {
                 appVersionCode = 8,
                 reporterName = " Dana ",
                 reporterPlayerNumber = " 12345 ",
-                reporterDivision = " 012 "
+                reporterDivisions = listOf(" 012 ")
             )
         )
         val reporter = json.getJSONObject("reporter")
         assertEquals("Dana", reporter.getString("name"))
         assertEquals("12345", reporter.getString("playerNumber"))
+        assertEquals("012", reporter.getJSONArray("divisions").getString(0))
         assertEquals("012", reporter.getString("division"))
+    }
+
+    @Test
+    fun sendsEveryDeclaredDivisionAndTheLegacyFieldOnlyForOne() {
+        // One token for a rep who covers several divisions; `division` is what an older deployment
+        // fills awards from, so it may only be sent when it is unambiguous.
+        val reporter = JSONObject(
+            SyncPayload.build(
+                session = session,
+                lines = listOf(line(1, "8-Ball on the Break")),
+                syncId = "sync-abc",
+                appVersionName = "1.0",
+                appVersionCode = 8,
+                reporterDivisions = listOf("012", " 034 ")
+            )
+        ).getJSONObject("reporter")
+
+        val divisions = reporter.getJSONArray("divisions")
+        assertEquals(2, divisions.length())
+        assertEquals("012", divisions.getString(0))
+        assertEquals("034", divisions.getString(1))
+        assertFalse("two divisions must not claim one", reporter.has("division"))
+    }
+
+    @Test
+    fun listsTheAwardsWithNoDivisionBeforeExport() {
+        // Exporting finalizes the session, so this is the last moment a division can be filled in;
+        // the list is the award fields the rep already sees, not a new data source.
+        val lines = listOf(
+            line(1, "8-Ball on the Break", division = ""),
+            line(1, "Mini Slam", division = ""),
+            line(2, "9-Ball on the Break", division = "013", playerNumber = "67890")
+        )
+        assertEquals(
+            listOf("Ada Lovelace · 8-Ball on the Break, Mini Slam · 2026-06-02"),
+            SyncPayload.undivisionedAwards(lines)
+        )
+        assertTrue(
+            "an award with a division is not listed",
+            SyncPayload.undivisionedAwards(listOf(line(2, "9-Ball on the Break", division = "013")))
+                .isEmpty()
+        )
     }
 
     @Test
@@ -221,17 +264,27 @@ class SyncPayloadTest {
     }
 
     @Test
-    fun flagsADivisionTheServerWouldReject() {
+    fun flagsADivisionListTheServerWouldReject() {
         // Same whole-upload rejection as the player number, so the same before-send check.
-        assertNull("blank means no division", SyncPayload.divisionProblem(""))
-        assertNull("surrounding spaces are trimmed", SyncPayload.divisionProblem(" 012 "))
-        assertNotNull("two digits", SyncPayload.divisionProblem("12"))
-        assertNotNull("four digits", SyncPayload.divisionProblem("0123"))
-        assertNotNull("letters", SyncPayload.divisionProblem("01a"))
+        assertNull("no divisions means no list", SyncPayload.divisionsProblem(emptyList()))
+        assertNull("surrounding spaces are trimmed", SyncPayload.divisionsProblem(listOf(" 012 ")))
+        assertNull("ten is allowed", SyncPayload.divisionsProblem((0 until 10).map { "0%02d".format(it) }))
+        assertNotNull(
+            "eleven is too many",
+            SyncPayload.divisionsProblem((0 until 11).map { "0%02d".format(it) })
+        )
+        assertNotNull("two digits", SyncPayload.divisionsProblem(listOf("12")))
+        assertNotNull("four digits", SyncPayload.divisionsProblem(listOf("0123")))
+        assertNotNull("letters", SyncPayload.divisionsProblem(listOf("01a")))
         assertEquals(
-            "Your division in Settings must be 3 digits (or blank) — the league report would " +
-                "reject this upload.",
-            SyncPayload.divisionProblem("12")
+            "Each division in Settings must be 3 digits (or blank) — the league report " +
+                "would reject this upload.",
+            SyncPayload.divisionsProblem(listOf("12"))
+        )
+        assertEquals(
+            "Up to 10 divisions can be listed in Settings — the league report would reject " +
+                "this upload.",
+            SyncPayload.divisionsProblem((0 until 11).map { "0%02d".format(it) })
         )
     }
 
@@ -244,11 +297,12 @@ class SyncPayloadTest {
                 syncId = "sync-abc",
                 appVersionName = "1.0",
                 appVersionCode = 8,
-                reporterDivision = "013"
+                reporterDivisions = listOf("013")
             )
         )
         assertTrue("a division alone still identifies the tab", json.has("reporter"))
         assertEquals("013", json.getJSONObject("reporter").getString("division"))
+        assertEquals("013", json.getJSONObject("reporter").getJSONArray("divisions").getString(0))
         assertEquals("", json.getJSONObject("reporter").getString("name"))
     }
 

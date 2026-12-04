@@ -37,9 +37,19 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_SYNC_REPORTER_PLAYER_NUMBER, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_PLAYER_NUMBER, value.trim()).apply()
 
-    var syncReporterDivision: String
-        get() = prefs.getString(KEY_SYNC_REPORTER_DIVISION, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_SYNC_REPORTER_DIVISION, value.trim()).apply()
+    // The divisions this phone reports for, in the order the rep entered them. Stored comma-joined
+    // under its own key, so a phone upgraded from the single-division build keeps the division it
+    // used to declare (read from the old key when the new one is empty).
+    var syncReporterDivisions: List<String>
+        get() {
+            val stored = prefs.getString(KEY_SYNC_REPORTER_DIVISIONS, "").orEmpty()
+            val entered = stored.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val legacy = prefs.getString(KEY_SYNC_REPORTER_DIVISION, "").orEmpty().trim()
+            return if (entered.isEmpty() && legacy.isNotEmpty()) listOf(legacy) else entered
+        }
+        set(value) = prefs.edit()
+            .putString(KEY_SYNC_REPORTER_DIVISIONS, value.joinToString(","))
+            .apply()
 
     companion object {
         private const val KEY_USE_SD_CARD = "use_sd_card_for_award_photos"
@@ -47,6 +57,8 @@ class AppSettings(context: Context) {
         private const val KEY_SYNC_TOKEN = "sync_token"
         private const val KEY_SYNC_REPORTER_NAME = "sync_reporter_name"
         private const val KEY_SYNC_REPORTER_PLAYER_NUMBER = "sync_reporter_player_number"
+        private const val KEY_SYNC_REPORTER_DIVISIONS = "sync_reporter_divisions"
+        // Only read, to carry an upgraded phone's single declared division over.
         private const val KEY_SYNC_REPORTER_DIVISION = "sync_reporter_division"
     }
 }

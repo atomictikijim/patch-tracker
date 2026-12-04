@@ -92,8 +92,9 @@ var FIXTURE_JSON = {
   platform: 'android',
   appVersionName: '1.0',
   appVersionCode: 8,
-  // Who is reporting. Blank here, so the tester page can show the shape without claiming a name.
-  reporter: { name: '', division: '' },
+  // Who is reporting. Blank here, so the tester page can show the shape without claiming a name;
+  // add a code to `divisions` (e.g. "012", "034") to report for several divisions with one token.
+  reporter: { name: '', playerNumber: '', divisions: [] },
   session: { name: 'Summer 2026', createdDate: '2026-05-01', exportedAt: '2026-07-20' },
   awards: [
     {
@@ -1057,7 +1058,9 @@ function testerPage_() {
     '</style></head><body>',
     '<h1>Patch Tracker — test upload</h1>',
     '<p>1. Paste the rep token over <code>PASTE-YOUR-TOKEN-HERE</code>.',
-    ' 2. Tap <em>Send test upload</em>. 3. The JSON result appears, and the rows land in the',
+    ' 2. To test several divisions for one rep, fill in <code>"divisions": ["012", "034"]</code>',
+    ' (up to 10; with several, an award sent without a division stays division-less).',
+    ' 3. Tap <em>Send test upload</em>. 4. The JSON result appears, and the rows land in the',
     ' <code>Sessions</code>, <code>Lines</code> and <code>Report</code> tabs.</p>',
     '<form method="post" action="', escapeHtml_(ScriptApp.getService().getUrl()), '">',
     '<textarea name="payload" spellcheck="false">', escapeHtml_(payload), '</textarea>',
