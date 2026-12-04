@@ -686,9 +686,11 @@ test('the playerNumber column is added to an older Devices tab on demand', () =>
   const fresh = freshEnv('Rep One');
   const devices = fresh.env.sheets.get('Devices');
   devices.rows[0][6] = ''; // a sheet created before reps carried a roster number
+  devices.rows[0][7] = ''; // and before they declared a list
 
-  fresh.env.ensureDevicePlayerNumberColumn_();
+  fresh.env.ensureDeviceColumns_();
   assert.strictEqual(String(devices.rows[0][6]), 'playerNumber');
+  assert.strictEqual(String(devices.rows[0][7]), 'divisions');
   assert.strictEqual(String(rowsOf(fresh.env, 'Devices')[1][1]).slice(0, 4), 'rep-', 'rows untouched');
 });
 
@@ -803,6 +805,97 @@ test('an upload with no action, and one with "upload", still stores', () => {
     true,
     'an explicit upload action is the same upload'
   );
+});
+
+// --- Reissued tokens and the declared divisions -----------------------------------------------
+
+test('reissueRepToken keeps the reporterId and replaces the token', () => {
+  const reEnv = makeSandbox();
+  reEnv.initSheet();
+  const oldToken = reEnv.addRep('Dana');
+  const reporterId = String(rowsOf(reEnv, 'Devices')[2][1]);
+  const newToken = reEnv.reissueRepToken(reporterId);
+  assert.ok(/^[0-9a-f]{64}$/.test(String(newToken)), 'a 64-hex token');
+  assert.strictEqual(String(rowsOf(reEnv, 'Devices')[2][1]), reporterId, 'the rep keeps its id');
+  assert.strictEqual(
+    String(rowsOf(reEnv, 'Devices')[2][0]),
+    crypto.createHash('sha256').update(newToken, 'utf8').digest('hex'),
+    'only the hash is stored'
+  );
+  assert.strictEqual(post(reEnv, { schema: 1, token: oldToken, action: 'pull' }).error, 'unknown_token');
+  assert.strictEqual(post(reEnv, { schema: 1, token: newToken, action: 'pull' }).ok, true);
+});
+
+test('reissueRepToken refuses an unknown or revoked reporterId', () => {
+  const reEnv = makeSandbox();
+  reEnv.initSheet();
+  reEnv.addRep('Dana');
+  const reporterId = String(rowsOf(reEnv, 'Devices')[2][1]);
+  assert.strictEqual(reEnv.reissueRepToken('rep-nope'), null);
+  reEnv.revokeRep(reporterId);
+  assert.strictEqual(reEnv.reissueRepToken(reporterId), null);
+});
+
+test('an upload stores the declared divisions on that rep\'s own row', () => {
+  const divEnv = makeSandbox();
+  divEnv.initSheet();
+  const dana = divEnv.addRep('Dana');
+  divEnv.addRep('Sam');
+  const danaId = String(rowsOf(divEnv, 'Devices')[2][1]);
+  post(divEnv, fixture(divEnv, {
+    token: dana,
+    reporter: { name: 'Dana', playerNumber: '12345', divisions: ['012', '034'] }
+  }));
+  const row = rowsOf(divEnv, 'Devices').find((r) => String(r[1]) === danaId);
+  assert.strictEqual(String(row[6]), '12345');
+  assert.strictEqual(String(row[7]), '012,034');
+  const samRow = rowsOf(divEnv, 'Devices').slice(1).find((r) => String(r[1]) !== danaId);
+  assert.ok(!String(samRow[6] || '').trim(), 'another rep has no number');
+  assert.ok(!String(samRow[7] || '').trim(), 'another rep has no divisions');
+});
+
+test('a Devices tab created before the columns still gets each value in its own column', () => {
+  const oldEnv = makeSandbox();
+  oldEnv.initSheet();
+  const sheet = oldEnv.sheets.get('Devices');
+  // A sheet created before the two columns has only the first six header cells.
+  sheet.rows[0] = sheet.rows[0].slice(0, 6);
+  sheet.rows.forEach((row, i) => { if (i > 0) row.length = 6; });
+  const tokenNow = oldEnv.addRep('Dana');
+  const result = post(oldEnv, fixture(oldEnv, {
+    token: tokenNow,
+    reporter: { name: 'Dana', playerNumber: '12345', divisions: ['012', '034'] }
+  }));
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  const header = oldEnv.sheets.get('Devices').rows[0];
+  assert.strictEqual(String(header[6]), 'playerNumber');
+  assert.strictEqual(String(header[7]), 'divisions');
+  assert.strictEqual(String(oldEnv.sheets.get('Devices').rows[2][6]), '12345');
+  assert.strictEqual(String(oldEnv.sheets.get('Devices').rows[2][7]), '012,034');
+});
+
+test('an upload with no reporter block leaves the divisions blank', () => {
+  const blankEnv = makeSandbox();
+  blankEnv.initSheet();
+  const tokenNow = blankEnv.addRep('Dana');
+  assert.strictEqual(post(blankEnv, fixture(blankEnv, { token: tokenNow })).ok, true);
+  const row = blankEnv.sheets.get('Devices').rows[2];
+  assert.ok(!String(row[7] || '').trim(), 'no divisions were sent, so none are stored');
+});
+
+test('a pull returns the divisions the upload declared', () => {
+  const pullEnv = makeSandbox();
+  pullEnv.initSheet();
+  const tokenNow = pullEnv.addRep('Dana');
+  post(pullEnv, fixture(pullEnv, {
+    token: tokenNow,
+    reporter: { name: 'Dana', playerNumber: '12345', divisions: ['012', '034'] }
+  }));
+  const result = post(pullEnv, { schema: 1, token: tokenNow, action: 'pull' });
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  assert.deepStrictEqual(result.reporterDivisions, ['012', '034']);
+  assert.strictEqual(result.reporterPlayerNumber, '12345');
+  assert.strictEqual(result.reporterName, 'Dana');
 });
 
 // --- Summary ---------------------------------------------------------------------------------

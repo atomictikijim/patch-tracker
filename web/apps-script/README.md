@@ -39,7 +39,10 @@ Hard platform limits, not choices. Read them before changing the contract.
 4. Save, then run **`initSheet`** once from the editor and approve the authorization prompt. It
    creates every tab and header and mints the first rep token.
 5. Open **Execution log** and copy the token it printed. It is shown **once** — only its SHA-256
-   hash is stored. Lost it? Run `addRep('Name')` to mint another.
+   hash is stored. Lost the phone? Run **`reissueRepToken('rep-…')`** for the **same** rep: it
+   mints a fresh token that keeps their `reporterId`, so their rows and their tab stay theirs (the
+   old token stops working). Use `addRep('Name')` only for a *new* rep — it would see none of the
+   old rows.
 6. **Deploy → New deployment → Web app**: Execute as **Me**, access **Anyone**. Copy the `/exec`
    URL.
 7. Open that URL **on the phone**. It's the test page.
@@ -75,7 +78,7 @@ list, not an error.
 
 | Tab | Purpose |
 | --- | --- |
-| `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`. Never stores a plaintext token. The phone relabels its own row with the rep's name and roster number (see *Who is reporting* below); `playerNumber` is appended last so a sheet created before it existed only needs its header cell added, which an upload does itself. |
+| `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`, `divisions`. Never stores a plaintext token. The phone relabels its own row with the rep's name, roster number and declared divisions (see *Who is reporting* below); `playerNumber` and `divisions` are appended last so a sheet created before them only needs their header cells added, which an upload does itself, each by header name. |
 | `Sessions` | One row per **upload** — `syncId`, `reporterId`, `sessionName`, `sessionKey`, `createdDate`, `exportedAt`, `uploadedAt`, `lineCount`, `platform`, `appVersion`. Several reps uploading the same league session produce several rows sharing one `sessionKey`. |
 | `Lines` | One row per patch line, plus `rowKey` (`reporterId\|syncId\|lineIndex`) which is how Voids finds it. |
 | `Prices` | `patchName`, `unitCostCents`, `effectiveFrom`. **Integer cents — 500 means $5.00.** |
@@ -100,7 +103,9 @@ divisions** on the phone: one token for a rep who covers several divisions (up t
 eleventh rejects the upload), each entry 3 digits, duplicates collapsed in the order entered. A
 non-blank name is written onto that token's **own** `Devices` row, so the per-rep tabs below read
 `Dana · 012` without the owner renaming anything after `addRep('Rep One')`, and the response echoes
-the adopted name as `reporterName` and the list as `reporterDivisions`.
+the adopted name as `reporterName` and the list as `reporterDivisions`. The same list is written
+onto the rep's **own** `Devices` row (`divisions`, comma-joined), so a replacement phone pulls it
+back with the name and roster number instead of retyping it.
 
 The older `"division": "012"` string is still accepted as a one-item list, and `divisions` wins
 when both are present; the phone sends `division` only when exactly one is declared, so a build

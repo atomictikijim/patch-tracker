@@ -336,8 +336,13 @@ check('pull answers with the sessions and lines the phones read', () => {
     ['awardedAtTime', 'dateEarned', 'division', 'fulfilledDate', 'optedForRaffle',
       'patchName', 'playerNumber', 'syncId'].sort()
   );
-  // Empty until an upload records the declared list (Task 2); the phones read it as a list.
-  assert.ok(Array.isArray(result.reporterDivisions), 'reporterDivisions is a list');
+  // The list the merged upload declared above, so a replacement phone has nothing to retype.
+  assert.deepStrictEqual(
+    result.reporterDivisions,
+    ['012', '034'],
+    'the declared divisions come back for the restore'
+  );
+  assert.strictEqual(result.reporterPlayerNumber, '12345', 'the roster number comes back');
 
   const syncIds = result.sessions.map((session) => session.syncId);
   assert.ok(syncIds.includes(android.syncId), 'the Android upload is there');

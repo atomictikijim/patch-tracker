@@ -36,11 +36,13 @@ var SHEETS = {
 };
 
 var HEADERS = {
-  // `playerNumber` is appended last deliberately: every rep is also a roster player, and that
-  // 5-digit number is unique league-wide, so it identifies them where a typed name cannot. Older
-  // sheets predate the column and it is added on demand (ensureDevicePlayerNumberColumn_).
+  // `playerNumber` and `divisions` are appended last deliberately: every rep is also a roster
+  // player, and that 5-digit number is unique league-wide, so it identifies them where a typed
+  // name cannot; `divisions` is the list that rep declared, comma-joined. Older sheets predate the
+  // two columns and each is added on demand, by header name (ensureDeviceColumns_).
   devices: [
-    'tokenHash', 'reporterId', 'reporterName', 'createdAt', 'lastUploadAt', 'revoked', 'playerNumber'
+    'tokenHash', 'reporterId', 'reporterName', 'createdAt', 'lastUploadAt', 'revoked', 'playerNumber',
+    'divisions'
   ],
   sessions: [
     'syncId', 'reporterId', 'sessionName', 'sessionKey', 'createdDate', 'exportedAt',
@@ -199,6 +201,33 @@ function revokeRep(reporterId) {
   Logger.log('No such reporterId: %s', reporterId);
 }
 
+/**
+ * Mints a fresh token for an existing rep, keeping their reporterId so their rows and their tab stay
+ * theirs. The old token stops working at once. Copy the value NOW — only its SHA-256 hash is kept.
+ *
+ * This is what a replacement phone needs: `addRep` mints a *new* rep, which would see none of the
+ * old rows, so a restore pulled with that token would find nothing. Run this instead after a lost
+ * phone and paste the token into the new one, then restore.
+ *
+ * @param {string} reporterId e.g. "rep-1a2b3c4d"
+ * @return {string} the plaintext token, or null when the reporterId is unknown or revoked.
+ */
+function reissueRepToken(reporterId) {
+  var sh = sheet_(SHEETS.devices);
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][1]) !== String(reporterId)) continue;
+    if (truthy_(values[i][5])) return null; // revoked
+    var token = newToken_();
+    sh.getRange(i + 1, 1).setValue(sha256Hex_(token));
+    Logger.log('Reissued the token for "%s" (%s). Copy now, shown once:\n%s',
+      String(values[i][2]), reporterId, token);
+    return token;
+  }
+  Logger.log('No such reporterId: %s', reporterId);
+  return null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // HTTP
 // ---------------------------------------------------------------------------------------------
@@ -296,8 +325,8 @@ function handlePull_(p) {
     reporterId: device.reporterId,
     reporterName: device.reporterName,
     reporterPlayerNumber: device.playerNumber,
-    // Filled by Task 2, once each upload records the declared list on its Devices row.
-    reporterDivisions: [],
+    // The list recorded on this rep's own Devices row by their last upload; [] when none was sent.
+    reporterDivisions: device.divisions,
     sessions: sessions,
     lines: lines
   });
@@ -353,9 +382,17 @@ function storeUpload_(p) {
     device.reporterName = reporterName;
   }
   if (reporterPlayerNumber && reporterPlayerNumber !== device.playerNumber) {
-    ensureDevicePlayerNumberColumn_();
+    ensureDeviceColumns_();
     setDevicePlayerNumber_(device.reporterId, reporterPlayerNumber);
     device.playerNumber = reporterPlayerNumber;
+  }
+  // The declared list is what a restore hands back, so a replacement phone has nothing to retype.
+  // Written only when the phone declared one: a blank list never clears a stored one.
+  var declaredText = declared.divisions.join(',');
+  if (declaredText && declaredText !== device.divisions.join(',')) {
+    ensureDeviceColumns_();
+    setDeviceDivisions_(device.reporterId, declaredText);
+    device.divisions = declared.divisions;
   }
 
   var fixes = readDivisionFixes_();
@@ -514,36 +551,61 @@ function authenticate_(token) {
     var row = values[i];
     if (String(row[0]) !== hash) continue;
     if (truthy_(row[5])) return null; // revoked
+    var divisionsIndex = HEADERS.devices.indexOf('divisions');
+    var divisionsText = String(
+      row[divisionsIndex] == null ? '' : row[divisionsIndex]
+    ).trim();
     return {
       reporterId: String(row[1]),
       reporterName: String(row[2]),
       // Column 7, absent on a sheet created before reps had a roster number.
-      playerNumber: String(row[6] == null ? '' : row[6]).trim()
+      playerNumber: String(row[6] == null ? '' : row[6]).trim(),
+      // Column 8, absent on a sheet created before reps declared a list; blank means none.
+      divisions: divisionsText === '' ? [] : divisionsText.split(',').map(function (code) {
+        return code.trim();
+      }).filter(function (code) { return code !== ''; })
     };
   }
   return null;
 }
 
 /**
- * Adds the `playerNumber` column to a Devices tab created before it existed. Only the header cell is
- * written: existing rows keep their values and simply have no number until that rep's phone sends
- * one, which is why this runs at upload time rather than requiring initSheet() by hand.
+ * Adds the `playerNumber` and `divisions` columns to a Devices tab created before they existed.
+ * Only a missing header cell is written, at its own index — never "the last column", which would
+ * now put `playerNumber` into the `divisions` cell. Existing rows keep their values and simply have
+ * no number or list until that rep's phone sends one, which is why this runs at upload time rather
+ * than requiring initSheet() by hand.
  */
-function ensureDevicePlayerNumberColumn_() {
+function ensureDeviceColumns_() {
   var sh = sheet_(SHEETS.devices);
-  var expected = HEADERS.devices[HEADERS.devices.length - 1];
   var header = sh.getRange(1, 1, 1, HEADERS.devices.length).getValues()[0];
-  if (String(header[HEADERS.devices.length - 1]) === expected) return;
-  sh.getRange(1, HEADERS.devices.length).setValue(expected).setFontWeight('bold');
+  for (var c = 0; c < HEADERS.devices.length; c++) {
+    if (String(header[c] == null ? '' : header[c]) === HEADERS.devices[c]) continue;
+    sh.getRange(1, c + 1).setValue(HEADERS.devices[c]).setFontWeight('bold');
+  }
 }
 
 /** Stores the roster number a rep's phone declared, on that rep's own row only. */
 function setDevicePlayerNumber_(reporterId, playerNumber) {
   var sh = sheet_(SHEETS.devices);
+  var column = HEADERS.devices.indexOf('playerNumber') + 1;
   var values = sh.getDataRange().getValues();
   for (var i = 1; i < values.length; i++) {
     if (String(values[i][1]) === reporterId) {
-      sh.getRange(i + 1, HEADERS.devices.length).setValue(playerNumber);
+      sh.getRange(i + 1, column).setValue(playerNumber);
+      return;
+    }
+  }
+}
+
+/** Stores the declared divisions (comma-joined) on that rep's own row only. */
+function setDeviceDivisions_(reporterId, divisions) {
+  var sh = sheet_(SHEETS.devices);
+  var column = HEADERS.devices.indexOf('divisions') + 1;
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][1]) === reporterId) {
+      sh.getRange(i + 1, column).setValue(divisions);
       return;
     }
   }
