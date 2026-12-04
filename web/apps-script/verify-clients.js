@@ -322,6 +322,33 @@ check('two declared divisions leave an undivisioned line blank, never guessed', 
   );
 });
 
+check('pull answers with the sessions and lines the phones read', () => {
+  const result = post(env, { schema: 1, token: danaToken, action: 'pull' });
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  assert.strictEqual(result.schema, 1);
+  assert.ok(result.sessions.length > 0, 'Dana has uploaded at least one session');
+  assert.deepStrictEqual(
+    sortedKeys(result.sessions[0]),
+    ['createdDate', 'exportedAt', 'lineCount', 'name', 'syncId', 'uploadedAt'].sort()
+  );
+  assert.deepStrictEqual(
+    sortedKeys(result.lines[0]),
+    ['awardedAtTime', 'dateEarned', 'division', 'fulfilledDate', 'optedForRaffle',
+      'patchName', 'playerNumber', 'syncId'].sort()
+  );
+  // Empty until an upload records the declared list (Task 2); the phones read it as a list.
+  assert.ok(Array.isArray(result.reporterDivisions), 'reporterDivisions is a list');
+
+  const syncIds = result.sessions.map((session) => session.syncId);
+  assert.ok(syncIds.includes(android.syncId), 'the Android upload is there');
+  assert.ok(!syncIds.includes(ios.syncId), 'another rep\'s upload is not');
+  result.lines.forEach((line) =>
+    assert.ok(syncIds.includes(line.syncId), 'every line belongs to one of those sessions')
+  );
+  assert.strictEqual(result.reporterId, androidResult.reporterId);
+  assert.strictEqual(result.reporterName, 'Dana', 'the adopted name comes back');
+});
+
 // --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;

@@ -214,7 +214,7 @@ function doPost(e) {
     return json_({ ok: false, error: 'busy' });
   }
   try {
-    return handleUpload_(e);
+    return handleRequest_(e);
   } catch (err) {
     console.error(err);
     return json_({ ok: false, error: 'server_error', detail: String(err) });
@@ -228,7 +228,12 @@ function doGet() {
   return testerPage_();
 }
 
-function handleUpload_(e) {
+/**
+ * Reads the request once and routes it. `action: "pull"` reads that rep's stored rows back;
+ * anything else — including no action at all, which is every existing phone — is the upload it
+ * has always been, so the pull cannot change what an older build does.
+ */
+function handleRequest_(e) {
   var body = readPayload_(e);
   if (!body) return json_({ ok: false, error: 'empty_body' });
   if (body.length > LIMITS.maxBytes) return json_({ ok: false, error: 'payload_too_large' });
@@ -240,6 +245,65 @@ function handleUpload_(e) {
     return json_({ ok: false, error: 'invalid_json' });
   }
 
+  if (String(p.action || '').trim() === 'pull') return handlePull_(p);
+  return storeUpload_(p);
+}
+
+/**
+ * Returns the rows one rep has stored: the sessions and lines their phone last sent, so a
+ * replacement phone can rebuild them. It reads only — no row is written, no report refreshed,
+ * and no device timestamp touched.
+ */
+function handlePull_(p) {
+  var device = authenticate_(p.token);
+  if (!device) return json_({ ok: false, error: 'unknown_token' });
+
+  var sessions = [];
+  var sessionValues = sheet_(SHEETS.sessions).getDataRange().getValues();
+  for (var i = 1; i < sessionValues.length; i++) {
+    var row = sessionValues[i];
+    if (String(row[1]) !== device.reporterId) continue;
+    sessions.push({
+      syncId: String(row[0]),
+      name: String(row[2]),
+      createdDate: String(row[4]),
+      exportedAt: String(row[5]),
+      uploadedAt: String(row[6]),
+      lineCount: Number(row[7]) || 0
+    });
+  }
+
+  var lines = [];
+  var lineValues = sheet_(SHEETS.lines).getDataRange().getValues();
+  for (var j = 1; j < lineValues.length; j++) {
+    var line = lineValues[j];
+    if (String(line[1]) !== device.reporterId) continue;
+    lines.push({
+      syncId: String(line[0]),
+      playerNumber: String(line[3]),
+      division: String(line[4]),
+      dateEarned: String(line[5]),
+      patchName: String(line[6]),
+      awardedAtTime: truthy_(line[7]),
+      fulfilledDate: String(line[8] == null ? '' : line[8]).trim() || null,
+      optedForRaffle: truthy_(line[9])
+    });
+  }
+
+  return json_({
+    ok: true,
+    schema: SUPPORTED_SCHEMA,
+    reporterId: device.reporterId,
+    reporterName: device.reporterName,
+    reporterPlayerNumber: device.playerNumber,
+    // Filled by Task 2, once each upload records the declared list on its Devices row.
+    reporterDivisions: [],
+    sessions: sessions,
+    lines: lines
+  });
+}
+
+function storeUpload_(p) {
   // Token travels in the JSON body: doPost(e) exposes no request headers at all, so an
   // "Authorization: Bearer" header never reaches this function.
   var device = authenticate_(p.token);

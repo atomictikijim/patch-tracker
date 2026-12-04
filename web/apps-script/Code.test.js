@@ -739,6 +739,72 @@ test('an upload with no reporter block keeps the token\'s name', () => {
   assert.strictEqual(String(row[2]), 'Rep One', 'the owner-set name is untouched');
 });
 
+test('pull returns only that token\'s sessions and lines', () => {
+  const pullEnv = makeSandbox();
+  pullEnv.initSheet();
+  const dana = pullEnv.addRep('Dana');
+  const sam = pullEnv.addRep('Sam');
+  const first = post(pullEnv, fixture(pullEnv, { token: dana }));
+  assert.strictEqual(first.ok, true, JSON.stringify(first));
+  const second = post(pullEnv, fixture(pullEnv, {
+    token: sam, syncId: '22222222-2222-4222-8222-222222222222'
+  }));
+  assert.strictEqual(second.ok, true, JSON.stringify(second));
+
+  const result = post(pullEnv, { schema: 1, token: dana, action: 'pull' });
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  assert.strictEqual(result.reporterId, first.reporterId);
+  assert.strictEqual(result.sessions.length, 1, 'only Dana\'s session');
+  assert.strictEqual(result.sessions[0].syncId, fixture(pullEnv).syncId);
+  assert.strictEqual(result.lines.length, 4, 'the Android fixture is four lines');
+  result.lines.forEach((line) =>
+    assert.strictEqual(line.syncId, fixture(pullEnv).syncId, 'only Dana\'s lines')
+  );
+  assert.deepStrictEqual(
+    Object.keys(result.sessions[0]).sort(),
+    ['createdDate', 'exportedAt', 'lineCount', 'name', 'syncId', 'uploadedAt']
+  );
+  assert.deepStrictEqual(
+    Object.keys(result.lines[0]).sort(),
+    ['awardedAtTime', 'dateEarned', 'division', 'fulfilledDate', 'optedForRaffle',
+      'patchName', 'playerNumber', 'syncId']
+  );
+});
+
+test('pull refuses an unknown token and a revoked one, and writes nothing', () => {
+  const pullEnv = makeSandbox();
+  pullEnv.initSheet();
+  const tokenNow = pullEnv.addRep('Dana');
+  post(pullEnv, fixture(pullEnv, { token: tokenNow }));
+  const before = rowsOf(pullEnv, 'Devices').length + rowsOf(pullEnv, 'Sessions').length +
+    rowsOf(pullEnv, 'Lines').length;
+
+  assert.strictEqual(post(pullEnv, { schema: 1, token: 'nope', action: 'pull' }).error, 'unknown_token');
+
+  const reporterId = String(rowsOf(pullEnv, 'Devices')[2][1]);
+  pullEnv.revokeRep(reporterId);
+  assert.strictEqual(post(pullEnv, { schema: 1, token: tokenNow, action: 'pull' }).error, 'unknown_token');
+
+  assert.strictEqual(
+    rowsOf(pullEnv, 'Devices').length + rowsOf(pullEnv, 'Sessions').length +
+      rowsOf(pullEnv, 'Lines').length,
+    before,
+    'a pull must never write a row'
+  );
+});
+
+test('an upload with no action, and one with "upload", still stores', () => {
+  const uploadEnv = makeSandbox();
+  uploadEnv.initSheet();
+  const tokenNow = uploadEnv.addRep('Dana');
+  assert.strictEqual(post(uploadEnv, fixture(uploadEnv, { token: tokenNow })).ok, true);
+  assert.strictEqual(
+    post(uploadEnv, fixture(uploadEnv, { token: tokenNow, action: 'upload' })).ok,
+    true,
+    'an explicit upload action is the same upload'
+  );
+});
+
 // --- Summary ---------------------------------------------------------------------------------
 
 let failed = 0;
