@@ -167,6 +167,19 @@ workflows:
           xcodebuild test-without-building \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
+            -only-testing:PatchTrackerTests \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -derivedDataPath DerivedData
+      # Runs the app itself on the simulator, so a SwiftUI screen that only compiles is still
+      # caught (ReporterNameUITests drives the reporter-name guard end to end). Shares the build
+      # above, so it only adds the UI run, not a second compile.
+      - name: Run UI tests
+        script: |
+          cd ios
+          xcodebuild test-without-building \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -only-testing:PatchTrackerUITests \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath DerivedData
     publishing:

@@ -122,6 +122,7 @@ struct SessionDetailView: View {
                     // A bad name, number or division rejects the whole upload server-side, so it is
                     // here, before the rep presses Sync.
                     .disabled(!hasPendingUpload || isSyncing || !syncConfigured || !reporterProblems.isEmpty)
+                    .accessibilityIdentifier("syncNowButton")
 
                     if let reporterLabel {
                         Text(reporterLabel)

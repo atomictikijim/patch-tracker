@@ -16,6 +16,14 @@ struct PatchTrackerApp: App {
         }
         // Restore the default patch catalog on every launch (self-heals, never duplicates).
         Seeder.seedDefaultPatchTypes(container.mainContext)
+        #if DEBUG
+        // UI tests need a finalized session with a waiting upload before they can look at the
+        // League Report section. Only Debug builds honour the flag, and only when a test passes
+        // it in, so a rep's launch never grows this session.
+        if ProcessInfo.processInfo.arguments.contains("--uitest-seed-finalized-session") {
+            Seeder.seedFinalizedSessionForUITests(container.mainContext)
+        }
+        #endif
     }
 
     var body: some Scene {

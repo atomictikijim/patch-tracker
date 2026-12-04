@@ -62,18 +62,37 @@ targets:
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
 
+  # Drives the real UI on a simulator, so a screen that only compiles is still caught (see
+  # ReporterNameUITests). The app it launches is seeded through launch arguments, never through
+  # the test process poking at the app's store.
+  PatchTrackerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: PatchTrackerUITests
+    dependencies:
+      - target: PatchTracker
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PatchTracker
+
 schemes:
   PatchTracker:
     build:
       targets:
         PatchTracker: [run, test, profile, analyze, archive]
         PatchTrackerTests: [test]
+        PatchTrackerUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - PatchTrackerTests
+        - PatchTrackerUITests
     profile:
       config: Release
     analyze:

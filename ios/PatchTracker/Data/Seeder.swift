@@ -18,4 +18,27 @@ enum Seeder {
             try? context.save()
         }
     }
+
+    #if DEBUG
+    /// One already-finalized session with a waiting upload body, so `ReporterNameUITests` can
+    /// reach the League Report section without driving the file exporter. Idempotent, and only
+    /// ever called when a UI test passes `--uitest-seed-finalized-session` at launch.
+    static func seedFinalizedSessionForUITests(_ context: ModelContext) {
+        let syncId = "uitest-finalized-session"
+        let existing = (try? context.fetch(FetchDescriptor<Session>())) ?? []
+        guard !existing.contains(where: { $0.syncId == syncId }) else { return }
+
+        context.insert(
+            Session(
+                name: "UI Test Session",
+                createdDate: DateOnly.today(),
+                isFinalized: true,
+                syncId: syncId
+            )
+        )
+        try? context.save()
+        // Only its existence matters to the screen; Sync is never pressed, so nothing is sent.
+        PendingSync.save("{\"schema\":1}", syncId: syncId)
+    }
+    #endif
 }

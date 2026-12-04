@@ -56,6 +56,7 @@ struct SyncSettingsView: View {
                         }
                     TextField("Dana", text: $reporterName)
                         .textContentType(.name)
+                        .accessibilityIdentifier("reporterNameField")
                     TextField("012", text: $reporterDivision)
                         .keyboardType(.numberPad)
                         .onChange(of: reporterDivision) { _, new in
