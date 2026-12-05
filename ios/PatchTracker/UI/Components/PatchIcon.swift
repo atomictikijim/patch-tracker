@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 
 /// The patch-icon system, ported from the Android `PatchIcons.kt`. Renders, in priority order:
-/// a user-captured photo (if `imagePath` is set) > a built-in SF-Symbol spec keyed by `iconKey`
-/// > a generic fallback. An optional `badgeText` (e.g. a skill level or "20-0") renders in place
-/// of the symbol, scaled to the icon size so long badges don't overflow.
+/// a user-captured photo (if `imagePath` is set) > the catalog's bundled patch artwork (by patch
+/// name) > a built-in SF-Symbol spec keyed by `iconKey` > a generic fallback. An optional
+/// `badgeText` (e.g. a skill level or "20-0") renders in place of the symbol, scaled to the icon
+/// size so long badges don't overflow.
 struct PatchIconSpec {
     let symbol: String
     let color: Color
@@ -76,6 +77,14 @@ struct PatchIcon: View {
                 .scaledToFill()
                 .frame(width: size, height: size)
                 .clipShape(Circle())
+                .accessibilityLabel(name)
+        } else if let art = BundledPatchPhotos.image(for: name) {
+            // The catalog's own artwork. No circular mask: a patch is a pentagon or a rectangle, and
+            // clipping it would cut its corners (its score is embroidered into the artwork already).
+            Image(uiImage: art)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
                 .accessibilityLabel(name)
         } else {
             let spec = iconSpecs[iconKey ?? ""] ?? fallbackSpec

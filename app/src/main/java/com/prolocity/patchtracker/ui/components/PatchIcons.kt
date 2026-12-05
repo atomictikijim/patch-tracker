@@ -1,5 +1,6 @@
 package com.prolocity.patchtracker.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,6 +108,19 @@ fun PatchIcon(
                 .size(size)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        return
+    }
+
+    // The catalog's own artwork, when the league's store photograph exists for this patch. No circular
+    // mask here: a patch is a pentagon or a rectangle, and clipping it to a circle would cut its
+    // corners (and its score badge is embroidered into the artwork already).
+    BundledPatchPhotos.drawableFor(name)?.let { drawable ->
+        Image(
+            painter = painterResource(drawable),
+            contentDescription = name,
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size)
         )
         return
     }
