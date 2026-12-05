@@ -78,25 +78,5 @@ final class SeededCatalogueUITests: XCTestCase {
             "The launch must seed the whole catalogue; missing from Patch Types: \(missing).\n\(app.debugDescription)"
         )
     }
-
-    // MARK: - Navigation
-
-    private func openPatchTypesTab(in app: XCUIApplication) {
-        // `launch()` returns before the first frame renders, so wait for the tab bar rather than
-        // querying straight away.
-        _ = app.tabBars.firstMatch.waitForExistence(timeout: 20)
-        // iOS 26 draws the tab bar as its own floating control, so the tab may be a plain button
-        // rather than one inside `app.tabBars`.
-        let inTabBar = app.tabBars.buttons["Patch Types"]
-        if inTabBar.exists {
-            inTabBar.tap()
-        } else {
-            let tab = app.buttons["Patch Types"]
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), "The Patch Types tab should exist.\n\(app.debugDescription)")
-            tab.tap()
-        }
-        if !app.navigationBars["Patch Types"].waitForExistence(timeout: 10) {
-            XCTFail("Selecting the Patch Types tab did not show the list.\n\(app.debugDescription)")
-        }
-    }
 }
+
