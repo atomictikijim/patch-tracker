@@ -7,14 +7,26 @@ import SwiftData
 enum Seeder {
     static func seedDefaultPatchTypes(_ context: ModelContext) {
         let existing = (try? context.fetch(FetchDescriptor<PatchType>())) ?? []
-        let existingNames = Set(existing.map { $0.name })
 
+        // Built-in renames move the row in place, so the patch type keeps its identity and every award
+        // already recorded against it follows the new name. A row already holding the new name is left
+        // alone rather than colliding with the unique-name constraint.
+        var renamed = false
+        for (oldName, newName) in DefaultPatchTypes.renames {
+            guard !existing.contains(where: { $0.name == newName }) else { continue }
+            for type in existing where type.name == oldName {
+                type.name = newName
+                renamed = true
+            }
+        }
+
+        let existingNames = Set(existing.map { $0.name })
         var inserted = false
         for seed in DefaultPatchTypes.seeds where !existingNames.contains(seed.name) {
             context.insert(PatchType(name: seed.name, iconKey: seed.iconKey, badgeText: seed.badgeText))
             inserted = true
         }
-        if inserted {
+        if inserted || renamed {
             try? context.save()
         }
     }

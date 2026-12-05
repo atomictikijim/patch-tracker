@@ -10,6 +10,14 @@ object DefaultPatchTypes {
 
     data class Seed(val name: String, val iconKey: String, val badgeText: String? = null)
 
+    /**
+     * Built-in patches renamed since they shipped, old name to new. Seeding below is insert-if-absent
+     * by unique name, so renaming a seed alone would leave every existing device holding both rows,
+     * with the awards already recorded pointing at the old one. `AppDatabase`'s on-open callback
+     * applies these first, renaming the row in place so its id — and those awards — carry over.
+     */
+    val RENAMES = mapOf("9-Ball 20-0 Shutout" to "20-0")
+
     val SEEDS = listOf(
         // Leadership patches
         Seed("Division Rep", "division_rep"),
@@ -30,7 +38,7 @@ object DefaultPatchTypes {
         Seed("9-Ball Break and Run", "break_run_9"),
         Seed("9-Ball Mini Slam", "mini_slam_9"),
         Seed("9-Ball Clean Sweep", "clean_sweep"),
-        Seed("9-Ball 20-0 Shutout", "shutout_9", "20-0"),
+        Seed("20-0", "shutout_9", "20-0"),
         Seed("I Beat a 7 (9-Ball)", "beat_9", "7"),
         Seed("I Beat an 8 (9-Ball)", "beat_9", "8"),
         Seed("I Beat a 9 (9-Ball)", "beat_9", "9"),

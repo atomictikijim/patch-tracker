@@ -40,9 +40,20 @@ abstract class AppDatabase : RoomDatabase() {
                     .addCallback(object : RoomDatabase.Callback() {
                         // Runs on every open (not just first creation) so the default catalog is
                         // restored after a destructive migration, using unique-name IGNORE inserts
-                        // so it never duplicates patches the league already has.
+                        // so it never duplicates patches the league already has. Built-in renames
+                        // (DefaultPatchTypes.RENAMES) are applied first, in place.
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)
+                            // Renames of built-in patches run first and synchronously, so the
+                            // insert-if-absent seeding below can never recreate a row under an old
+                            // name. OR IGNORE leaves a device that already holds the new name alone
+                            // instead of failing on the unique-name index.
+                            DefaultPatchTypes.RENAMES.forEach { (from, to) ->
+                                db.execSQL(
+                                    "UPDATE OR IGNORE patch_types SET name = ? WHERE name = ?",
+                                    arrayOf(to, from)
+                                )
+                            }
                             scope.launch(Dispatchers.IO) {
                                 INSTANCE?.patchTypeDao()?.insertAll(
                                     DefaultPatchTypes.SEEDS.map {

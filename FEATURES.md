@@ -255,7 +255,9 @@ first** — teams reference players by number, so the players must already exist
 
 The Patch Types tab is the catalog of patches that can be awarded. It comes
 pre-loaded with the real APA patch catalog, each shown with its own icon (and,
-where relevant, a small badge such as a skill-level number).
+where relevant, a small badge such as a skill-level number). The 9-ball patch
+for running a match to a 20-0 shutout is named simply **20-0**, with the score
+on its icon.
 
 - The catalog restores itself automatically — the standard APA patches can't be
   permanently lost.
