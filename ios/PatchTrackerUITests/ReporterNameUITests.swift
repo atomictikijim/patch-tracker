@@ -91,6 +91,9 @@ final class ReporterNameUITests: XCTestCase {
     }
 
     private func openSessionsTab(in app: XCUIApplication) {
+        // `launch()` returns before the first frame renders, so wait for the tab bar rather than
+        // querying it straight away.
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 20)
         // iOS 26 draws the tab bar as its own floating control, so the tab may be a plain button
         // rather than one inside `app.tabBars`.
         let inTabBar = app.tabBars.buttons["Sessions"]
@@ -110,18 +113,16 @@ final class ReporterNameUITests: XCTestCase {
     /// but iOS 26 may expose it without text, so fall back to the first bar button.
     private func goBackToList(in app: XCUIApplication) {
         if app.navigationBars["Sessions"].exists { return }
-        // A tab root has no back button, and its first bar button is a toolbar action (the
-        // Patches tab opens with "Add patch award" in front) — tapping that would open a sheet
-        // over the tab bar instead of going anywhere.
-        let roots = ["Patch Tracker", "Players", "Teams", "Patch Types"]
-        if roots.contains(where: { app.navigationBars[$0].exists }) { return }
+        // Only the pushed session has a back button. Everywhere else the first bar button is a
+        // toolbar action — on the Patches tab it is "Add patch award", whose sheet covers the tab
+        // bar — and at launch the frame has not rendered yet, so nothing here may be tapped.
+        guard app.navigationBars["UI Test Session"].exists else { return }
 
         let titled = app.navigationBars.buttons["Sessions"]
         if titled.exists {
             titled.tap()
         } else {
-            let first = app.navigationBars.buttons.firstMatch
-            if first.exists { first.tap() }
+            app.navigationBars.buttons.firstMatch.tap()
         }
         _ = app.navigationBars["Sessions"].waitForExistence(timeout: 5)
     }
