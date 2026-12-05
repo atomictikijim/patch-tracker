@@ -156,32 +156,59 @@ workflows:
             -scheme "$XCODE_SCHEME" \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
+      # Codemagic's test report only reads JUnit XML, never an .xcresult, so each step converts
+      # its own result bundle right after the run — a passing conversion would not exist on a
+      # failure, and a failed test has to be named on the build page (and in the failure report)
+      # instead of sitting in a log behind a login. The bundle is picked explicitly (the newest)
+      # so the two steps never convert each other's run.
       - name: Run unit tests
         script: |
           cd ios
+          set -e
           xcodebuild build-for-testing \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath DerivedData
+          set +e
           xcodebuild test-without-building \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
             -only-testing:PatchTrackerTests \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath DerivedData
+          status=$?
+          set -e
+          result=$(ls -td DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1)
+          if [ -n "$result" ]; then
+            # A conversion problem must not stand in for the test result, hence the warning.
+            xcode-project junit-test-results -p "$result" -o "$CM_BUILD_DIR/build/ios/test/unit" \
+              || echo "warning: could not convert the unit-test results to JUnit XML"
+          fi
+          exit $status
+        test_report: build/ios/test/unit/*.xml
       # Runs the app itself on the simulator, so a SwiftUI screen that only compiles is still
       # caught (ReporterNameUITests drives the reporter-name guard end to end). Shares the build
       # above, so it only adds the UI run, not a second compile.
       - name: Run UI tests
         script: |
           cd ios
+          set +e
           xcodebuild test-without-building \
             -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
             -only-testing:PatchTrackerUITests \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath DerivedData
+          status=$?
+          set -e
+          result=$(ls -td DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1)
+          if [ -n "$result" ]; then
+            xcode-project junit-test-results -p "$result" -o "$CM_BUILD_DIR/build/ios/test/ui" \
+              || echo "warning: could not convert the UI-test results to JUnit XML"
+          fi
+          exit $status
+        test_report: build/ios/test/ui/*.xml
     publishing:
       email:
         recipients:
