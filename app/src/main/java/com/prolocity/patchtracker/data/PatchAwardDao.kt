@@ -172,19 +172,17 @@ interface PatchAwardDao {
     @Query("UPDATE patch_award_lines SET syncedAt = NULL WHERE id = :id")
     suspend fun markUnsyncedLine(id: Long)
 
-    // An edit's save re-inserts the event's lines (which start unsynced), so this only guards a
-    // path that updates an event without replacing its lines.
-    @Query("UPDATE patch_award_lines SET syncedAt = NULL WHERE eventId = :eventId")
-    suspend fun markUnsyncedEvent(eventId: Long)
-
+    // Deleting an event must unmark the session's remaining lines: its own lines cascade away with
+    // it, and without this the session would read "Nothing to sync" while the sheet keeps the rows
+    // the rep deleted. Called before the delete itself.
     @Query(
         """
-        SELECT COUNT(*) FROM patch_award_lines
+        UPDATE patch_award_lines SET syncedAt = NULL
         WHERE eventId IN (SELECT id FROM patch_award_events WHERE sessionId = :sessionId)
-          AND syncedAt IS NULL
+          AND eventId != :eventId
         """
     )
-    suspend fun countUnsyncedForSession(sessionId: Long): Int
+    suspend fun markUnsyncedSessionExceptEvent(sessionId: Long, eventId: Long)
 
     @Query("DELETE FROM patch_award_lines WHERE eventId = :eventId")
     suspend fun clearLines(eventId: Long)

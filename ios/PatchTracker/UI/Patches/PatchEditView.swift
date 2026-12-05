@@ -406,6 +406,8 @@ struct PatchEditView: View {
 
     private func deleteEvent() {
         guard let event else { return }
+        // The session's remaining lines must be sent again, so the deleted rows leave the sheet.
+        SyncMarks.markSessionUnsynced(except: event, in: context)
         context.delete(event)
         try? context.save()
         dismiss()

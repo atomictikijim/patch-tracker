@@ -103,7 +103,12 @@ class PatchRepository(
         patchAwardDao.setLines(event.id, lines)
     }
 
-    suspend fun deletePatchAwardEvent(event: PatchAwardEvent) = patchAwardDao.deleteEvent(event)
+    // Deleting an event unmarks the session's remaining lines first, so the next Sync rewrites the
+    // session and the deleted rows leave the sheet (the event's own lines cascade away with it).
+    suspend fun deletePatchAwardEvent(event: PatchAwardEvent) {
+        patchAwardDao.markUnsyncedSessionExceptEvent(event.sessionId, event.id)
+        patchAwardDao.deleteEvent(event)
+    }
 
     // Both of these are edits, so they clear the line's synced mark: the next Sync must send the
     // session again rather than report that there is nothing to send.
@@ -122,8 +127,6 @@ class PatchRepository(
     // unsynced and the next tap sends again.
     suspend fun markSessionSynced(sessionId: Long, at: Long = System.currentTimeMillis()) =
         patchAwardDao.markSyncedForSession(sessionId, at)
-
-    suspend fun markEventUnsynced(eventId: Long) = patchAwardDao.markUnsyncedEvent(eventId)
 
     suspend fun getTeam(id: Long): Team? = teamDao.getById(id)
 

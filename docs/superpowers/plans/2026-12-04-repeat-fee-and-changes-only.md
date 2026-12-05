@@ -398,12 +398,14 @@ git commit -m "feat: block awarding a repeat patch until its $1 is collected"
 
 **Files:**
 - Modify: `app/src/main/java/com/prolocity/patchtracker/data/SyncGate.kt`
-- Modify: `app/src/main/java/com/prolocity/patchtracker/data/PatchAwardDao.kt` (the synced marks)
-- Modify: `app/src/main/java/com/prolocity/patchtracker/data/PatchRepository.kt` (mark on success, unmark on every edit)
+- Modify: `app/src/main/java/com/prolocity/patchtracker/data/PatchAwardDao.kt` (the synced marks and the removal rule)
+- Modify: `app/src/main/java/com/prolocity/patchtracker/data/PatchRepository.kt` (mark on success, unmark on every edit, and unmark the session's remaining lines on a delete)
+- Create: `app/src/androidTest/java/com/prolocity/patchtracker/data/SyncMarksTest.kt` (the removal rule; Room needs the in-memory database)
 - Modify: `app/src/main/java/com/prolocity/patchtracker/ui/sessions/SessionDetailScreen.kt` (pass `anyUnsynced`, mark on success)
 - Modify: `app/src/test/java/com/prolocity/patchtracker/data/SyncGateTest.kt`
 - Modify: `app/src/test/java/com/prolocity/patchtracker/data/SyncPayloadTest.kt` (if it drives the marks)
 - Modify: `ios/PatchTracker/Data/SyncGate.swift`
+- Create: `ios/PatchTracker/Data/SyncMarks.swift` (the removal rule)
 - Modify: `ios/PatchTracker/UI/Sessions/SessionDetailView.swift`
 - Modify: `ios/PatchTracker/UI/Patches/PatchListView.swift` (`markFulfilled` and "Collect $1" clear the mark)
 - Modify: `ios/PatchTracker/UI/Patches/PatchEditView.swift` (the save replaces the event's lines, which start unsynced)
@@ -412,8 +414,8 @@ git commit -m "feat: block awarding a repeat patch until its $1 is collected"
 **Interfaces:**
 - Consumes: `PatchAwardLine.syncedAt` (Task 1); `PatchAwardLine.repeatFeePaid` (Task 1/2); `SyncGate.of` / `SyncGateState` and `maySendOpenBody` (existing); `SessionSyncState` (existing).
 - Produces: Android `SyncGate.of(finalized: Boolean, lineCount: Int, uploadedBefore: Boolean, anyUnsynced: Boolean, hasPendingUpload: Boolean): SyncGateState` — finalized unchanged; an open session is READY when `anyUnsynced`, or when `lineCount == 0 && uploadedBefore`; `HIDDEN` when `lineCount == 0 && !uploadedBefore`; otherwise `NOTHING_TO_SYNC`.
-- Produces: `PatchAwardDao.markSyncedForSession(sessionId, at)`, `markUnsyncedLine(lineId)`, `markUnsyncedEvent(eventId)`, `countUnsyncedForSession(sessionId)`; `PatchRepository.markSessionSynced(sessionId, at)` and `markEventUnsynced(eventId)`.
-- Produces: iOS `SyncGate.of(finalized:lineCount:uploadedBefore:anyUnsynced:hasPendingUpload:)` with the same table; `SessionDetailView` marks `line.syncedAt = .now` for each line after a successful before-finalize upload.
+- Produces: `PatchAwardDao.markSyncedForSession(sessionId, at)`, `markUnsyncedLine(lineId)`, `markUnsyncedSessionExceptEvent(sessionId, eventId)`; `PatchRepository.markSessionSynced(sessionId, at)` and `deletePatchAwardEvent(event)`, which unmarks the session's remaining lines **before** the delete.
+- Produces: iOS `SyncGate.of(finalized:lineCount:uploadedBefore:anyUnsynced:hasPendingUpload:)` with the same table; `SessionDetailView` marks `line.syncedAt = .now` for each line after a successful before-finalize upload; `SyncMarks.markSessionUnsynced(except:in:)` unmarks the session's remaining lines before a delete.
 
 - [ ] **Step 1: Write the failing Android `SyncGateTest` cases**
 
@@ -426,11 +428,6 @@ fun `an open session with an unsynced line is ready`() {
 @Test
 fun `an open session with every line synced has nothing to sync`() {
     assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(finalized = false, lineCount = 2, uploadedBefore = true, anyUnsynced = false, hasPendingUpload = false))
-}
-
-@Test
-fun `an open session never uploaded is ready`() {
-    assertEquals(SyncGateState.READY, SyncGate.of(finalized = false, lineCount = 2, uploadedBefore = false, anyUnsynced = false, hasPendingUpload = false))
 }
 
 @Test
@@ -449,7 +446,7 @@ Expected: FAIL to compile — `anyUnsynced` is not a parameter.
 
 - [ ] **Step 3: Implement the gate, the DAO marks and the repository helpers**
 
-`SyncGate.of` as in the Interfaces block (the finalized branch is unchanged). `PatchAwardDao` gains the four statements (the `syncedAt = :at` write uses the event-to-session subquery; the unmark writes set `syncedAt = NULL` by line id, by event id, or for a session's events). `PatchRepository`: `markSessionSynced(sessionId, at = System.currentTimeMillis())`, `markEventUnsynced(eventId)`, and `markLineFulfilled`/`markRepeatFeePaid` also call `markUnsyncedLine(lineId)`; `addPatchAwardEvent`/`updatePatchAwardEvent` need no explicit clear (their lines are inserted with a null `syncedAt`), but the session's **other** lines are untouched, so an edit clears only the edited event's lines — the mark survives on the rest, and the gate's session-level "any unsynced" covers it.
+`SyncGate.of` as in the Interfaces block (the finalized branch is unchanged). `PatchAwardDao` gains the three statements (the `syncedAt = :at` write uses the event-to-session subquery; the unmark writes set `syncedAt = NULL` by line id, and for a session's events except the one being deleted). `PatchRepository`: `markSessionSynced(sessionId, at = System.currentTimeMillis())`, `deletePatchAwardEvent(event)` unmarks the session's remaining lines before the delete, and `markLineFulfilled`/`markRepeatFeePaid` also call `markUnsyncedLine(lineId)`; `addPatchAwardEvent`/`updatePatchAwardEvent` need no explicit clear (their lines are inserted with a null `syncedAt`), but the session's **other** lines are untouched, so an edit clears only the edited event's lines — the mark survives on the rest, and the gate's session-level "any unsynced" covers it.
 
 - [ ] **Step 4: Wire `SessionDetailScreen` and run**
 
@@ -460,11 +457,11 @@ Expected: PASS — the new gate cases and every existing test.
 
 - [ ] **Step 5: Write the failing iOS `SyncGateTests` cases**
 
-Mirror the four Android cases with `SyncGate.of(finalized:lineCount:uploadedBefore:anyUnsynced:hasPendingUpload:)`; every existing call gains the argument.
+Mirror the three Android cases with `SyncGate.of(finalized:lineCount:uploadedBefore:anyUnsynced:hasPendingUpload:)`; every existing call gains the argument. Add `SyncMarksTests` for the removal rule (`SyncMarks.eventsToUnmark(except:)`), built from plain, uninserted models — no store.
 
 - [ ] **Step 6: Implement the iOS gate, the marking and the edits, then parse-check**
 
-`SyncGate.swift`: the new parameter and the table. `SessionDetailView`: `syncLive`'s success sets each line's `syncedAt = .now` and saves; the screen computes `anyUnsynced` from the session's lines. `PatchListView`'s `markFulfilled` and "Collect $1", and `PatchEditView`'s save, replace/re-save their lines so the marks clear (the edit view re-creates the event's lines, exactly like the Android `setLines` convention — verify the file's current save and keep its shape).
+`SyncGate.swift`: the new parameter and the table. `SessionDetailView`: `syncLive`'s success sets each line's `syncedAt = .now` and saves; the screen computes `anyUnsynced` from the session's lines. `SyncMarks.swift`: `markSessionUnsynced(except:in:)`, called by `PatchListView.delete` and `PatchEditView.deleteEvent` before the delete. `PatchListView`'s `markFulfilled` and "Collect $1", and `PatchEditView`'s save, replace/re-save their lines so the marks clear (the edit view re-creates the event's lines, exactly like the Android `setLines` convention — verify the file's current save and keep its shape).
 
 Run: `swiftc -parse ios/PatchTracker/Data/SyncGate.swift ios/PatchTracker/UI/Sessions/SessionDetailView.swift ios/PatchTracker/UI/Patches/PatchListView.swift ios/PatchTracker/UI/Patches/PatchEditView.swift ios/PatchTrackerTests/SyncTests.swift`
 Expected: clean, no diagnostics.

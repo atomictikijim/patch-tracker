@@ -32,10 +32,6 @@ enum SyncGate {
         }
         if anyUnsynced { return .ready }
         if lineCount == 0 { return uploadedBefore ? .ready : .hidden }
-        // An open session with lines but no successful upload cannot be "nothing to sync": its
-        // lines are inserted unsynced (and a restored session's lines come in unsynced too), so
-        // this only guards a lost mark; sending is the harmless replacement.
-        if !uploadedBefore { return .ready }
         return .nothingToSync
     }
 }

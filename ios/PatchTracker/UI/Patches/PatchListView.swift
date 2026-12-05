@@ -398,6 +398,8 @@ struct PatchListView: View {
     }
 
     private func delete(_ event: PatchAwardEvent) {
+        // The session's remaining lines must be sent again, so the deleted rows leave the sheet.
+        SyncMarks.markSessionUnsynced(except: event, in: context)
         context.delete(event)
         try? context.save()
         pendingDelete = nil

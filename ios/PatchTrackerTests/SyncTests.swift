@@ -668,13 +668,6 @@ final class SyncGateTests: XCTestCase {
         )
     }
 
-    func testAnOpenSessionNeverUploadedIsReady() {
-        XCTAssertEqual(
-            SyncGate.of(finalized: false, lineCount: 2, uploadedBefore: false, anyUnsynced: false, hasPendingUpload: false),
-            .ready
-        )
-    }
-
     func testAnEmptySessionNeverUploadedIsHiddenAndAnUploadedOneCanClear() {
         XCTAssertEqual(
             SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: false, anyUnsynced: false, hasPendingUpload: false),
@@ -683,6 +676,25 @@ final class SyncGateTests: XCTestCase {
         XCTAssertEqual(
             SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: true, anyUnsynced: false, hasPendingUpload: false),
             .ready
+        )
+    }
+}
+
+/// Deleting an event in an open session unmarks the session's remaining lines, so the next tap
+/// rewrites the session and the deleted rows leave the sheet. Plain, uninserted models, so no store.
+final class SyncMarksTests: XCTestCase {
+    func testDeletingAnEventUnmarksTheSessionsOtherEventsOnly() {
+        let session = Session(name: "Fall 2026", createdDate: .now)
+        let deleted = PatchAwardEvent(division: "012", dateEarned: .now, player: nil, session: session)
+        let kept = PatchAwardEvent(division: "012", dateEarned: .now, player: nil, session: session)
+        let keptLine = PatchAwardLine(awardedAtTime: true, event: kept, patchType: nil)
+        keptLine.syncedAt = .now
+        let deletedLine = PatchAwardLine(awardedAtTime: true, event: deleted, patchType: nil)
+        deletedLine.syncedAt = .now
+
+        XCTAssertEqual(
+            SyncMarks.eventsToUnmark(except: deleted).map(\.persistentModelID),
+            [kept.persistentModelID]
         )
     }
 }

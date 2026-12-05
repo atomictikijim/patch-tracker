@@ -32,10 +32,6 @@ object SyncGate {
         anyUnsynced -> SyncGateState.READY
         lineCount == 0 && uploadedBefore -> SyncGateState.READY
         lineCount == 0 -> SyncGateState.HIDDEN
-        // An open session with lines but no successful upload cannot be "nothing to sync": its
-        // lines are inserted unsynced (and a restored session's lines come in unsynced too), so
-        // this only guards a lost mark; sending is the harmless replacement.
-        !uploadedBefore -> SyncGateState.READY
         else -> SyncGateState.NOTHING_TO_SYNC
     }
 

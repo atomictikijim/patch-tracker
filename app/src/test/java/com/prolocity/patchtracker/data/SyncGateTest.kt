@@ -70,11 +70,6 @@ class SyncGateTest {
     }
 
     @Test
-    fun anOpenSessionNeverUploadedIsReady() {
-        assertEquals(SyncGateState.READY, SyncGate.of(false, 2, false, false, false))
-    }
-
-    @Test
     fun anEmptySessionNeverUploadedIsHiddenAndAnUploadedOneCanClear() {
         assertEquals(SyncGateState.HIDDEN, SyncGate.of(false, 0, false, false, false))
         assertEquals(SyncGateState.READY, SyncGate.of(false, 0, true, false, false))
