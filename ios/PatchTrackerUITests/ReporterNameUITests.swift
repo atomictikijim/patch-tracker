@@ -110,6 +110,11 @@ final class ReporterNameUITests: XCTestCase {
     /// but iOS 26 may expose it without text, so fall back to the first bar button.
     private func goBackToList(in app: XCUIApplication) {
         if app.navigationBars["Sessions"].exists { return }
+        // A tab root has no back button, and its first bar button is a toolbar action (the
+        // Patches tab opens with "Add patch award" in front) — tapping that would open a sheet
+        // over the tab bar instead of going anywhere.
+        let roots = ["Patch Tracker", "Players", "Teams", "Patch Types"]
+        if roots.contains(where: { app.navigationBars[$0].exists }) { return }
 
         let titled = app.navigationBars.buttons["Sessions"]
         if titled.exists {
