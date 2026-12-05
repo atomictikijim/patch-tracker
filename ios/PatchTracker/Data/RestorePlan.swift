@@ -10,7 +10,7 @@ struct RestoredLine: Equatable {
     /// fee deployment has no such field, and every repeat it recorded was recorded without a
     /// fee decision, so a missing value counts as **paid** — a restored repeat can still be
     /// awarded. Meaningless on a first award (that one is free).
-    let repeatFeePaid: Bool
+    var repeatFeePaid: Bool = true
 }
 
 /// One award entry (a player earning patches on a day, in a division) a restore would add.

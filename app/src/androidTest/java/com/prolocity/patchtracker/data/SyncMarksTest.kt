@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,54 @@ class SyncMarksTest {
 
     @After
     fun tearDown() = db.close()
+
+    // The restore's central claim, which reading the insert cannot prove: the inserted line keeps the
+    // sheet's fee mark and starts unsynced, so a replacement phone can send the session again.
+    @Test
+    fun aRestoredLineCarriesItsFeeMarkAndStaysUnsynced() = runBlocking {
+        repository.restoreSessions(
+            RestorePlanResult(
+                sessions = listOf(
+                    RestoredSession(
+                        syncId = "restored-sync-1",
+                        name = "Fall 2026",
+                        createdDate = LocalDate.of(2026, 11, 1),
+                        awards = listOf(
+                            RestoredAward(
+                                playerNumber = "12345",
+                                division = "012",
+                                dateEarned = LocalDate.of(2026, 12, 1),
+                                lines = listOf(
+                                    RestoredLine(
+                                        patchName = "Mini Slam",
+                                        awardedAtTime = true,
+                                        fulfilledDate = null,
+                                        optedForRaffle = false,
+                                        repeatFeePaid = true
+                                    )
+                                )
+                            )
+                        )
+                    )
+                ),
+                identity = RestoredIdentity(
+                    name = "Dana",
+                    playerNumber = "12345",
+                    divisions = listOf("012")
+                ),
+                skipped = 0
+            )
+        )
+
+        val cursor = db.openHelper.readableDatabase
+            .query("SELECT repeatFeePaid, syncedAt FROM patch_award_lines")
+        cursor.use {
+            assertTrue("the restore inserted the line", it.moveToFirst())
+            assertEquals("the fee mark comes back", 1, it.getInt(0))
+            assertTrue("a restored line starts unsynced", it.isNull(1))
+            assertEquals("the restore inserted exactly one line", 1, it.count)
+        }
+    }
 
     @Test
     fun deletingAnEventUnmarksTheSessionsRemainingLines() = runBlocking {

@@ -120,18 +120,26 @@ test('a repeat patch carries its $1 mark to the sheet and back', () => {
   assert.strictEqual(pulled.lines.find((l) => l.patchName === 'Rackless').feePaid, true);
 });
 
-test('a phone that sends no fee mark stores false', () => {
+test('a line that says not paid stores false', () => {
   const feeEnv = makeSandbox();
   feeEnv.initSheet();
   const feeToken = feeEnv.addRep('Fee Rep');
-  assert.strictEqual(post(feeEnv, fixture(feeEnv, { token: feeToken })).ok, true);
+  const payload = fixture(feeEnv, { token: feeToken });
+  payload.awards.forEach((award) => {
+    award.patches.forEach((patch) => { patch.feePaid = true; });
+  });
+  payload.awards[1].patches[0].feePaid = false; // 'Rackless', a repeat the player chose not to pay for
+  assert.strictEqual(post(feeEnv, payload).ok, true);
 
   const pulled = post(feeEnv, { schema: 1, token: feeToken, action: 'pull' });
   assert.strictEqual(pulled.lines.length, 4);
-  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, false));
+  assert.strictEqual(pulled.lines.find((l) => l.patchName === 'Rackless').feePaid, false);
+  pulled.lines
+    .filter((l) => l.patchName !== 'Rackless')
+    .forEach((line) => assert.strictEqual(line.feePaid, true, 'the present marks are kept'));
 });
 
-test('an upload from a phone without feePaid stores false', () => {
+test("an old phone's repeat counts as paid at the sheet", () => {
   const olderEnv = makeSandbox();
   olderEnv.initSheet();
   const olderToken = olderEnv.addRep('Older Phone');
@@ -143,7 +151,9 @@ test('an upload from a phone without feePaid stores false', () => {
 
   const pulled = post(olderEnv, { schema: 1, token: olderToken, action: 'pull' });
   assert.strictEqual(pulled.lines.length, 4);
-  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, false));
+  // An awarded repeat that no list can settle must not come back: an old phone has no fee
+  // concept, so a missing key counts as paid, the same rule a restored line follows.
+  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, true));
 });
 
 test('a pull from a Lines tab that predates feePaid leaves the key out', () => {
