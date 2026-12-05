@@ -14,12 +14,13 @@ import org.junit.runner.RunWith
 // app's own database, and only then — it looks the DAO up on `INSTANCE`, which `buildForTest` deliberately
 // never sets, so the other catalog tests replay the seed step instead. This launches the real app, whose
 // `PatchTrackerApplication` opens the database through `getInstance`, and waits for the seeding coroutine
-// before asserting the whole catalog is in the store. On a fresh install that is the case the iOS
-// `SeededCatalogueUITests` cover; seeding only inserts what is absent, so the assertions hold on an install
-// that already has the catalog as well, which is why this can run on the owner's own tablet: it reads the
-// app's database and never deletes anything, and the only writes are the ones every launch already makes.
+// before asserting the whole catalog is in the store. That is the Android half of the iOS
+// `SeededCatalogueUITests`. Seeding only inserts what is absent, so the assertions hold on a fresh install
+// and on an install whose catalog already exists alike, which is why this can run on the owner's own
+// tablet as well as CI's fresh emulator: it reads the app's database and never deletes anything, and the
+// only writes are the ones every launch already makes.
 @RunWith(AndroidJUnit4::class)
-class CatalogFreshInstallTest {
+class CatalogSeededOnLaunchTest {
 
     private companion object {
         const val SEEDING_TIMEOUT_MS = 20_000L
