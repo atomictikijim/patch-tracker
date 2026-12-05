@@ -136,11 +136,20 @@ class RepeatRulesTest {
     }
 
     @Test
-    fun aRaffleOptedRepeatShowsNoFee() {
-        // The player who takes the raffle is not receiving the patch, so there is nothing to collect.
-        assertFalse(RepeatRules.feeShown(repeat = true, optedForRaffle = true))
-        assertTrue(RepeatRules.feeShown(repeat = true, optedForRaffle = false))
-        assertFalse(RepeatRules.feeShown(repeat = false, optedForRaffle = false))
+    fun aRepeatTakenInsteadOfTheRaffleShowsNoFee() {
+        // The player who takes the raffle instead of the patch is receiving nothing, so there is no $1.
+        assertFalse(RepeatRules.feeShown(repeat = true, raffleInsteadOfPatch = true))
+        assertTrue(RepeatRules.feeShown(repeat = true, raffleInsteadOfPatch = false))
+        assertFalse(RepeatRules.feeShown(repeat = false, raffleInsteadOfPatch = false))
+    }
+
+    @Test
+    fun anAwardedRepeatThatAlsoEnteredTheRaffleStillOwesItsFee() {
+        // The raffle is an add-on: taking the patch as well means the repeat's $1 is still due.
+        val takenAndRaffled = RepeatRules.feeShown(repeat = true, raffleInsteadOfPatch = false)
+        assertTrue(takenAndRaffled)
+        assertFalse(RepeatRules.mayMarkAwarded(takenAndRaffled, repeatFeePaid = false))
+        assertTrue(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, raffleInsteadOfPatch = false))
     }
 
     @Test
@@ -185,26 +194,26 @@ class RepeatRulesTest {
     fun anUnpaidRepeatOffersCollectEvenWhenItIsAwardedAndAPaidOrRaffleOneDoesNot() {
         // An awarded repeat whose $1 is uncollected must be settlable from the list, and a raffle repeat
         // owes no fee at all.
-        assertTrue(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, optedForRaffle = false))
-        assertFalse(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = true, optedForRaffle = false))
-        assertFalse(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, optedForRaffle = true))
-        assertFalse(RepeatRules.shouldOfferCollect(repeat = false, repeatFeePaid = false, optedForRaffle = false))
+        assertTrue(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, raffleInsteadOfPatch = false))
+        assertFalse(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = true, raffleInsteadOfPatch = false))
+        assertFalse(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, raffleInsteadOfPatch = true))
+        assertFalse(RepeatRules.shouldOfferCollect(repeat = false, repeatFeePaid = false, raffleInsteadOfPatch = false))
     }
 
     @Test
     fun aPaidRepeatShowsTheQuietPaidMarkAndARaffleOrFirstOneDoesNot() {
-        assertTrue(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = true, optedForRaffle = false))
-        assertFalse(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = false, optedForRaffle = false))
-        assertFalse(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = true, optedForRaffle = true))
-        assertFalse(RepeatRules.showsPaidMark(repeat = false, repeatFeePaid = true, optedForRaffle = false))
+        assertTrue(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = true, raffleInsteadOfPatch = false))
+        assertFalse(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = false, raffleInsteadOfPatch = false))
+        assertFalse(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = true, raffleInsteadOfPatch = true))
+        assertFalse(RepeatRules.showsPaidMark(repeat = false, repeatFeePaid = true, raffleInsteadOfPatch = false))
     }
 
     @Test
     fun anAwardedUnpaidRepeatCannotBeSavedWhileARaffleOrPaidRepeatCan() {
         // The save re-checks the same rule the picker enforces, so unticking the fee after picking
         // Awarded cannot store an awarded unpaid repeat.
-        assertFalse(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, optedForRaffle = false), repeatFeePaid = false))
-        assertTrue(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, optedForRaffle = false), repeatFeePaid = true))
-        assertTrue(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, optedForRaffle = true), repeatFeePaid = false))
+        assertFalse(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, raffleInsteadOfPatch = false), repeatFeePaid = false))
+        assertTrue(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, raffleInsteadOfPatch = false), repeatFeePaid = true))
+        assertTrue(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, raffleInsteadOfPatch = true), repeatFeePaid = false))
     }
 }

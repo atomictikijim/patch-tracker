@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.app.ShareCompat
-import com.prolocity.patchtracker.data.PatchLineStatus
 import com.prolocity.patchtracker.data.TeamWithMembers
 import com.prolocity.patchtracker.ui.components.clearShareCache
 import com.prolocity.patchtracker.ui.components.patchPhotoUriFor
@@ -125,7 +124,9 @@ internal fun buildShareSummary(
             .joinToString(", ") { (name, linesForName) ->
                 val count = linesForName.size
                 val repeatCount = linesForName.count { it.lineId in repeatLineIds }
-                val isRaffle = linesForName.any { it.status == PatchLineStatus.RAFFLE }
+                // Any line that entered the Mini Mania raffle, whether it took the patch as well or
+                // instead of it, flags the patch - the raffle is an add-on now, not a status.
+                val isRaffle = linesForName.any { it.optedForRaffle }
                 val tags = buildList {
                     if (repeatCount > 0) add(if (count > 1) "repeat ×$repeatCount" else "repeat")
                     if (isRaffle) add("raffle")

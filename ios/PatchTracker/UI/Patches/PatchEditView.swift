@@ -17,23 +17,28 @@ private struct PatchLineState: Identifiable {
     var optedForRaffle = false
     var fulfilled = false
     var fulfilledDate = DateOnly.today()
-    /// True once the rep collected this repeat patch's $1. Only a repeat charges it, and a repeat
-    /// cannot be set to Awarded until it is set (RepeatRules.mayMarkAwarded).
+    /// True once the rep collected this repeat patch's $1. Only a repeat that actually takes the
+    /// patch charges it, and such a line cannot be set to Awarded until it is set
+    /// (RepeatRules.mayMarkAwarded).
     var repeatFeePaid = false
+    /// The raffle's own $1, ticked once the rep has it. Not stored: the form refuses to save a
+    /// raffle entry until it is ticked, so a saved raffle line is always one the player paid for.
+    /// Seeded from the line's existing raffle mark when editing.
+    var raffleFeeCollected = false
 
-    /// The three-way status this line is currently set to, and the setter that keeps
-    /// `awardedAtTime`/`optedForRaffle` mutually exclusive — mirrors the Android edit screen's
-    /// three `FilterChip`s resetting each other.
+    /// The status this line is currently set to. Awarded keeps the raffle mark (a player can take the
+    /// patch and enter the raffle); the raffle option means "instead of the patch", and Still owed has
+    /// no raffle form at all — mirrors the Android edit screen's three `FilterChip`s.
     var status: PatchLineStatus {
         get { patchLineStatus(awardedAtTime: awardedAtTime, fulfilledDate: nil, optedForRaffle: optedForRaffle) }
         set {
             switch newValue {
             case .awarded:
                 awardedAtTime = true
-                optedForRaffle = false
             case .owed:
                 awardedAtTime = false
                 optedForRaffle = false
+                raffleFeeCollected = false
             case .raffle:
                 awardedAtTime = false
                 optedForRaffle = true
@@ -99,7 +104,13 @@ struct PatchEditView: View {
         !isLocked && selectedPlayer != nil && selectedSession != nil && division != nil
             && !lines.isEmpty && lines.allSatisfy { $0.patchType != nil }
             && draftRepeatIndices.allSatisfy { lines[$0].status != .awarded || lines[$0].repeatFeePaid }
+            // A raffle entry costs the player $1, collected as they opt in, so it cannot be saved
+            // until the rep records having it.
+            && lines.allSatisfy { !$0.optedForRaffle || $0.raffleFeeCollected }
     }
+
+    /// The message shown while a raffle entry's $1 is unrecorded.
+    static let raffleFeeRequired = "Collect the $1 for the Mini Mania entry."
 
     /// Which cards are repeats by the very rule the Patches list uses (RepeatRules), judged against
     /// the saved lines at this moment's player/session/division/patch/date. The event being edited is
@@ -298,7 +309,10 @@ struct PatchEditView: View {
                 }
             }
 
-            if RepeatRules.feeShown(isRepeat: isRepeat, optedForRaffle: line.wrappedValue.optedForRaffle) {
+            // A repeat the player took the raffle *instead of* pays nothing — no patch is handed over
+            // — while an awarded repeat that also entered the raffle still costs its $1.
+            let raffleInsteadOfPatch = line.wrappedValue.status == .raffle
+            if RepeatRules.feeShown(isRepeat: isRepeat, raffleInsteadOfPatch: raffleInsteadOfPatch) {
                 Toggle("$1 collected", isOn: line.repeatFeePaid)
             }
 
@@ -309,11 +323,26 @@ struct PatchEditView: View {
             }
             .pickerStyle(.segmented)
 
-            if RepeatRules.feeShown(isRepeat: isRepeat, optedForRaffle: line.wrappedValue.optedForRaffle)
+            if RepeatRules.feeShown(isRepeat: isRepeat, raffleInsteadOfPatch: raffleInsteadOfPatch)
                 && !line.wrappedValue.repeatFeePaid {
                 Text(RepeatRules.feeRequired)
                     .font(.caption)
                     .foregroundStyle(.red)
+            }
+
+            // The raffle is an add-on: on an awarded line this records that the player also entered
+            // it, with the patch still handed over. The picker's raffle option already covers
+            // "instead of the patch".
+            if line.wrappedValue.awardedAtTime {
+                Toggle("Also entered Mini Mania raffle", isOn: raffleAddOnBinding(line))
+            }
+            if line.wrappedValue.optedForRaffle {
+                Toggle("Raffle $1 collected", isOn: line.raffleFeeCollected)
+                if !line.wrappedValue.raffleFeeCollected {
+                    Text(Self.raffleFeeRequired)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             }
 
             if !line.wrappedValue.awardedAtTime && !line.wrappedValue.optedForRaffle {
@@ -324,6 +353,18 @@ struct PatchEditView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// The raffle add-on on an awarded line: turning it off clears the $1 mark too, so the toggle
+    /// cannot leave a stale "collected" behind.
+    private func raffleAddOnBinding(_ line: Binding<PatchLineState>) -> Binding<Bool> {
+        Binding(
+            get: { line.wrappedValue.optedForRaffle },
+            set: { isOn in
+                line.wrappedValue.optedForRaffle = isOn
+                if !isOn { line.wrappedValue.raffleFeeCollected = false }
+            }
+        )
     }
 
     /// A repeat cannot be switched to Awarded until its $1 is marked collected; the picker then keeps
@@ -361,7 +402,8 @@ struct PatchEditView: View {
                 optedForRaffle: line.optedForRaffle,
                 fulfilled: line.fulfilledDate != nil,
                 fulfilledDate: line.fulfilledDate ?? DateOnly.today(),
-                repeatFeePaid: line.repeatFeePaid
+                repeatFeePaid: line.repeatFeePaid,
+                raffleFeeCollected: line.optedForRaffle
             )
         }
         if lines.isEmpty { lines = [PatchLineState()] }

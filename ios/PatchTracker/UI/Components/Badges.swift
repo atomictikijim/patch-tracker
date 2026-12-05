@@ -118,6 +118,18 @@ struct PaidBadge: View {
     }
 }
 
+/// Purple "Raffle" pill for a line that entered the Mini Mania raffle *and* took the patch — the
+/// status pill beside it says Awarded, so the raffle entry needs a mark of its own.
+struct RaffleBadge: View {
+    var body: some View {
+        Text("Raffle")
+            .font(.caption).fontWeight(.bold)
+            .foregroundStyle(LeagueColors.purple40)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(LeagueColors.purple80, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
 /// Gold "Repeat" pill flagging a duplicate award, ported from the Android `RepeatBadge`.
 struct RepeatBadge: View {
     var body: some View {

@@ -58,10 +58,11 @@ object RepeatRules {
             .toSet()
 
     /**
-     * Whether the fee's mark belongs on this card at all: only a repeat that is not opted for the
-     * raffle. The player who takes the raffle is not receiving the patch, so there is no $1 to collect.
+     * Whether the repeat's $1 belongs on this card at all: only when the patch is actually taken. A
+     * player who took the raffle *instead of* the patch receives nothing, so that repeat is free — but
+     * entering the raffle as well as taking the patch does not waive the fee.
      */
-    fun feeShown(repeat: Boolean, optedForRaffle: Boolean): Boolean = repeat && !optedForRaffle
+    fun feeShown(repeat: Boolean, raffleInsteadOfPatch: Boolean): Boolean = repeat && !raffleInsteadOfPatch
 
     /**
      * The indices of [drafts] (in form order) that are repeats against the saved [saved] lines.
@@ -101,10 +102,10 @@ object RepeatRules {
      * outstanding line is not required — an awarded repeat whose $1 is uncollected must be settlable
      * from the list too.
      */
-    fun shouldOfferCollect(repeat: Boolean, repeatFeePaid: Boolean, optedForRaffle: Boolean): Boolean =
-        feeShown(repeat, optedForRaffle) && !repeatFeePaid
+    fun shouldOfferCollect(repeat: Boolean, repeatFeePaid: Boolean, raffleInsteadOfPatch: Boolean): Boolean =
+        feeShown(repeat, raffleInsteadOfPatch) && !repeatFeePaid
 
     /** Whether the list shows the quiet **Paid** mark: a repeat whose $1 was collected. */
-    fun showsPaidMark(repeat: Boolean, repeatFeePaid: Boolean, optedForRaffle: Boolean): Boolean =
-        feeShown(repeat, optedForRaffle) && repeatFeePaid
+    fun showsPaidMark(repeat: Boolean, repeatFeePaid: Boolean, raffleInsteadOfPatch: Boolean): Boolean =
+        feeShown(repeat, raffleInsteadOfPatch) && repeatFeePaid
 }

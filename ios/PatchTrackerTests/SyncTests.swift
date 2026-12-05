@@ -834,11 +834,19 @@ final class RepeatRulesTests: XCTestCase {
         XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: false, repeatFeePaid: false))
     }
 
-    func testARaffleOptedRepeatShowsNoFee() {
-        // The player who takes the raffle is not receiving the patch, so there is nothing to collect.
-        XCTAssertFalse(RepeatRules.feeShown(isRepeat: true, optedForRaffle: true))
-        XCTAssertTrue(RepeatRules.feeShown(isRepeat: true, optedForRaffle: false))
-        XCTAssertFalse(RepeatRules.feeShown(isRepeat: false, optedForRaffle: false))
+    func testARepeatTakenInsteadOfTheRaffleShowsNoFee() {
+        // The player who takes the raffle instead of the patch is receiving nothing, so there is no $1.
+        XCTAssertFalse(RepeatRules.feeShown(isRepeat: true, raffleInsteadOfPatch: true))
+        XCTAssertTrue(RepeatRules.feeShown(isRepeat: true, raffleInsteadOfPatch: false))
+        XCTAssertFalse(RepeatRules.feeShown(isRepeat: false, raffleInsteadOfPatch: false))
+    }
+
+    func testAnAwardedRepeatThatAlsoEnteredTheRaffleStillOwesItsFee() {
+        // The raffle is an add-on: taking the patch as well means the repeat's $1 is still due.
+        let takenAndRaffled = RepeatRules.feeShown(isRepeat: true, raffleInsteadOfPatch: false)
+        XCTAssertTrue(takenAndRaffled)
+        XCTAssertFalse(RepeatRules.mayMarkAwarded(isRepeat: takenAndRaffled, repeatFeePaid: false))
+        XCTAssertTrue(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, raffleInsteadOfPatch: false))
     }
 
     func testTwoBlankDraftCardsAreNeverRepeats() {
@@ -883,22 +891,22 @@ final class RepeatRulesTests: XCTestCase {
     func testAnUnpaidRepeatOffersCollectEvenWhenItIsAwarded() {
         // An awarded repeat whose $1 is uncollected must be settlable from the list, and a raffle
         // repeat owes no fee at all.
-        XCTAssertTrue(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, optedForRaffle: false))
-        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: true, optedForRaffle: false))
-        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, optedForRaffle: true))
-        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: false, repeatFeePaid: false, optedForRaffle: false))
+        XCTAssertTrue(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, raffleInsteadOfPatch: false))
+        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: true, raffleInsteadOfPatch: false))
+        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, raffleInsteadOfPatch: true))
+        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: false, repeatFeePaid: false, raffleInsteadOfPatch: false))
     }
 
     func testAPaidRepeatShowsTheQuietPaidMark() {
-        XCTAssertTrue(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: true, optedForRaffle: false))
-        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: false, optedForRaffle: false))
-        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: true, optedForRaffle: true))
-        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: false, repeatFeePaid: true, optedForRaffle: false))
+        XCTAssertTrue(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: true, raffleInsteadOfPatch: false))
+        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: false, raffleInsteadOfPatch: false))
+        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: true, raffleInsteadOfPatch: true))
+        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: false, repeatFeePaid: true, raffleInsteadOfPatch: false))
     }
 
     func testAnAwardedUnpaidRepeatCannotBeSavedWhileARaffleOrPaidRepeatCan() {
-        XCTAssertFalse(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, optedForRaffle: false), repeatFeePaid: false))
-        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, optedForRaffle: false), repeatFeePaid: true))
-        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, optedForRaffle: true), repeatFeePaid: false))
+        XCTAssertFalse(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, raffleInsteadOfPatch: false), repeatFeePaid: false))
+        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, raffleInsteadOfPatch: false), repeatFeePaid: true))
+        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, raffleInsteadOfPatch: true), repeatFeePaid: false))
     }
 }

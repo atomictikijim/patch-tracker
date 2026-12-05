@@ -68,6 +68,7 @@ import com.prolocity.patchtracker.ui.components.DateBadge
 import com.prolocity.patchtracker.ui.components.HelpAction
 import com.prolocity.patchtracker.ui.components.PaidBadge
 import com.prolocity.patchtracker.ui.components.PatchIcon
+import com.prolocity.patchtracker.ui.components.RaffleBadge
 import com.prolocity.patchtracker.ui.components.RepeatBadge
 import com.prolocity.patchtracker.ui.components.SettingsAction
 import com.prolocity.patchtracker.ui.components.StatusBadge
@@ -178,7 +179,9 @@ fun PatchListScreen(
         StatusFilter.ALL -> true
         StatusFilter.AWARDED -> g.lines.any { it.status == PatchLineStatus.AWARDED }
         StatusFilter.OWED -> g.lines.any { it.status == PatchLineStatus.OWED }
-        StatusFilter.RAFFLE -> g.lines.any { it.status == PatchLineStatus.RAFFLE }
+        // The raffle filter is about the raffle, not the status: it finds every line that entered the
+        // Mini Mania raffle, including the ones that took their patch as well.
+        StatusFilter.RAFFLE -> g.lines.any { it.optedForRaffle }
     }
     fun matchesSession(g: PatchEventGroup) = sessionFilterId == null || g.sessionId == sessionFilterId
     fun matchesDivision(g: PatchEventGroup) = divisionFilter == null || g.division == divisionFilter
@@ -214,7 +217,7 @@ fun PatchListScreen(
                 StatusFilter.ALL -> group.lines
                 StatusFilter.AWARDED -> group.lines.filter { it.status == PatchLineStatus.AWARDED }
                 StatusFilter.OWED -> group.lines.filter { it.status == PatchLineStatus.OWED }
-                StatusFilter.RAFFLE -> group.lines.filter { it.status == PatchLineStatus.RAFFLE }
+                StatusFilter.RAFFLE -> group.lines.filter { it.optedForRaffle }
             }
             if (matching.isEmpty()) null else group.copy(lines = matching)
         }
@@ -462,13 +465,18 @@ private fun PatchEventRow(
                     }
                     // A paid repeat shows a quiet "Paid" mark, so a first award (which owes nothing)
                     // and a repeat the player paid for are not indistinguishable.
-                    if (RepeatRules.showsPaidMark(isRepeat, line.repeatFeePaid, line.optedForRaffle)) {
+                    if (RepeatRules.showsPaidMark(isRepeat, line.repeatFeePaid, raffleInsteadOfPatch = line.status == PatchLineStatus.RAFFLE)) {
                         PaidBadge()
                     }
                     StatusBadge(status = line.status)
+                    // A line that entered the raffle and took its patch too: the status pill says
+                    // Awarded, so the raffle entry gets a pill of its own.
+                    if (line.optedForRaffle && line.status != PatchLineStatus.RAFFLE) {
+                        RaffleBadge()
+                    }
                     // Any unpaid repeat offers Collect, not only an outstanding one: an awarded
                     // repeat whose $1 is uncollected must be settlable from the list too.
-                    if (RepeatRules.shouldOfferCollect(isRepeat, line.repeatFeePaid, line.optedForRaffle) &&
+                    if (RepeatRules.shouldOfferCollect(isRepeat, line.repeatFeePaid, raffleInsteadOfPatch = line.status == PatchLineStatus.RAFFLE) &&
                         !group.sessionFinalized && !selectionMode
                     ) {
                         TextButton(onClick = { onCollectRepeatFee(line.lineId) }) { Text("Collect $1") }

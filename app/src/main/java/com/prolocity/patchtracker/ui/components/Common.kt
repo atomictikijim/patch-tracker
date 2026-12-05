@@ -180,6 +180,22 @@ fun PaidBadge(modifier: Modifier = Modifier) {
     )
 }
 
+/// Purple "Raffle" pill for a line that entered the Mini Mania raffle *and* took the patch: the
+/// status pill beside it says Awarded, so the raffle entry needs a mark of its own.
+@Composable
+fun RaffleBadge(modifier: Modifier = Modifier) {
+    Text(
+        text = "Raffle",
+        color = Purple40,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .background(Purple80, RoundedCornerShape(4.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
+}
+
 @Composable
 fun RepeatBadge(modifier: Modifier = Modifier) {
     Text(

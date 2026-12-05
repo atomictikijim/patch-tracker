@@ -33,9 +33,10 @@ data class PatchAwardLine(
     val awardedAtTime: Boolean,
     // Set once an initially-owed patch is later handed over. Null while still outstanding.
     val fulfilledDate: LocalDate? = null,
-    // True if the player chose to enter the Mini Mania raffle instead of taking the physical
-    // patch. Mutually exclusive with awardedAtTime/fulfilledDate - a raffle-opted line is never
-    // "still owed" since there's no patch handover pending.
+    // True if the player entered the Mini Mania raffle for this patch. The raffle is an add-on, not a
+    // replacement for the patch: it can stand in place of the patch (this line then has no handover at
+    // all) or ride along with a patch that was handed over - see patchLineStatus below for how the
+    // two combine.
     val optedForRaffle: Boolean = false,
     // Epoch millis of the last successful before-finalize upload that sent this line. Null until
     // then, and cleared by any edit to the line (or to its event's division or date earned), so a
@@ -49,9 +50,12 @@ data class PatchAwardLine(
 
 enum class PatchLineStatus { AWARDED, OWED, RAFFLE }
 
+// A taken patch wins: entering the raffle as well does not stop the patch being handed over, so that
+// line stays Awarded. The Raffle status is only for the player who took the raffle *instead of* the
+// patch - there is no handover pending, so the line is resolved rather than owed.
 fun patchLineStatus(awardedAtTime: Boolean, fulfilledDate: LocalDate?, optedForRaffle: Boolean): PatchLineStatus = when {
-    optedForRaffle -> PatchLineStatus.RAFFLE
     awardedAtTime || fulfilledDate != null -> PatchLineStatus.AWARDED
+    optedForRaffle -> PatchLineStatus.RAFFLE
     else -> PatchLineStatus.OWED
 }
 

@@ -104,21 +104,22 @@ enum RepeatRules {
         !isRepeat || repeatFeePaid
     }
 
-    /// Whether the fee's mark belongs on this card at all: only a repeat that is not opted for the
-    /// raffle. The player who takes the raffle is not receiving the patch, so there is no $1 to collect.
-    static func feeShown(isRepeat: Bool, optedForRaffle: Bool) -> Bool {
-        isRepeat && !optedForRaffle
+    /// Whether the repeat's $1 belongs on this card at all: only when the patch is actually taken. A
+    /// player who took the raffle *instead of* the patch receives nothing, so that repeat is free —
+    /// but entering the raffle as well as taking the patch does not waive the fee.
+    static func feeShown(isRepeat: Bool, raffleInsteadOfPatch: Bool) -> Bool {
+        isRepeat && !raffleInsteadOfPatch
     }
 
     /// Whether the list offers **Collect $1** on this line: an unpaid repeat that owes the fee. An
     /// outstanding line is not required — an awarded repeat whose $1 is uncollected must be settlable
     /// from the list too.
-    static func shouldOfferCollect(isRepeat: Bool, repeatFeePaid: Bool, optedForRaffle: Bool) -> Bool {
-        feeShown(isRepeat: isRepeat, optedForRaffle: optedForRaffle) && !repeatFeePaid
+    static func shouldOfferCollect(isRepeat: Bool, repeatFeePaid: Bool, raffleInsteadOfPatch: Bool) -> Bool {
+        feeShown(isRepeat: isRepeat, raffleInsteadOfPatch: raffleInsteadOfPatch) && !repeatFeePaid
     }
 
     /// Whether the list shows the quiet **Paid** mark: a repeat whose $1 was collected.
-    static func showsPaidMark(isRepeat: Bool, repeatFeePaid: Bool, optedForRaffle: Bool) -> Bool {
-        feeShown(isRepeat: isRepeat, optedForRaffle: optedForRaffle) && repeatFeePaid
+    static func showsPaidMark(isRepeat: Bool, repeatFeePaid: Bool, raffleInsteadOfPatch: Bool) -> Bool {
+        feeShown(isRepeat: isRepeat, raffleInsteadOfPatch: raffleInsteadOfPatch) && repeatFeePaid
     }
 }

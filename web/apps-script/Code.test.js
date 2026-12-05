@@ -405,6 +405,22 @@ test('report sums across reps and flags a mid-session price change as "varies"',
   assert.strictEqual(eight[4], 11, 'cost is summed per line: 5.00 + 6.00');
 });
 
+test('a patch that also entered the raffle is still issued and costed', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  // Rackless is the fixture's raffle line; taking the patch as well makes it an add-on entry.
+  payload.awards[1].patches[0].awardedAtTime = true;
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  priceRow(fresh.env, 'Rackless', 400);
+  fresh.env.refreshReport();
+
+  const row = reportRow(fresh.env, 'summer 2026', 'Rackless');
+  assert.ok(row, 'the patch was handed over, so it costs');
+  assert.strictEqual(row[2], 1, 'one issued');
+  assert.strictEqual(row[4], 4, 'cost in dollars');
+});
+
 test('report survives an upload with no issued patches', () => {
   const fresh = freshEnv();
   const payload = fixture(fresh.env, { token: fresh.token });

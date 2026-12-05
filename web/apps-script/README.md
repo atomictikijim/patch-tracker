@@ -239,7 +239,7 @@ since been given a `fulfilledDate`.
 
 | Excluded | Why |
 | --- | --- |
-| Raffle-opted lines (`optedForRaffle`) | The player took the raffle instead of the patch, so no patch and no cost. |
+| Raffle-opted lines with no patch (`optedForRaffle` and not awarded) | The player took the raffle instead of the patch, so no patch and no cost. A raffle entry alongside a patch that was handed over (`awardedAtTime` true) is issued and costed like any other line. |
 | Still-owed lines (no date) | A liability, not spend. They appear in the report on the day they're fulfilled. |
 | Rows listed in `Voids` | The owner's "ignore this one" marker, e.g. a cross-rep duplicate. |
 | Lines with no price | Counted in the **Unpriced** column instead of being silently costed at zero, so a total can't look complete when it isn't. |

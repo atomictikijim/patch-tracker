@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.17 · last updated 2026-12-04
+Version 0.1.17 · last updated 2026-12-05
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
@@ -58,9 +58,14 @@ Every patch on an award is one of:
 - **Awarded** — handed to the player at the time.
 - **Owed** — earned but not yet handed over. An owed patch can later be marked
   **Fulfilled** (with the date it was handed over) straight from the list.
-- **Raffle** — the player opted to enter the Mini Mania raffle instead of
-  taking the physical patch. Like Awarded, this is a final status — there's
-  nothing left to fulfill later.
+- **Raffle** — the player took the Mini Mania raffle **instead of** the patch.
+  Like Awarded, this is a final status — there's nothing left to fulfill later.
+
+**Mini Mania is an add-on.** A player can enter the raffle instead of taking the
+patch, or as well as taking it: on an awarded patch, tick **Also entered Mini
+Mania raffle** and the patch stays **Awarded**, with a purple **Raffle** mark
+beside it. Every raffle entry costs the player **$1**, collected as they opt in
+— the form won't save a raffle entry until **Raffle $1 collected** is ticked.
 
 ### Adding and editing an award
 
@@ -75,7 +80,9 @@ characters. Pick one to select them.
 - **+ Add Another Patch** adds another patch to the same entry; the trash icon on
   a patch row removes it (an entry always keeps at least one patch). Each patch
   row picks its status — **Awarded at the time**, **Still owed**, or **Opted
-  for Mini Mania raffle** — the three are mutually exclusive.
+  for Mini Mania raffle** (which means instead of the patch). An awarded patch
+  can also be ticked **Also entered Mini Mania raffle**, and a raffle entry then
+  asks for the **Raffle $1 collected** tick.
 - You can add a **photo** of the player with their patches — either **Take Photo**
   with the camera or **Choose from Device** to pick an existing photo from your
   gallery. Once added, you can retake/re-choose or remove it.
@@ -105,7 +112,9 @@ Above the list are filters that work together — pick any combination:
 
 - **Session** — which session's awards to show.
 - **Division**, **Player**, **Date Earned** dropdowns — narrow to a specific one.
-- **Awarded / Owed / Raffle** chips — show only patches with that status.
+- **Awarded / Owed / Raffle** chips — show only patches with that status; the
+  **Raffle** chip shows every patch that entered the Mini Mania raffle,
+  including the ones that took their patch as well.
 
 The dropdown filters are *interdependent*: choosing one narrows the choices
 offered by the others, so you only ever see combinations that actually exist.
@@ -133,8 +142,9 @@ even one already marked Awarded — and only then can the repeat be marked
 list). Until the $1 is recorded, those choices are blocked with a red reason, and
 the repeat saves as **Owed** so it can be settled later; a repeat can never be
 saved as Awarded while its $1 is uncollected. A paid repeat shows a quiet
-**Paid** mark beside its **Repeat** badge. A repeat where the player opted for
-the Mini Mania raffle pays nothing, and its fee controls are hidden. The mark
+**Paid** mark beside its **Repeat** badge. A repeat the player took the
+raffle **instead of** pays nothing, and its fee controls are hidden — entering
+the raffle as well as taking the patch does not waive the repeat's $1. The mark
 travels with the patch line to the league sheet (`feePaid`), so it comes back on
 a restored phone; a report written before this was added counts every repeat as
 paid, while a phone still on an older app version records its repeats as unpaid.
@@ -150,8 +160,8 @@ clipboard so you can paste it as the caption. Each auto-generated summary line
 shows the **player's name and their team** (the team they're on in that award's
 division), followed by the patches — with each patch tagged **(repeat)** if the
 player has earned it before in the same session and division, and/or
-**(raffle)** if they opted for the Mini Mania raffle instead of taking that
-patch. Both tags can apply to the same patch. If the same patch appears more
+**(raffle)** if they entered the Mini Mania raffle (whether they took that patch
+or not). Both tags can apply to the same patch. If the same patch appears more
 than once on one award (e.g. the player received two of the same patch at
 once), it's shown once with a **×N** suffix instead of being listed twice —
 and if any of those N are themselves a repeat, the repeat tag gets its own
@@ -299,8 +309,8 @@ or not.
 When you export/finalize a session, the app tidies up its patches automatically:
 
 - **Patches already awarded** (handed over on the spot, an owed patch you've
-  since marked fulfilled, or one where the player opted for the Mini Mania
-  raffle) are **cleared** — they've served their purpose, and the backup you
+  since marked fulfilled, or one where the player took the Mini Mania raffle
+  instead of the patch) are **cleared** — they've served their purpose, and the backup you
   just saved keeps the full record.
 - **Patches still owed** **carry over to the current session**, so the league
   doesn't lose track of what it still owes players. They appear there as Owed,
@@ -359,7 +369,8 @@ finishing the session first.
   warns first, naming those awards, so a division can still be added before the
   session is locked. The warning never stops the export — **Export anyway** proceeds.
 - **What is sent:** player numbers, divisions, dates earned, patch names, each
-  patch's status (awarded / owed / raffle), and the rep's own name and divisions.
+  patch's status (awarded / owed / raffle instead of the patch), whether the
+  patch also entered the Mini Mania raffle, and the rep's own name and divisions.
   **Not sent:** player names, phone numbers, emails, photos — and never prices.
 - **Safe to retry.** Syncing the same session twice replaces its rows in the
   report instead of adding a second copy, so a retry can't double the totals.

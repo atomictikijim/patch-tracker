@@ -152,8 +152,14 @@ final class SessionBackupTests: XCTestCase {
 
     // MARK: - Patch line status derivation (Awarded / Owed / Raffle)
 
-    func testPatchLineStatusPrefersRaffleOverAwardedAndOwed() {
-        XCTAssertEqual(patchLineStatus(awardedAtTime: true, fulfilledDate: nil, optedForRaffle: true), .raffle)
+    func testARaffleEntryAlongsideATakenPatchStaysAwarded() {
+        // The raffle is an add-on: taking the patch and entering the raffle are not a choice, so the
+        // patch being handed over decides the status.
+        XCTAssertEqual(patchLineStatus(awardedAtTime: true, fulfilledDate: nil, optedForRaffle: true), .awarded)
+    }
+
+    func testPatchLineStatusIsRaffleWhenTheRaffleReplacedThePatch() {
+        // Nothing was handed over: the raffle took the patch's place, so the line is resolved.
         XCTAssertEqual(patchLineStatus(awardedAtTime: false, fulfilledDate: nil, optedForRaffle: true), .raffle)
     }
 

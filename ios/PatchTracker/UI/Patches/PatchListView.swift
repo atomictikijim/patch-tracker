@@ -244,15 +244,20 @@ struct PatchListView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         let isRepeat = repeatLineIDs.contains(line.persistentModelID)
                         if isRepeat { RepeatBadge() }
-                        StatusBadge(status: line.status)
-                        if RepeatRules.showsPaidMark(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid, optedForRaffle: line.optedForRaffle) {
+                        if RepeatRules.showsPaidMark(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid, raffleInsteadOfPatch: line.status == .raffle) {
                             PaidBadge()
+                        }
+                        StatusBadge(status: line.status)
+                        // A line that entered the raffle and took its patch too: the status pill says
+                        // Awarded, so the raffle entry gets a pill of its own.
+                        if line.optedForRaffle && line.status != .raffle {
+                            RaffleBadge()
                         }
                         if !finalized {
                             // Any unpaid repeat offers Collect, not only an outstanding one: an
                             // awarded repeat whose $1 is uncollected must be settlable from the list
                             // too.
-                            if RepeatRules.shouldOfferCollect(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid, optedForRaffle: line.optedForRaffle) {
+                            if RepeatRules.shouldOfferCollect(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid, raffleInsteadOfPatch: line.status == .raffle) {
                                 Button("Collect $1") { collectRepeatFee(line) }
                                     .buttonStyle(.borderless)
                                     .font(.caption)
@@ -308,7 +313,9 @@ struct PatchListView: View {
             case .all: lines = event.lines
             case .awarded: lines = event.lines.filter { $0.status == .awarded }
             case .owed: lines = event.lines.filter { $0.status == .owed }
-            case .raffle: lines = event.lines.filter { $0.status == .raffle }
+            // The raffle filter is about the raffle, not the status: it finds every line that entered
+            // the Mini Mania raffle, including the ones that took their patch as well.
+            case .raffle: lines = event.lines.filter { $0.optedForRaffle }
             }
             guard !lines.isEmpty else { return nil }
             let sorted = lines.sorted { ($0.patchType?.name ?? "") < ($1.patchType?.name ?? "") }
@@ -363,7 +370,7 @@ struct PatchListView: View {
         case .all: return true
         case .awarded: return e.lines.contains { $0.status == .awarded }
         case .owed: return e.lines.contains { $0.status == .owed }
-        case .raffle: return e.lines.contains { $0.status == .raffle }
+        case .raffle: return e.lines.contains { $0.optedForRaffle }
         }
     }
     private func matchesSession(_ e: PatchAwardEvent) -> Bool {
@@ -463,7 +470,9 @@ struct PatchListView: View {
                 let linesForName = byName[name] ?? []
                 let count = linesForName.count
                 let repeatCount = linesForName.filter { repeatLineIDs.contains($0.persistentModelID) }.count
-                let isRaffle = linesForName.contains { $0.status == .raffle }
+                // Any line that entered the raffle, whether it took the patch as well or instead of
+                // it, flags the patch — the raffle is an add-on now, not a status.
+                let isRaffle = linesForName.contains { $0.optedForRaffle }
                 var tags: [String] = []
                 if repeatCount > 0 { tags.append(count > 1 ? "repeat ×\(repeatCount)" : "repeat") }
                 if isRaffle { tags.append("raffle") }

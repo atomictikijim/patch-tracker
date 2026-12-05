@@ -714,9 +714,13 @@ function canonicalSessionName_(rawName) {
  * Rewrites the Report tab: patches issued (counted) and their cost, by session and patch type.
  *
  * Excluded, deliberately:
- *   - raffle-opted lines     — no physical patch, so no cost
+ *   - raffle *instead of* the patch — no physical patch, so no cost
  *   - still-owed lines       — a liability, not spend (they are carried forward, not issued)
  *   - rows voided in Voids   — the owner's "ignore this one" marker
+ *
+ * Entering the Mini Mania raffle is an add-on, not a replacement: a line that took its patch *and*
+ * entered the raffle is issued like any other, and only a raffle line with no patch behind it is
+ * left out (the app's `.raffle` status).
  *
  * Priced per line using the Prices row whose effectiveFrom is on or before that line's
  * dateEarned, so a later re-price does not rewrite past seasons. A blank effectiveFrom means
@@ -741,7 +745,12 @@ function refreshReport() {
   for (var r = 1; r < values.length; r++) {
     var row = values[r];
     if (!row || String(row[col.rowKey] || '') === '') continue;
-    if (truthy_(row[col.optedForRaffle])) continue; // raffle: no patch, no cost, not a duplicate
+    // Raffle instead of the patch: nothing handed over, so no cost and not a duplicate. A raffle
+    // entry alongside a taken patch is issued, and is counted (and duplicate-checked) below.
+    var raffleOnly = truthy_(row[col.optedForRaffle]) &&
+      !truthy_(row[col.awardedAtTime]) &&
+      String(row[col.fulfilledDate] || '').trim() === '';
+    if (raffleOnly) continue;
 
     var rowKey = String(row[col.rowKey]);
     if (voids[rowKey]) continue; // the owner already reviewed this line

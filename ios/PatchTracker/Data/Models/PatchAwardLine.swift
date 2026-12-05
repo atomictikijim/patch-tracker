@@ -3,9 +3,10 @@ import SwiftData
 
 /// A single patch on an award entry, tracked independently. `awardedAtTime` is true if the
 /// patch was physically handed over when earned; `fulfilledDate` is set once an initially-owed
-/// patch is later handed over; `optedForRaffle` is true if the player chose to enter the Mini
-/// Mania raffle instead of taking the patch — mutually exclusive with the other two at the UI
-/// layer. `status`/`isOutstanding` derive the Awarded/Owed/Raffle badge from these three fields.
+/// patch is later handed over; `optedForRaffle` is true if the player entered the Mini Mania raffle
+/// for this patch. The raffle is an add-on: it can stand in place of the patch (nothing handed over)
+/// or ride along with a patch that was handed over. `status`/`isOutstanding` derive the
+/// Awarded/Owed/Raffle badge from these three fields.
 @Model
 final class PatchAwardLine {
     var awardedAtTime: Bool

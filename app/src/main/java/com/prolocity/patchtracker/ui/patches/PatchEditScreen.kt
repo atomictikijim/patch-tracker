@@ -74,6 +74,8 @@ import com.prolocity.patchtracker.ui.navigation.Routes
 import java.io.File
 import java.time.LocalDate
 
+private const val RAFFLE_FEE_REQUIRED = "Collect the $1 for the Mini Mania entry."
+
 private data class PatchLineState(
     val key: Long,
     val lineId: Long,
@@ -82,9 +84,14 @@ private data class PatchLineState(
     val optedForRaffle: Boolean,
     val fulfilled: Boolean,
     val fulfilledDate: LocalDate,
-    // True once the rep collected this repeat patch's $1. Only a repeat line charges it, and a
-    // repeat cannot be saved as awarded until it is set (RepeatRules.mayMarkAwarded).
-    val repeatFeePaid: Boolean = false
+    // True once the rep collected this repeat patch's $1. Only a repeat line that actually takes the
+    // patch charges it, and such a line cannot be saved as awarded until it is set
+    // (RepeatRules.mayMarkAwarded).
+    val repeatFeePaid: Boolean = false,
+    // The raffle's own $1, ticked once the rep has it. Not stored: the form refuses to save a raffle
+    // entry until it is ticked, so a save raffle line is always one the player paid for. Seeded from
+    // the line's existing raffle mark when editing.
+    val raffleFeeCollected: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -190,7 +197,8 @@ fun PatchEditScreen(
                         optedForRaffle = line.optedForRaffle,
                         fulfilled = line.fulfilledDate != null,
                         fulfilledDate = line.fulfilledDate ?: LocalDate.now(),
-                        repeatFeePaid = line.repeatFeePaid
+                        repeatFeePaid = line.repeatFeePaid,
+                        raffleFeeCollected = line.optedForRaffle
                     )
                 }
             }
@@ -261,10 +269,12 @@ fun PatchEditScreen(
     // A division must be chosen (a code or the explicit "No division"), but it may be blank — "No
     // division" lets an award be kept for a player who isn't on a team. A repeat can never be saved as
     // Awarded while its $1 is uncollected: the form lets the rep tick the fee, pick Awarded and untick
-    // the fee again, and the picker's own refusal is bypassed by that sequence.
+    // the fee again, and the picker's own refusal is bypassed by that sequence. A raffle entry is the
+    // same: the $1 that buys the entry has to be recorded before the entry can be saved.
     val canSave = !isLocked && selectedPlayer != null && selectedSession != null && division != null &&
         lines.isNotEmpty() && lines.all { it.patchType != null } &&
-        draftRepeatIndices.none { index -> lines[index].awardedAtTime && !lines[index].repeatFeePaid }
+        draftRepeatIndices.none { index -> lines[index].awardedAtTime && !lines[index].repeatFeePaid } &&
+        lines.all { !it.optedForRaffle || it.raffleFeeCollected }
 
     // A finalized session can't be picked for a new entry, but an existing (locked) entry
     // still shows its own finalized session as the selected value.
@@ -356,10 +366,29 @@ fun PatchEditScreen(
                                 showAddPatchTypeDialog = true
                             },
                             onAwardedAtTimeChanged = { awarded ->
-                                lines = lines.map { if (it.key == line.key) it.copy(awardedAtTime = awarded, optedForRaffle = false) else it }
+                                lines = lines.map {
+                                    if (it.key != line.key) it
+                                    // Awarded keeps the raffle mark: the player can take the patch and
+                                    // enter the raffle. "Still owed" clears it, since the app has no
+                                    // owed-and-in-the-raffle line.
+                                    else if (awarded) it.copy(awardedAtTime = true)
+                                    else it.copy(awardedAtTime = false, optedForRaffle = false, raffleFeeCollected = false)
+                                }
                             },
                             onOptedForRaffleChanged = { raffle ->
                                 lines = lines.map { if (it.key == line.key) it.copy(optedForRaffle = raffle, awardedAtTime = false) else it }
+                            },
+                            onRaffleAddOnChanged = { raffle ->
+                                lines = lines.map {
+                                    if (it.key != line.key) it
+                                    else it.copy(
+                                        optedForRaffle = raffle,
+                                        raffleFeeCollected = if (raffle) it.raffleFeeCollected else false
+                                    )
+                                }
+                            },
+                            onRaffleFeeCollectedChanged = { collected ->
+                                lines = lines.map { if (it.key == line.key) it.copy(raffleFeeCollected = collected) else it }
                             },
                             onFulfilledChanged = { fulfilled ->
                                 lines = lines.map { if (it.key == line.key) it.copy(fulfilled = fulfilled) else it }
@@ -530,6 +559,8 @@ private fun PatchLineCard(
     onAddNewPatchType: () -> Unit,
     onAwardedAtTimeChanged: (Boolean) -> Unit,
     onOptedForRaffleChanged: (Boolean) -> Unit,
+    onRaffleAddOnChanged: (Boolean) -> Unit,
+    onRaffleFeeCollectedChanged: (Boolean) -> Unit,
     onFulfilledChanged: (Boolean) -> Unit,
     onFulfilledDateChanged: (LocalDate) -> Unit,
     onRepeatFeePaidChanged: (Boolean) -> Unit,
@@ -563,8 +594,11 @@ private fun PatchLineCard(
         )
 
         // A repeat card owes the player's $1: the rep records the collection here, and until then the
-        // card cannot be saved as awarded (the chip is disabled and the reason is shown).
-        val feeShown = RepeatRules.feeShown(repeat = isRepeat, optedForRaffle = line.optedForRaffle)
+        // card cannot be saved as awarded (the chip is disabled and the reason is shown). A repeat the
+        // player took the raffle *instead of* pays nothing — no patch is handed over — while an awarded
+        // repeat that also entered the raffle still costs its $1.
+        val raffleInsteadOfPatch = line.optedForRaffle && !line.awardedAtTime
+        val feeShown = RepeatRules.feeShown(repeat = isRepeat, raffleInsteadOfPatch = raffleInsteadOfPatch)
         if (feeShown) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = line.repeatFeePaid, onCheckedChange = onRepeatFeePaidChanged)
@@ -585,7 +619,7 @@ private fun PatchLineCard(
                 label = { Text("Still owed") }
             )
             FilterChip(
-                selected = line.optedForRaffle,
+                selected = raffleInsteadOfPatch,
                 onClick = { onOptedForRaffleChanged(true) },
                 label = { Text("Opted for Mini Mania raffle") }
             )
@@ -596,6 +630,30 @@ private fun PatchLineCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
+        }
+
+        // The raffle is an add-on: on an awarded line this records that the player also entered it,
+        // with the patch still handed over. The chip above already covers "instead of the patch".
+        if (line.awardedAtTime) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = line.optedForRaffle, onCheckedChange = onRaffleAddOnChanged)
+                Text("Also entered Mini Mania raffle")
+            }
+        }
+        // A raffle entry costs the player $1, collected as they opt in. The form will not save the
+        // entry until the rep has it, so the tick is a record of cash in hand, not a later promise.
+        if (line.optedForRaffle) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = line.raffleFeeCollected, onCheckedChange = onRaffleFeeCollectedChanged)
+                Text("Raffle $1 collected")
+            }
+            if (!line.raffleFeeCollected) {
+                Text(
+                    text = RAFFLE_FEE_REQUIRED,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         }
 
         if (!line.awardedAtTime && !line.optedForRaffle) {
