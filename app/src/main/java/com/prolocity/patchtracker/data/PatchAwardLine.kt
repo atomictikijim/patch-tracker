@@ -1,5 +1,6 @@
 package com.prolocity.patchtracker.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -41,8 +42,9 @@ data class PatchAwardLine(
     // session whose lines are all synced and unchanged has nothing left to send.
     val syncedAt: Long? = null,
     // True when the rep recorded that the player paid the $1 a repeat patch costs. Meaningless on a
-    // first award of a patch type in a session and division: that one is free.
-    val repeatFeePaid: Boolean = false
+    // first award of a patch type in a session and division: that one is free. The SQL default matches
+    // MIGRATION_16_17's ADD COLUMN, so an upgraded database and a fresh install have one schema.
+    @ColumnInfo(defaultValue = "0") val repeatFeePaid: Boolean = false
 )
 
 enum class PatchLineStatus { AWARDED, OWED, RAFFLE }

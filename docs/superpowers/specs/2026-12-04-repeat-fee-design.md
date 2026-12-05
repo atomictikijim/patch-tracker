@@ -85,7 +85,8 @@ additively):
 `Lines` gains `feePaid` after `optedForRaffle` and before `lineIndex`/`rowKey`, so no `rowKey`
 moves:
 
-- **Uploads** write `1` for a paid line and `0` otherwise. The field rides on the existing body
+- **Uploads** write `TRUE` for a paid line and `FALSE` otherwise, like every other boolean
+  column. The field rides on the existing body
   exactly as `optedForRaffle` does; an older deployment ignores the extra key, so it keeps
   working, and `schema` stays `1`.
 - **The pull** returns it, and `RestorePlan`/`SessionRestore` write it back onto the restored

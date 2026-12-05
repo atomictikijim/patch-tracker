@@ -131,6 +131,45 @@ test('a phone that sends no fee mark stores false', () => {
   pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, false));
 });
 
+test('an upload from a phone without feePaid stores false', () => {
+  const olderEnv = makeSandbox();
+  olderEnv.initSheet();
+  const olderToken = olderEnv.addRep('Older Phone');
+  const payload = fixture(olderEnv, { token: olderToken });
+  payload.awards.forEach((award) => {
+    award.patches.forEach((patch) => { delete patch.feePaid; });
+  });
+  assert.strictEqual(post(olderEnv, payload).ok, true, 'the upload is accepted');
+
+  const pulled = post(olderEnv, { schema: 1, token: olderToken, action: 'pull' });
+  assert.strictEqual(pulled.lines.length, 4);
+  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, false));
+});
+
+test('a pull from a Lines tab that predates feePaid leaves the key out', () => {
+  const oldEnv = makeSandbox();
+  oldEnv.initSheet();
+  const oldToken = oldEnv.addRep('Old Deployment');
+  // A tab written by a deployment that predates feePaid: drop the header cell and seed one row
+  // with the 12 cells the old script wrote (feePaid, lineIndex and rowKey are not among them
+  // in the new order, so the old row ends with its own lineIndex/rowKey).
+  const sh = oldEnv.sheets.get('Lines');
+  const feeIndex = sh.rows[0].indexOf('feePaid');
+  assert.ok(feeIndex > 0, 'the fresh tab has the header to drop');
+  sh.rows[0].splice(feeIndex, 1);
+  const reporterId = String(rowsOf(oldEnv, 'Devices')[2][1]);
+  sh.appendRow([
+    'old-sync-1', reporterId, 'old-session-key', '12345', '012', '2026-06-02',
+    'Mini Slam', 'TRUE', '', 'FALSE', 0, reporterId + '|old-sync-1|0'
+  ]);
+
+  const pulled = post(oldEnv, { schema: 1, token: oldToken, action: 'pull' });
+  assert.strictEqual(pulled.ok, true, JSON.stringify(pulled));
+  assert.strictEqual(pulled.lines.length, 1);
+  assert.ok(!('feePaid' in pulled.lines[0]), 'a pre-fee tab yields no feePaid key');
+  assert.strictEqual(pulled.lines[0].patchName, 'Mini Slam');
+});
+
 test('a Lines tab created before feePaid gets it by name, not in the wrong cell', () => {
   const oldEnv = makeSandbox();
   oldEnv.initSheet();
