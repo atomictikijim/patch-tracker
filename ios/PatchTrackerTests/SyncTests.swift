@@ -116,7 +116,7 @@ final class SyncPayloadTests: XCTestCase {
         let patchJSON = try XCTUnwrap((awardJSON["patches"] as? [[String: Any]])?.first)
         XCTAssertEqual(
             Set(patchJSON.keys),
-            ["name", "awardedAtTime", "fulfilledDate", "optedForRaffle"]
+            ["name", "awardedAtTime", "fulfilledDate", "optedForRaffle", "feePaid"]
         )
 
         let text = try XCTUnwrap(SyncPayload.encode(body(awards: [award])))
@@ -414,7 +414,7 @@ final class RestorePlanTests: XCTestCase {
     func testALineWithoutFeePaidComesBackPaid() {
         let lines = plan()?.sessions.flatMap(\.awards).flatMap(\.lines) ?? []
         XCTAssertFalse(lines.isEmpty)
-        XCTAssertTrue("every line in this fixture predates feePaid", lines.allSatisfy(\.repeatFeePaid))
+        XCTAssertTrue(lines.allSatisfy(\.repeatFeePaid), "every line in this fixture predates feePaid")
     }
 
     func testARestoredLineCarriesItsFeeMark() {
@@ -716,6 +716,9 @@ final class SyncMarksTests: XCTestCase {
         keptLine.syncedAt = .now
         let deletedLine = PatchAwardLine(awardedAtTime: true, event: deleted, patchType: nil)
         deletedLine.syncedAt = .now
+        // Both sides by hand: SwiftData only fills an inverse array on an inserted model, and
+        // these are plain, uninserted fixtures.
+        session.events = [deleted, kept]
 
         XCTAssertEqual(
             SyncMarks.eventsToUnmark(except: deleted).map(\.persistentModelID),
