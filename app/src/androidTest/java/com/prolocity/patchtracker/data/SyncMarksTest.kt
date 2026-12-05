@@ -107,7 +107,9 @@ class SyncMarksTest {
 
         val deletedId = newEvent()
         val keptId = newEvent()
-        repository.markSessionSynced(sessionId, at = 1234L)
+        val lineIds = db.patchAwardDao().getLinesForEvent(deletedId).map { it.id } +
+            db.patchAwardDao().getLinesForEvent(keptId).map { it.id }
+        repository.markLinesSynced(lineIds, at = 1234L)
 
         repository.deletePatchAwardEvent(repository.getPatchAwardEvent(deletedId)!!)
 
@@ -123,5 +125,33 @@ class SyncMarksTest {
                 hasPendingUpload = false
             )
         )
+    }
+
+    // A line added while an upload is in flight must not be marked: only the lines the body carried
+    // count as sent, or an edit made during the upload never reaches the sheet.
+    @Test
+    fun aSuccessfulUploadMarksOnlyTheLinesTheBodyCarried() = runBlocking {
+        val playerId = repository.addPlayer("Dana", "12345", null, null)
+        val patchTypeId = repository.addPatchType("Mini Slam")
+        val sessionId = repository.startNewSession("Fall 2026")
+        val eventId = repository.addPatchAwardEvent(
+            PatchAwardEvent(
+                playerId = playerId,
+                sessionId = sessionId,
+                division = "012",
+                dateEarned = LocalDate.of(2026, 12, 1)
+            ),
+            listOf(
+                PatchAwardLine(eventId = 0, patchTypeId = patchTypeId, awardedAtTime = true),
+                PatchAwardLine(eventId = 0, patchTypeId = patchTypeId, awardedAtTime = true)
+            )
+        )
+        val ids = db.patchAwardDao().getLinesForEvent(eventId).map { it.id }
+
+        repository.markLinesSynced(listOf(ids[0]), at = 1234L)
+
+        val lines = db.patchAwardDao().getLinesForEvent(eventId)
+        assertEquals(1234L, lines.single { it.id == ids[0] }.syncedAt)
+        assertNull("a line added during the upload stays unsynced", lines.single { it.id == ids[1] }.syncedAt)
     }
 }

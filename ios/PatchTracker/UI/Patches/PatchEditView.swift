@@ -93,10 +93,12 @@ struct PatchEditView: View {
         allSessions.filter { !$0.isFinalized || $0.persistentModelID == selectedSession?.persistentModelID }
     }
 
-    // The fee never blocks saving a repeat as Owed: only marking it Awarded is gated.
+    // The fee never blocks saving a repeat as Owed: only marking it Awarded is gated. The save also
+    // re-checks that gate, because the rep can tick the fee, pick Awarded and untick it again.
     private var canSave: Bool {
         !isLocked && selectedPlayer != nil && selectedSession != nil && division != nil
             && !lines.isEmpty && lines.allSatisfy { $0.patchType != nil }
+            && draftRepeatIndices.allSatisfy { lines[$0].status != .awarded || lines[$0].repeatFeePaid }
     }
 
     /// Which cards are repeats by the very rule the Patches list uses (RepeatRules), judged against

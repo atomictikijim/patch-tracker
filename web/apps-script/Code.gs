@@ -461,15 +461,11 @@ function storeUpload_(p) {
 
       var awardedAtTime = truthy_(patch.awardedAtTime);
       var optedForRaffle = truthy_(patch.optedForRaffle);
-      // The rep's "$1 collected" mark for this repeat patch. A phone from before the fee deployment
-      // never sends the key, and every repeat it recorded was recorded without a fee decision — so a
-      // missing key counts as paid, the same default the phones apply to a restored line. An old phone
-      // that stored false would restore an awarded-but-unpaid repeat, which no list can settle (the
-      // "Collect $1" action only appears on outstanding lines). A key that is present with false is a
-      // player who chose not to pay.
-      var feePaid = (patch.feePaid === undefined || patch.feePaid === null)
-        ? true
-        : truthy_(patch.feePaid);
+      // The rep's "$1 collected" mark for this repeat patch. A body without feePaid is written as
+      // today (false): waiving the $1 for every repeat an unupdated phone records is the money this
+      // feature exists to collect. An awarded repeat that is unpaid can still be settled, because both
+      // lists offer "Collect $1" on any unpaid repeat.
+      var feePaid = truthy_(patch.feePaid);
 
       // Mirrors the app: a raffle-opted or awarded-at-the-time line never carries a
       // fulfilled date, and a date would only confuse the reports.

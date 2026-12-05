@@ -127,14 +127,17 @@ session are compared against each other.
 **The first award is free; a repeat costs the player $1.** If a player earns the
 same patch again in the same session and division, the rep records that the $1 was
 collected — the **$1 collected** tickbox on that patch in the award form, or the
-**Collect $1** button on the Patches list — and only then can the repeat be marked
+**Collect $1** button on the Patches list, which appears on **any** unpaid repeat
+even one already marked Awarded — and only then can the repeat be marked
 **Awarded** (**Awarded at the time** in the form, or **Mark Fulfilled** from the
 list). Until the $1 is recorded, those choices are blocked with a red reason, and
-the repeat saves as **Owed** so it can be settled later. A repeat where the player
-opted for the Mini Mania raffle pays nothing, and its fee controls are hidden. The
-mark travels with the patch line to the league sheet (`feePaid`), so it comes back
-on a restored phone; a report written before this was added counts every repeat as
-paid.
+the repeat saves as **Owed** so it can be settled later; a repeat can never be
+saved as Awarded while its $1 is uncollected. A paid repeat shows a quiet
+**Paid** mark beside its **Repeat** badge. A repeat where the player opted for
+the Mini Mania raffle pays nothing, and its fee controls are hidden. The mark
+travels with the patch line to the league sheet (`feePaid`), so it comes back on
+a restored phone; a report written before this was added counts every repeat as
+paid, while a phone still on an older app version records its repeats as unpaid.
 
 ### Sharing awards
 

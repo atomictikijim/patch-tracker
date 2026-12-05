@@ -108,6 +108,16 @@ struct StatusBadge: View {
     }
 }
 
+/// Quiet "Paid" label on a repeat whose $1 was collected, so a paid repeat reads differently
+/// from a first award (which owes nothing) beside the gold `RepeatBadge`.
+struct PaidBadge: View {
+    var body: some View {
+        Text("Paid")
+            .font(.caption).fontWeight(.bold)
+            .foregroundStyle(LeagueColors.gray)
+    }
+}
+
 /// Gold "Repeat" pill flagging a duplicate award, ported from the Android `RepeatBadge`.
 struct RepeatBadge: View {
     var body: some View {

@@ -167,6 +167,19 @@ fun StatusBadge(status: PatchLineStatus, modifier: Modifier = Modifier) {
 // Flags a patch line that is not the first time this player earned this patch type within the
 // same session and division (a duplicate/repeat award). Styled in the gold accent so it reads as
 // a "heads up, check this" highlight distinct from the green/amber Awarded/Owed status.
+// A quiet mark on a repeat whose $1 was collected, so a paid repeat is distinguishable from a
+// first award (which owes nothing) beside the gold Repeat badge.
+@Composable
+fun PaidBadge(modifier: Modifier = Modifier) {
+    Text(
+        text = "Paid",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier
+    )
+}
+
 @Composable
 fun RepeatBadge(modifier: Modifier = Modifier) {
     Text(

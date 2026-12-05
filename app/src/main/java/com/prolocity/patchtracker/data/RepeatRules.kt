@@ -95,4 +95,16 @@ object RepeatRules {
 
     /** Whether a repeat may be marked awarded: only once the $1 is collected. A first award always may. */
     fun mayMarkAwarded(repeat: Boolean, repeatFeePaid: Boolean): Boolean = !repeat || repeatFeePaid
+
+    /**
+     * Whether the list offers **Collect $1** on this line: an unpaid repeat that owes the fee. An
+     * outstanding line is not required — an awarded repeat whose $1 is uncollected must be settlable
+     * from the list too.
+     */
+    fun shouldOfferCollect(repeat: Boolean, repeatFeePaid: Boolean, optedForRaffle: Boolean): Boolean =
+        feeShown(repeat, optedForRaffle) && !repeatFeePaid
+
+    /** Whether the list shows the quiet **Paid** mark: a repeat whose $1 was collected. */
+    fun showsPaidMark(repeat: Boolean, repeatFeePaid: Boolean, optedForRaffle: Boolean): Boolean =
+        feeShown(repeat, optedForRaffle) && repeatFeePaid
 }

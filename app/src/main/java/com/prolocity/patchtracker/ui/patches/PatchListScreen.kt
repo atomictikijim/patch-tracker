@@ -66,6 +66,7 @@ import com.prolocity.patchtracker.ui.components.BrandTopAppBar
 import com.prolocity.patchtracker.ui.components.ConfirmDialog
 import com.prolocity.patchtracker.ui.components.DateBadge
 import com.prolocity.patchtracker.ui.components.HelpAction
+import com.prolocity.patchtracker.ui.components.PaidBadge
 import com.prolocity.patchtracker.ui.components.PatchIcon
 import com.prolocity.patchtracker.ui.components.RepeatBadge
 import com.prolocity.patchtracker.ui.components.SettingsAction
@@ -459,8 +460,17 @@ private fun PatchEventRow(
                     if (isRepeat) {
                         RepeatBadge()
                     }
+                    // A paid repeat shows a quiet "Paid" mark, so a first award (which owes nothing)
+                    // and a repeat the player paid for are not indistinguishable.
+                    if (RepeatRules.showsPaidMark(isRepeat, line.repeatFeePaid, line.optedForRaffle)) {
+                        PaidBadge()
+                    }
                     StatusBadge(status = line.status)
-                    if (isRepeat && !line.repeatFeePaid && !group.sessionFinalized && !selectionMode) {
+                    // Any unpaid repeat offers Collect, not only an outstanding one: an awarded
+                    // repeat whose $1 is uncollected must be settlable from the list too.
+                    if (RepeatRules.shouldOfferCollect(isRepeat, line.repeatFeePaid, line.optedForRaffle) &&
+                        !group.sessionFinalized && !selectionMode
+                    ) {
                         TextButton(onClick = { onCollectRepeatFee(line.lineId) }) { Text("Collect $1") }
                     }
                     if (line.isOutstanding && !group.sessionFinalized && !selectionMode) {

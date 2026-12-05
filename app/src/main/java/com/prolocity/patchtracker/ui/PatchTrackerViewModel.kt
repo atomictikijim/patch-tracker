@@ -173,8 +173,8 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
     suspend fun getSessionAwardLines(sessionId: Long): List<PatchAwardLineDetails> =
         repository.getSessionAwardLines(sessionId)
 
-    fun markSessionSynced(sessionId: Long) = viewModelScope.launch {
-        repository.markSessionSynced(sessionId)
+    fun markLinesSynced(lineIds: List<Long>) = viewModelScope.launch {
+        repository.markLinesSynced(lineIds)
     }
 
     suspend fun getAllAwardPhotoPaths(): Set<String> = repository.getAllAwardPhotoPaths()

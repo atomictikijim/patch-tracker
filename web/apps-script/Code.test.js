@@ -139,7 +139,7 @@ test('a line that says not paid stores false', () => {
     .forEach((line) => assert.strictEqual(line.feePaid, true, 'the present marks are kept'));
 });
 
-test("an old phone's repeat counts as paid at the sheet", () => {
+test('an upload from a phone that sends no feePaid stores false', () => {
   const olderEnv = makeSandbox();
   olderEnv.initSheet();
   const olderToken = olderEnv.addRep('Older Phone');
@@ -151,9 +151,9 @@ test("an old phone's repeat counts as paid at the sheet", () => {
 
   const pulled = post(olderEnv, { schema: 1, token: olderToken, action: 'pull' });
   assert.strictEqual(pulled.lines.length, 4);
-  // An awarded repeat that no list can settle must not come back: an old phone has no fee
-  // concept, so a missing key counts as paid, the same rule a restored line follows.
-  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, true));
+  // A body without feePaid is written as today (false): waiving the $1 for every repeat an
+  // unupdated phone records is the money this feature exists to collect.
+  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, false));
 });
 
 test('a pull from a Lines tab that predates feePaid leaves the key out', () => {

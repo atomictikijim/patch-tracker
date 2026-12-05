@@ -124,9 +124,10 @@ class PatchRepository(
     }
 
     // Only a successful before-finalize upload calls this, so a failed attempt leaves the lines
-    // unsynced and the next tap sends again.
-    suspend fun markSessionSynced(sessionId: Long, at: Long = System.currentTimeMillis()) =
-        patchAwardDao.markSyncedForSession(sessionId, at)
+    // unsynced and the next tap sends again. It marks exactly the lines that body carried, so an award
+    // added while the upload was in flight stays unsynced.
+    suspend fun markLinesSynced(lineIds: List<Long>, at: Long = System.currentTimeMillis()) =
+        patchAwardDao.markSyncedLines(lineIds, at)
 
     suspend fun getTeam(id: Long): Team? = teamDao.getById(id)
 

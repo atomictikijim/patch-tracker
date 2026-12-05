@@ -237,11 +237,6 @@ fun PatchEditScreen(
     // added/edited, though it stays visible for reference.
     val isLocked = !isNew && existing?.sessionId?.let { sid -> sessions.find { it.id == sid }?.isFinalized } == true
 
-    // A division must be chosen (a code or the explicit "No division"), but it may be blank —
-    // "No division" lets an award be kept for a player who isn't on a team.
-    val canSave = !isLocked && selectedPlayer != null && selectedSession != null && division != null &&
-        lines.isNotEmpty() && lines.all { it.patchType != null }
-
     // Which cards are repeats by the very rule the Patches list uses (RepeatRules), judged against the
     // saved lines at this moment's player/session/division/patch/date. The event being edited is passed
     // in so its own saved lines are not counted as "other" awards.
@@ -262,6 +257,14 @@ fun PatchEditScreen(
             editedEventId = existing?.id
         )
     }
+
+    // A division must be chosen (a code or the explicit "No division"), but it may be blank — "No
+    // division" lets an award be kept for a player who isn't on a team. A repeat can never be saved as
+    // Awarded while its $1 is uncollected: the form lets the rep tick the fee, pick Awarded and untick
+    // the fee again, and the picker's own refusal is bypassed by that sequence.
+    val canSave = !isLocked && selectedPlayer != null && selectedSession != null && division != null &&
+        lines.isNotEmpty() && lines.all { it.patchType != null } &&
+        draftRepeatIndices.none { index -> lines[index].awardedAtTime && !lines[index].repeatFeePaid }
 
     // A finalized session can't be picked for a new entry, but an existing (locked) entry
     // still shows its own finalized session as the selected value.

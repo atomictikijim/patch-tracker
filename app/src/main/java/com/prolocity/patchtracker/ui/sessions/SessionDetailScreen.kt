@@ -294,8 +294,10 @@ fun SessionDetailScreen(
                                             SessionSyncState.markUploaded(context, sessionId)
                                         }
                                         // The lines this body carried now count as sent, so a
-                                        // repeat tap with nothing edited sends nothing.
-                                        viewModel.markSessionSynced(sessionId)
+                                        // repeat tap with nothing edited sends nothing. Only those
+                                        // lines are marked — an award added while the request was
+                                        // in flight was never sent.
+                                        viewModel.markLinesSynced(lines.map { it.lineId })
                                         uploadedBefore = true
                                         buildString {
                                             append(

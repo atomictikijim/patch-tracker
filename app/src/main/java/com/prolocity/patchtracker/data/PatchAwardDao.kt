@@ -159,14 +159,10 @@ interface PatchAwardDao {
     suspend fun markRepeatFeePaid(id: Long)
 
     // A successful before-finalize upload is the only thing that marks lines as sent; a failed first
-    // attempt must leave them unsynced so the next tap sends again.
-    @Query(
-        """
-        UPDATE patch_award_lines SET syncedAt = :at
-        WHERE eventId IN (SELECT id FROM patch_award_events WHERE sessionId = :sessionId)
-        """
-    )
-    suspend fun markSyncedForSession(sessionId: Long, at: Long)
+    // attempt must leave them unsynced so the next tap sends again. Only the lines the body carried are
+    // marked — an award added while the upload was in flight was never sent, so it stays unsynced.
+    @Query("UPDATE patch_award_lines SET syncedAt = :at WHERE id IN (:ids)")
+    suspend fun markSyncedLines(ids: List<Long>, at: Long)
 
     // Every edit clears the mark, so the next Sync sends the session again instead of staying silent.
     @Query("UPDATE patch_award_lines SET syncedAt = NULL WHERE id = :id")

@@ -109,4 +109,16 @@ enum RepeatRules {
     static func feeShown(isRepeat: Bool, optedForRaffle: Bool) -> Bool {
         isRepeat && !optedForRaffle
     }
+
+    /// Whether the list offers **Collect $1** on this line: an unpaid repeat that owes the fee. An
+    /// outstanding line is not required — an awarded repeat whose $1 is uncollected must be settlable
+    /// from the list too.
+    static func shouldOfferCollect(isRepeat: Bool, repeatFeePaid: Bool, optedForRaffle: Bool) -> Bool {
+        feeShown(isRepeat: isRepeat, optedForRaffle: optedForRaffle) && !repeatFeePaid
+    }
+
+    /// Whether the list shows the quiet **Paid** mark: a repeat whose $1 was collected.
+    static func showsPaidMark(isRepeat: Bool, repeatFeePaid: Bool, optedForRaffle: Bool) -> Bool {
+        feeShown(isRepeat: isRepeat, optedForRaffle: optedForRaffle) && repeatFeePaid
+    }
 }

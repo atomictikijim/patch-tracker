@@ -180,4 +180,31 @@ class RepeatRulesTest {
             )
         )
     }
+
+    @Test
+    fun anUnpaidRepeatOffersCollectEvenWhenItIsAwardedAndAPaidOrRaffleOneDoesNot() {
+        // An awarded repeat whose $1 is uncollected must be settlable from the list, and a raffle repeat
+        // owes no fee at all.
+        assertTrue(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, optedForRaffle = false))
+        assertFalse(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = true, optedForRaffle = false))
+        assertFalse(RepeatRules.shouldOfferCollect(repeat = true, repeatFeePaid = false, optedForRaffle = true))
+        assertFalse(RepeatRules.shouldOfferCollect(repeat = false, repeatFeePaid = false, optedForRaffle = false))
+    }
+
+    @Test
+    fun aPaidRepeatShowsTheQuietPaidMarkAndARaffleOrFirstOneDoesNot() {
+        assertTrue(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = true, optedForRaffle = false))
+        assertFalse(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = false, optedForRaffle = false))
+        assertFalse(RepeatRules.showsPaidMark(repeat = true, repeatFeePaid = true, optedForRaffle = true))
+        assertFalse(RepeatRules.showsPaidMark(repeat = false, repeatFeePaid = true, optedForRaffle = false))
+    }
+
+    @Test
+    fun anAwardedUnpaidRepeatCannotBeSavedWhileARaffleOrPaidRepeatCan() {
+        // The save re-checks the same rule the picker enforces, so unticking the fee after picking
+        // Awarded cannot store an awarded unpaid repeat.
+        assertFalse(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, optedForRaffle = false), repeatFeePaid = false))
+        assertTrue(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, optedForRaffle = false), repeatFeePaid = true))
+        assertTrue(RepeatRules.mayMarkAwarded(RepeatRules.feeShown(true, optedForRaffle = true), repeatFeePaid = false))
+    }
 }

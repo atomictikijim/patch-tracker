@@ -876,4 +876,26 @@ final class RepeatRulesTests: XCTestCase {
             []
         )
     }
+
+    func testAnUnpaidRepeatOffersCollectEvenWhenItIsAwarded() {
+        // An awarded repeat whose $1 is uncollected must be settlable from the list, and a raffle
+        // repeat owes no fee at all.
+        XCTAssertTrue(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, optedForRaffle: false))
+        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: true, optedForRaffle: false))
+        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: true, repeatFeePaid: false, optedForRaffle: true))
+        XCTAssertFalse(RepeatRules.shouldOfferCollect(isRepeat: false, repeatFeePaid: false, optedForRaffle: false))
+    }
+
+    func testAPaidRepeatShowsTheQuietPaidMark() {
+        XCTAssertTrue(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: true, optedForRaffle: false))
+        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: false, optedForRaffle: false))
+        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: true, repeatFeePaid: true, optedForRaffle: true))
+        XCTAssertFalse(RepeatRules.showsPaidMark(isRepeat: false, repeatFeePaid: true, optedForRaffle: false))
+    }
+
+    func testAnAwardedUnpaidRepeatCannotBeSavedWhileARaffleOrPaidRepeatCan() {
+        XCTAssertFalse(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, optedForRaffle: false), repeatFeePaid: false))
+        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, optedForRaffle: false), repeatFeePaid: true))
+        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: RepeatRules.feeShown(isRepeat: true, optedForRaffle: true), repeatFeePaid: false))
+    }
 }

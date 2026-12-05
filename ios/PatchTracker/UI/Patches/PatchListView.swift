@@ -245,15 +245,23 @@ struct PatchListView: View {
                         let isRepeat = repeatLineIDs.contains(line.persistentModelID)
                         if isRepeat { RepeatBadge() }
                         StatusBadge(status: line.status)
-                        if line.isOutstanding && !finalized {
-                            if isRepeat && !line.repeatFeePaid {
+                        if RepeatRules.showsPaidMark(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid, optedForRaffle: line.optedForRaffle) {
+                            PaidBadge()
+                        }
+                        if !finalized {
+                            // Any unpaid repeat offers Collect, not only an outstanding one: an
+                            // awarded repeat whose $1 is uncollected must be settlable from the list
+                            // too.
+                            if RepeatRules.shouldOfferCollect(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid, optedForRaffle: line.optedForRaffle) {
                                 Button("Collect $1") { collectRepeatFee(line) }
                                     .buttonStyle(.borderless)
                                     .font(.caption)
                             }
-                            Button("Mark Fulfilled") { markFulfilled(line) }
-                                .buttonStyle(.borderless)
-                                .font(.caption)
+                            if line.isOutstanding {
+                                Button("Mark Fulfilled") { markFulfilled(line) }
+                                    .buttonStyle(.borderless)
+                                    .font(.caption)
+                            }
                         }
                     }
                     .padding(.top, 4)
