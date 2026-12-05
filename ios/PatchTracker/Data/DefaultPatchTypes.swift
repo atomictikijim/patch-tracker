@@ -12,7 +12,14 @@ protocol PatchTypeIconFixTarget: AnyObject {
     var iconKey: String? { get set }
 }
 
-extension PatchType: PatchTypeIconFixTarget {}
+/// Anything the catalog step can update in place: the live `PatchType` models in `Seeder`, or a plain fake
+/// in `SeederRenameTests`. Refines `PatchTypeIconFixTarget` so the renames and the icon fixes share one
+/// seam — no iOS unit test may construct a SwiftData `ModelContainer` (NOTES.md 2026-07-18).
+protocol PatchTypeCatalogTarget: PatchTypeIconFixTarget {
+    var name: String { get set }
+}
+
+extension PatchType: PatchTypeCatalogTarget {}
 
 enum DefaultPatchTypes {
     struct Seed {
@@ -54,6 +61,45 @@ enum DefaultPatchTypes {
             }
         }
         return fixed
+    }
+
+    /// What the catalog step did to a store, so `Seeder` can decide whether to save.
+    struct CatalogFixes {
+        let renamed: Bool
+        let iconFixed: Bool
+        let missingSeeds: [Seed]
+
+        var changedAnything: Bool { renamed || iconFixed || !missingSeeds.isEmpty }
+    }
+
+    /// Renames built-in patches in place and returns whether anything moved. A row already holding the new
+    /// name is left alone rather than colliding with the unique-name constraint.
+    static func applyRenames<T: PatchTypeCatalogTarget>(to types: [T]) -> Bool {
+        var renamed = false
+        for (oldName, newName) in renames {
+            guard !types.contains(where: { $0.name == newName }) else { continue }
+            for type in types where type.name == oldName {
+                type.name = newName
+                renamed = true
+            }
+        }
+        return renamed
+    }
+
+    /// The one catalog step `Seeder` runs on every launch, in order: renames and icon-key fixes in place,
+    /// then the seeds the store still lacks. Renames run first, so a store that still holds
+    /// `9-Ball 20-0 Shutout` is already `20-0` when the seed list is compared — otherwise the store
+    /// would gain a second `20-0` row beside the pre-rename one. Exercised by `SeederRenameTests` and
+    /// `SeederIconFixTests` against plain fakes, never a `ModelContainer`.
+    static func applyCatalogFixes<T: PatchTypeCatalogTarget>(to types: [T]) -> CatalogFixes {
+        let renamed = applyRenames(to: types)
+        let iconFixed = applyIconFixes(to: types)
+        let names = Set(types.map { $0.name })
+        return CatalogFixes(
+            renamed: renamed,
+            iconFixed: iconFixed,
+            missingSeeds: seeds.filter { !names.contains($0.name) }
+        )
     }
 
     static let seeds: [Seed] = [

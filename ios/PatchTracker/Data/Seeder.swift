@@ -8,31 +8,17 @@ enum Seeder {
     static func seedDefaultPatchTypes(_ context: ModelContext) {
         let existing = (try? context.fetch(FetchDescriptor<PatchType>())) ?? []
 
-        // Built-in renames move the row in place, so the patch type keeps its identity and every award
-        // already recorded against it follows the new name. A row already holding the new name is left
-        // alone rather than colliding with the unique-name constraint.
-        var renamed = false
-        for (oldName, newName) in DefaultPatchTypes.renames {
-            guard !existing.contains(where: { $0.name == newName }) else { continue }
-            for type in existing where type.name == oldName {
-                type.name = newName
-                renamed = true
-            }
-        }
-
-        // Icon-key fixes move in place for the same reason: the new key only reaches a fresh
-        // install through the seed list, so without this an upgraded store keeps the old icon. The rule
-        // lives on `DefaultPatchTypes.applyIconFixes`, which is unit-tested against a plain fake
-        // (`SeederIconFixTests`) without a ModelContainer — see NOTES.md 2026-07-18.
-        let iconFixed = DefaultPatchTypes.applyIconFixes(to: existing)
-
-        let existingNames = Set(existing.map { $0.name })
-        var inserted = false
-        for seed in DefaultPatchTypes.seeds where !existingNames.contains(seed.name) {
+        // The whole step — renames and icon-key fixes in place, then the missing seeds — lives on
+        // `DefaultPatchTypes.applyCatalogFixes`, so its order is unit-tested against a plain fake
+        // (`SeederRenameTests`/`SeederIconFixTests`) without a ModelContainer — see NOTES.md 2026-07-18
+        // and 2026-12-05. Renames run before the seed list is compared, so a store that still holds
+        // `9-Ball 20-0 Shutout` comes out as `20-0` and never gains a second `20-0` row; a rename also
+        // keeps the row's identity, so every award already recorded against it follows the new name.
+        let fixes = DefaultPatchTypes.applyCatalogFixes(to: existing)
+        for seed in fixes.missingSeeds {
             context.insert(PatchType(name: seed.name, iconKey: seed.iconKey, badgeText: seed.badgeText))
-            inserted = true
         }
-        if inserted || renamed || iconFixed {
+        if fixes.changedAnything {
             try? context.save()
         }
     }
