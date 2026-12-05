@@ -158,6 +158,34 @@ interface PatchAwardDao {
     @Query("UPDATE patch_award_lines SET repeatFeePaid = 1 WHERE id = :id")
     suspend fun markRepeatFeePaid(id: Long)
 
+    // A successful before-finalize upload is the only thing that marks lines as sent; a failed first
+    // attempt must leave them unsynced so the next tap sends again.
+    @Query(
+        """
+        UPDATE patch_award_lines SET syncedAt = :at
+        WHERE eventId IN (SELECT id FROM patch_award_events WHERE sessionId = :sessionId)
+        """
+    )
+    suspend fun markSyncedForSession(sessionId: Long, at: Long)
+
+    // Every edit clears the mark, so the next Sync sends the session again instead of staying silent.
+    @Query("UPDATE patch_award_lines SET syncedAt = NULL WHERE id = :id")
+    suspend fun markUnsyncedLine(id: Long)
+
+    // An edit's save re-inserts the event's lines (which start unsynced), so this only guards a
+    // path that updates an event without replacing its lines.
+    @Query("UPDATE patch_award_lines SET syncedAt = NULL WHERE eventId = :eventId")
+    suspend fun markUnsyncedEvent(eventId: Long)
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM patch_award_lines
+        WHERE eventId IN (SELECT id FROM patch_award_events WHERE sessionId = :sessionId)
+          AND syncedAt IS NULL
+        """
+    )
+    suspend fun countUnsyncedForSession(sessionId: Long): Int
+
     @Query("DELETE FROM patch_award_lines WHERE eventId = :eventId")
     suspend fun clearLines(eventId: Long)
 

@@ -384,11 +384,16 @@ struct PatchListView: View {
             return
         }
         line.fulfilledDate = DateOnly.today()
+        // An edit clears the line's synced mark, so the next Sync sends the session again
+        // instead of reporting that nothing changed.
+        line.syncedAt = nil
         try? context.save()
     }
 
     private func collectRepeatFee(_ line: PatchAwardLine) {
         line.repeatFeePaid = true
+        // Collecting the $1 is an edit too, so the session must be sent again.
+        line.syncedAt = nil
         try? context.save()
     }
 

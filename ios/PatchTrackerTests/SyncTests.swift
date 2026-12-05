@@ -619,14 +619,14 @@ final class SyncClientTests: XCTestCase {
 final class SyncGateTests: XCTestCase {
     func testAnOpenSessionWithLinesIsReady() {
         XCTAssertEqual(
-            SyncGate.of(finalized: false, lineCount: 1, uploadedBefore: false, hasPendingUpload: false),
+            SyncGate.of(finalized: false, lineCount: 1, uploadedBefore: false, anyUnsynced: true, hasPendingUpload: false),
             .ready
         )
     }
 
     func testAnEmptyOpenSessionNeverSyncedIsHidden() {
         XCTAssertEqual(
-            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: false, hasPendingUpload: false),
+            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: false, anyUnsynced: false, hasPendingUpload: false),
             .hidden
         )
     }
@@ -634,22 +634,55 @@ final class SyncGateTests: XCTestCase {
     func testAnEmptyOpenSessionSyncedBeforeIsReady() {
         // It can still clear its rows on the sheet after the rep removed every award.
         XCTAssertEqual(
-            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: true, hasPendingUpload: false),
+            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: true, anyUnsynced: false, hasPendingUpload: false),
             .ready
         )
     }
 
     func testAFinalizedSessionWithAPreparedBodyIsReady() {
         XCTAssertEqual(
-            SyncGate.of(finalized: true, lineCount: 1, uploadedBefore: true, hasPendingUpload: true),
+            SyncGate.of(finalized: true, lineCount: 1, uploadedBefore: true, anyUnsynced: false, hasPendingUpload: true),
             .ready
         )
     }
 
     func testAFinalizedSessionWithNothingPreparedSaysNothingToSync() {
         XCTAssertEqual(
-            SyncGate.of(finalized: true, lineCount: 1, uploadedBefore: true, hasPendingUpload: false),
+            SyncGate.of(finalized: true, lineCount: 1, uploadedBefore: true, anyUnsynced: false, hasPendingUpload: false),
             .nothingToSync
+        )
+    }
+
+    func testAnOpenSessionWithAnUnsyncedLineIsReady() {
+        // Uploaded before, and one award changed since, so that change still has to reach the sheet.
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 2, uploadedBefore: true, anyUnsynced: true, hasPendingUpload: false),
+            .ready
+        )
+    }
+
+    func testAnOpenSessionWithEveryLineSyncedHasNothingToSync() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 2, uploadedBefore: true, anyUnsynced: false, hasPendingUpload: false),
+            .nothingToSync
+        )
+    }
+
+    func testAnOpenSessionNeverUploadedIsReady() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 2, uploadedBefore: false, anyUnsynced: false, hasPendingUpload: false),
+            .ready
+        )
+    }
+
+    func testAnEmptySessionNeverUploadedIsHiddenAndAnUploadedOneCanClear() {
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: false, anyUnsynced: false, hasPendingUpload: false),
+            .hidden
+        )
+        XCTAssertEqual(
+            SyncGate.of(finalized: false, lineCount: 0, uploadedBefore: true, anyUnsynced: false, hasPendingUpload: false),
+            .ready
         )
     }
 }

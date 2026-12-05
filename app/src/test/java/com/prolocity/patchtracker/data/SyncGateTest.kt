@@ -11,28 +11,29 @@ class SyncGateTest {
 
     @Test
     fun anOpenSessionWithLinesIsReady() {
-        assertEquals(SyncGateState.READY, SyncGate.of(false, 1, false, false))
+        // Never uploaded, so every line is unsynced and there is something to send.
+        assertEquals(SyncGateState.READY, SyncGate.of(false, 1, false, true, false))
     }
 
     @Test
     fun anEmptyOpenSessionNeverSyncedIsHidden() {
-        assertEquals(SyncGateState.HIDDEN, SyncGate.of(false, 0, false, false))
+        assertEquals(SyncGateState.HIDDEN, SyncGate.of(false, 0, false, false, false))
     }
 
     @Test
     fun anEmptyOpenSessionSyncedBeforeIsReady() {
         // The rep removed every patch after a sync, so Sync must still clear that session's rows.
-        assertEquals(SyncGateState.READY, SyncGate.of(false, 0, true, false))
+        assertEquals(SyncGateState.READY, SyncGate.of(false, 0, true, false, false))
     }
 
     @Test
     fun aFinalizedSessionWithAPreparedBodyIsReady() {
-        assertEquals(SyncGateState.READY, SyncGate.of(true, 1, true, true))
+        assertEquals(SyncGateState.READY, SyncGate.of(true, 1, true, false, true))
     }
 
     @Test
     fun aFinalizedSessionWithNothingPreparedSaysNothingToSync() {
-        assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(true, 1, true, false))
+        assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(true, 1, true, false, false))
     }
 
     @Test
@@ -54,6 +55,28 @@ class SyncGateTest {
     @Test
     fun aFinalizedSessionCountsOnlyThePreparedBody() {
         // An empty finalized session has nothing to send: the marker and its lines are irrelevant.
-        assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(true, 0, false, false))
+        assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(true, 0, false, false, false))
+    }
+
+    @Test
+    fun anOpenSessionWithAnUnsyncedLineIsReady() {
+        // Uploaded before, and one award changed since, so that change still has to reach the sheet.
+        assertEquals(SyncGateState.READY, SyncGate.of(false, 2, true, true, false))
+    }
+
+    @Test
+    fun anOpenSessionWithEveryLineSyncedHasNothingToSync() {
+        assertEquals(SyncGateState.NOTHING_TO_SYNC, SyncGate.of(false, 2, true, false, false))
+    }
+
+    @Test
+    fun anOpenSessionNeverUploadedIsReady() {
+        assertEquals(SyncGateState.READY, SyncGate.of(false, 2, false, false, false))
+    }
+
+    @Test
+    fun anEmptySessionNeverUploadedIsHiddenAndAnUploadedOneCanClear() {
+        assertEquals(SyncGateState.HIDDEN, SyncGate.of(false, 0, false, false, false))
+        assertEquals(SyncGateState.READY, SyncGate.of(false, 0, true, false, false))
     }
 }

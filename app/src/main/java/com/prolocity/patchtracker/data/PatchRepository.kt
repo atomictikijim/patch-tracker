@@ -105,12 +105,25 @@ class PatchRepository(
 
     suspend fun deletePatchAwardEvent(event: PatchAwardEvent) = patchAwardDao.deleteEvent(event)
 
+    // Both of these are edits, so they clear the line's synced mark: the next Sync must send the
+    // session again rather than report that there is nothing to send.
     suspend fun markLineFulfilled(lineId: Long, date: LocalDate) {
         val line = patchAwardDao.getLineById(lineId) ?: return
         patchAwardDao.updateLine(line.copy(fulfilledDate = date))
+        patchAwardDao.markUnsyncedLine(lineId)
     }
 
-    suspend fun markRepeatFeePaid(lineId: Long) = patchAwardDao.markRepeatFeePaid(lineId)
+    suspend fun markRepeatFeePaid(lineId: Long) {
+        patchAwardDao.markRepeatFeePaid(lineId)
+        patchAwardDao.markUnsyncedLine(lineId)
+    }
+
+    // Only a successful before-finalize upload calls this, so a failed attempt leaves the lines
+    // unsynced and the next tap sends again.
+    suspend fun markSessionSynced(sessionId: Long, at: Long = System.currentTimeMillis()) =
+        patchAwardDao.markSyncedForSession(sessionId, at)
+
+    suspend fun markEventUnsynced(eventId: Long) = patchAwardDao.markUnsyncedEvent(eventId)
 
     suspend fun getTeam(id: Long): Team? = teamDao.getById(id)
 

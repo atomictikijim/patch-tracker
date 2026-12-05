@@ -246,6 +246,7 @@ fun SessionDetailScreen(
                 finalized = current.isFinalized,
                 lineCount = sessionLines.size,
                 uploadedBefore = uploadedBefore,
+                anyUnsynced = sessionLines.any { it.syncedAt == null },
                 hasPendingUpload = pendingUpload
             )
             if (syncGate != SyncGateState.HIDDEN) {
@@ -292,6 +293,9 @@ fun SessionDetailScreen(
                                         withContext(Dispatchers.IO) {
                                             SessionSyncState.markUploaded(context, sessionId)
                                         }
+                                        // The lines this body carried now count as sent, so a
+                                        // repeat tap with nothing edited sends nothing.
+                                        viewModel.markSessionSynced(sessionId)
                                         uploadedBefore = true
                                         buildString {
                                             append(

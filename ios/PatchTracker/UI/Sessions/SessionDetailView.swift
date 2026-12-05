@@ -64,6 +64,7 @@ struct SessionDetailView: View {
             finalized: session.isFinalized,
             lineCount: sessionLines.count,
             uploadedBefore: uploadedBefore,
+            anyUnsynced: sessionLines.contains { $0.syncedAt == nil },
             hasPendingUpload: hasPendingUpload
         )
     }
@@ -415,6 +416,12 @@ struct SessionDetailView: View {
         switch result {
         case .uploaded(let lineCount, let unpriced):
             SessionSyncState.markUploaded(sessionId: syncId)
+            // The lines this body carried now count as sent, so a repeat tap with nothing edited
+            // sends nothing. Only a successful upload marks them — a failed attempt leaves them
+            // unsynced so the next tap sends again.
+            let sent = Date.now
+            for line in sessionLines { line.syncedAt = sent }
+            try? context.save()
             uploadedBefore = true
             var message: String
             if lineCount == 1 {
