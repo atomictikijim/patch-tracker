@@ -540,44 +540,47 @@ git commit -m "feat: bring a repeat's fee mark back on a restored Android phone"
 ### Task 5: The iOS restore carries the fee mark
 
 **Files:**
-- Modify: `ios/PatchTracker/Data/SyncClient.swift` (`pullResponse`'s line mapping)
-- Modify: `ios/PatchTracker/Data/RestorePlan.swift` (`RestoredLine`, `RestorePlan.of`)
+- Modify: `ios/PatchTracker/Data/RestorePlan.swift` (`RestoredLine`, `RestorePlan.of` — iOS has no typed pull model: `pullResponse` only classifies the answer and `of` parses each sheet line, so the missing-key default lives there)
 - Modify: `ios/PatchTracker/Data/SessionRestore.swift` (the line insert)
-- Test: `ios/PatchTrackerTests/SyncTests.swift` (`PullResponseTests`, `RestorePlanTests`)
+- Test: `ios/PatchTrackerTests/SyncTests.swift` (`RestorePlanTests`)
 
 **Interfaces:**
 - Consumes: `PatchAwardLine.repeatFeePaid` (Task 1); `RestorePlan.of(json:existingSyncIds:)` and `SessionRestore` (existing).
-- Produces: `pullResponse`'s line parse reads `feePaid` with `?? true`; `RestoredLine.repeatFeePaid: Bool`; the restore inserts it and leaves `syncedAt` nil.
+- Produces: `RestorePlan.of` reads each sheet line's `feePaid` with `as? Bool ?? true`; `RestoredLine.repeatFeePaid: Bool`; the restore inserts it and leaves `syncedAt` nil.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```swift
-@Test func aPulledLineWithoutFeePaidCountsAsPaid() throws {
-    let pulled = try SyncClient.pullResponse(jsonWithoutFeePaid)
-    #expect(pulled.lines.single().feePaid)
+func testALineWithoutFeePaidComesBackPaid() {
+    let lines = plan()?.sessions.flatMap(\.awards).flatMap(\.lines) ?? []
+    XCTAssertFalse(lines.isEmpty)
+    XCTAssertTrue(lines.allSatisfy(\.repeatFeePaid))
 }
 
-@Test func aRestoredLineCarriesItsFeeMark() throws {
-    let plan = try RestorePlan.of(json: json, existingSyncIds: [])
-    #expect(plan.sessions.single().lines[0].repeatFeePaid)
-    #expect(!plan.sessions.single().lines[1].repeatFeePaid)
+func testARestoredLineCarriesItsFeeMark() {
+    // One award with "feePaid": true on ``Mini Slam`` and "feePaid": false on
+    // ``8-Ball on the Break``, otherwise the file's existing fixture shape.
+    let lines = plan(withFee)?.sessions.flatMap(\.awards).flatMap(\.lines) ?? []
+    let byName = Dictionary(uniqueKeysWithValues: lines.map { ($0.patchName, $0.repeatFeePaid) })
+    XCTAssertEqual(byName["Mini Slam"], true)
+    XCTAssertEqual(byName["8-Ball on the Break"], false)
 }
 ```
 
-Reuse the file's existing fixture JSON, removing the key from one line and setting it on the other.
+The file's existing `json` fixture has no `feePaid` key on any line, so it pins the missing-key default.
 
 - [ ] **Step 2: Run to verify they fail**
 
 Run: `swiftc -parse ios/PatchTrackerTests/SyncTests.swift`
-Expected: FAIL — `feePaid` and `repeatFeePaid` are unresolved.
+Expected: syntax-only, so the plan's `repeatFeePaid` member is **not** shown as unresolved — the honest RED check is `ios-ci`'s build of the test target, which this machine cannot run. Record that, don't claim a local failure.
 
 - [ ] **Step 3: Implement the parse, the plan and the insert**
 
-`SyncClient.pullResponse`: `raw["feePaid"] as? Bool ?? true`. `RestorePlan`'s `RestoredLine` gains `repeatFeePaid` and `of` copies it. `SessionRestore` writes it on the new line (and leaves `syncedAt` nil).
+`RestorePlan`'s `RestoredLine` gains `repeatFeePaid` and `of` copies it as `line["feePaid"] as? Bool ?? true` (every line, first awards included — their value is ignored). `SessionRestore` inserts `repeatFeePaid: line.repeatFeePaid` and passes `syncedAt: nil` explicitly, so a restored line is unsynced.
 
 - [ ] **Step 4: Parse-check and commit**
 
-Run: `swiftc -parse ios/PatchTracker/Data/SyncClient.swift ios/PatchTracker/Data/RestorePlan.swift ios/PatchTracker/Data/SessionRestore.swift ios/PatchTrackerTests/SyncTests.swift`
+Run: `swiftc -parse ios/PatchTracker/Data/RestorePlan.swift ios/PatchTracker/Data/SessionRestore.swift ios/PatchTrackerTests/SyncTests.swift`
 Expected: clean, no diagnostics.
 
 ```bash

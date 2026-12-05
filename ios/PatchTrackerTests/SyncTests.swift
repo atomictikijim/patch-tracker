@@ -410,6 +410,31 @@ final class RestorePlanTests: XCTestCase {
     func testBrokenJsonIsNoRestore() {
         XCTAssertNil(plan(Data("not json".utf8)))
     }
+
+    func testALineWithoutFeePaidComesBackPaid() {
+        let lines = plan()?.sessions.flatMap(\.awards).flatMap(\.lines) ?? []
+        XCTAssertFalse(lines.isEmpty)
+        XCTAssertTrue("every line in this fixture predates feePaid", lines.allSatisfy(\.repeatFeePaid))
+    }
+
+    func testARestoredLineCarriesItsFeeMark() {
+        let withFee = Data("""
+        {"ok":true,"reporterName":"Dana","reporterPlayerNumber":"12345","reporterDivisions":[],
+         "sessions":[{"syncId":"s-fee","name":"Fall 2026","createdDate":"2026-11-01"}],
+         "lines":[
+          {"syncId":"s-fee","playerNumber":"12345","division":"012",
+           "dateEarned":"2026-11-02","patchName":"Mini Slam","awardedAtTime":false,
+           "fulfilledDate":null,"optedForRaffle":false,"feePaid":true},
+          {"syncId":"s-fee","playerNumber":"12345","division":"012",
+           "dateEarned":"2026-11-02","patchName":"8-Ball on the Break","awardedAtTime":true,
+           "fulfilledDate":null,"optedForRaffle":false,"feePaid":false}
+         ]}
+        """.utf8)
+        let lines = plan(withFee)?.sessions.flatMap(\.awards).flatMap(\.lines) ?? []
+        let byName = Dictionary(uniqueKeysWithValues: lines.map { ($0.patchName, $0.repeatFeePaid) })
+        XCTAssertEqual(byName["Mini Slam"], true)
+        XCTAssertEqual(byName["8-Ball on the Break"], false)
+    }
 }
 
 /// A stub transport: answers every request through `handler`, recording what was sent so a test

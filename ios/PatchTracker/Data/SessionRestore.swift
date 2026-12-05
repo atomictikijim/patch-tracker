@@ -73,6 +73,10 @@ enum SessionRestore {
                         awardedAtTime: line.awardedAtTime,
                         fulfilledDate: line.fulfilledDate,
                         optedForRaffle: line.optedForRaffle,
+                        // `syncedAt` stays nil: a restored line is unsynced, so the replacement
+                        // phone can send the session again.
+                        syncedAt: nil,
+                        repeatFeePaid: line.repeatFeePaid,
                         event: event,
                         patchType: type
                     ))

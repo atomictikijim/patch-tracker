@@ -6,6 +6,11 @@ struct RestoredLine: Equatable {
     let awardedAtTime: Bool
     let fulfilledDate: Date?
     let optedForRaffle: Bool
+    /// True when the rep recorded the $1 a repeat patch costs. A report written before the
+    /// fee deployment has no such field, and every repeat it recorded was recorded without a
+    /// fee decision, so a missing value counts as **paid** — a restored repeat can still be
+    /// awarded. Meaningless on a first award (that one is free).
+    let repeatFeePaid: Bool
 }
 
 /// One award entry (a player earning patches on a day, in a division) a restore would add.
@@ -152,7 +157,8 @@ enum RestorePlan {
                     patchName: name,
                     awardedAtTime: line["awardedAtTime"] as? Bool ?? false,
                     fulfilledDate: fulfilled.isEmpty ? nil : DateOnly.fromIso(fulfilled),
-                    optedForRaffle: line["optedForRaffle"] as? Bool ?? false
+                    optedForRaffle: line["optedForRaffle"] as? Bool ?? false,
+                    repeatFeePaid: line["feePaid"] as? Bool ?? true
                 )
             }
             .sorted { $0.patchName < $1.patchName }
