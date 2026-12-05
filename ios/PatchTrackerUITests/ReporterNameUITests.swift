@@ -6,9 +6,11 @@ import XCTest
 ///
 /// The app is seeded with launch arguments, because a UI-test process cannot touch the app's
 /// SwiftData store: `-league_report_url`/`-league_report_token` land in `UserDefaults`' argument
-/// domain (so `SyncSettings.isConfigured` is true), and `--uitest-seed-finalized-session` makes the
-/// app itself add one finalized session with a waiting upload body. Nothing here talks to the
-/// network — Sync is only inspected, never tapped.
+/// domain (so `SyncSettings.isConfigured` is true), `--uitest-seed-finalized-session` makes the
+/// app itself add one finalized session with a waiting upload body, and
+/// `--uitest-reset-league-reporting` blanks the reporter identity a previous run left behind — the
+/// identity is then typed in through the sheet, because a launch argument would shadow anything the
+/// app saves while it runs. Nothing here talks to the network — Sync is only inspected, never tapped.
 final class ReporterNameUITests: XCTestCase {
     private let tooLongName = String(repeating: "A", count: 41)
     private let longestAllowedName = String(repeating: "A", count: 40)
@@ -25,6 +27,7 @@ final class ReporterNameUITests: XCTestCase {
             "-league_report_url", "http://127.0.0.1:9/exec",
             "-league_report_token", "uitest-token",
             "--uitest-seed-finalized-session",
+            "--uitest-reset-league-reporting",
         ]
         app.launch()
 
@@ -52,13 +55,19 @@ final class ReporterNameUITests: XCTestCase {
         app.launchArguments = [
             "-league_report_url", "http://127.0.0.1:9/exec",
             "-league_report_token", "uitest-token",
-            "-league_report_reporter_player_number", "12345",
-            "-league_report_reporter_divisions", "012",
             "--uitest-seed-finalized-session",
+            "--uitest-reset-league-reporting",
         ]
         app.launch()
 
+        // A blank identity is fine, so Sync stays usable and says nothing.
+        openSeededSession(in: app)
+        XCTAssertTrue(exists(syncNowButton(in: app), in: app), "A finalized session with a waiting upload must offer Sync.")
+        XCTAssertTrue(syncNowButton(in: app).isEnabled, "A blank identity must leave Sync usable.")
+        XCTAssertFalse(divisionReason(in: app).exists, "A blank identity must not show a reason.")
+
         // One 3-digit division is fine, so Sync stays usable.
+        setReporterDivisions("012", in: app)
         openSeededSession(in: app)
         XCTAssertTrue(exists(syncNowButton(in: app), in: app), "A finalized session with a waiting upload must offer Sync.")
         XCTAssertTrue(syncNowButton(in: app).isEnabled, "One 3-digit division must leave Sync usable.")

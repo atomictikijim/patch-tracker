@@ -20,6 +20,9 @@ struct PatchTrackerApp: App {
         // UI tests need a finalized session with a waiting upload before they can look at the
         // League Report section. Only Debug builds honour the flag, and only when a test passes
         // it in, so a rep's launch never grows this session.
+        if ProcessInfo.processInfo.arguments.contains("--uitest-reset-league-reporting") {
+            Seeder.resetLeagueReportingForUITests()
+        }
         if ProcessInfo.processInfo.arguments.contains("--uitest-seed-finalized-session") {
             Seeder.seedFinalizedSessionForUITests(container.mainContext)
         }
