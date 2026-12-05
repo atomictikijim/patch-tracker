@@ -124,6 +124,18 @@ in: they're never flagged themselves, and they don't turn a genuinely-new award
 of the same patch into a repeat. Only patches actually earned in the current
 session are compared against each other.
 
+**The first award is free; a repeat costs the player $1.** If a player earns the
+same patch again in the same session and division, the rep records that the $1 was
+collected — the **$1 collected** tickbox on that patch in the award form, or the
+**Collect $1** button on the Patches list — and only then can the repeat be marked
+**Awarded** (**Awarded at the time** in the form, or **Mark Fulfilled** from the
+list). Until the $1 is recorded, those choices are blocked with a red reason, and
+the repeat saves as **Owed** so it can be settled later. A repeat where the player
+opted for the Mini Mania raffle pays nothing, and its fee controls are hidden. The
+mark travels with the patch line to the league sheet (`feePaid`), so it comes back
+on a restored phone; a report written before this was added counts every repeat as
+paid.
+
 ### Sharing awards
 
 The Patches list has a **selection mode** (the checklist icon in the top bar, or
@@ -313,6 +325,12 @@ If the league owner has set up the online report and given this phone a token,
 iPhone/iPad — so you can keep the league up to date during the night, without
 finishing the session first.
 
+- **Only what changed is sent.** Sync now sends the session only when something
+  changed since that session's last successful sync; with nothing changed the
+  button says **Nothing to sync** and sends nothing. A new award, an edit to one
+  (its patch, date earned, division, status or raffle choice, or a repeat's $1
+  marked), or deleting an award readies the session again — and only a successful
+  upload marks it sent, so a failed tap leaves it waiting.
 - **Exporting prepares the upload.** Exporting a session also gets its upload
   ready, so you can export now and sync later. The prepared upload waits on the
   phone until it succeeds and survives closing the app.
@@ -376,6 +394,9 @@ pull it back:
   Sync are gone with the phone. Player names, award photos and prices were never
   uploaded, so those are yours to redo — each player comes back as their roster
   number, ready to rename.
+- **Which repeats were paid comes back with them** (the sheet's `feePaid` column),
+  so an awarded repeat is still awarded and an unpaid one can still be settled. A
+  report written before this was added counts every repeat as paid.
 - **It only adds.** A session already on the phone is left exactly as it is, so
   running a restore twice adds nothing.
 - **A session you deleted comes back.** Deleting removes the phone's copy only;

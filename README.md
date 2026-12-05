@@ -9,12 +9,18 @@ still owed (with later fulfillment tracking).
 
 - **Patch awards** — one entry per player per session can hold several patches, each with its
   own Awarded/Owed status and fulfillment date; optional photo of the player with their patches.
+  The first award of a patch in a session and division is free, and each repeat costs the
+  player $1 — the rep records the $1 before the repeat can be marked awarded (the mark is
+  carried in the league sheet, so a restored phone keeps it).
 - **Players & Teams** — a league roster (unique 5-digit player numbers) and teams (name,
   3-digit division, up to 8 players, captain in slot 1), with one-team-per-division-per-player
   enforcement.
 - **Sessions** — each round of play is a session; the app tracks a "current" session, and a
   finished session can be exported to a self-contained `.zip` backup (data + photos), which also
   finalizes/locks it. Backups can be reopened read-only for review.
+- **League report sync & restore** — any session can be sent to the league's online (Google
+  Sheet) report, sending only what changed since that session's last successful sync (or nothing,
+  with "Nothing to sync"), and a replacement phone can restore what it last sent.
 - **Patch catalog** — ships with the real APA patch catalog (each with its own icon), self-heals
   on launch, and supports custom patch types with a captured photo.
 - **CSV bulk import** for players and teams, with per-row skip-and-report validation.
