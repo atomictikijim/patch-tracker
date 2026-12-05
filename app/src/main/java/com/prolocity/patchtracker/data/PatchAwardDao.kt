@@ -31,7 +31,9 @@ interface PatchAwardDao {
                pt.imagePath AS patchImagePath,
                l.awardedAtTime AS awardedAtTime,
                l.fulfilledDate AS fulfilledDate,
-               l.optedForRaffle AS optedForRaffle
+               l.optedForRaffle AS optedForRaffle,
+               l.syncedAt AS syncedAt,
+               l.repeatFeePaid AS repeatFeePaid
         FROM patch_award_lines l
         INNER JOIN patch_award_events e ON e.id = l.eventId
         INNER JOIN players p ON p.id = e.playerId
@@ -63,7 +65,9 @@ interface PatchAwardDao {
                pt.imagePath AS patchImagePath,
                l.awardedAtTime AS awardedAtTime,
                l.fulfilledDate AS fulfilledDate,
-               l.optedForRaffle AS optedForRaffle
+               l.optedForRaffle AS optedForRaffle,
+               l.syncedAt AS syncedAt,
+               l.repeatFeePaid AS repeatFeePaid
         FROM patch_award_lines l
         INNER JOIN patch_award_events e ON e.id = l.eventId
         INNER JOIN players p ON p.id = e.playerId

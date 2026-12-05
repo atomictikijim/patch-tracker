@@ -104,7 +104,7 @@ class Migration14To15Test {
         // against Room's identity hash and runs MIGRATION_15_16, which drops the price column again.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)
-            .addMigrations(MIGRATION_14_15, MIGRATION_15_16)
+            .addMigrations(MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
             .build()
         try {
             runBlocking {

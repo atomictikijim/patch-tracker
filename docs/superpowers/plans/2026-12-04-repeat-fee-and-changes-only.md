@@ -210,23 +210,21 @@ Expected: PASS — the new JVM test, the migration test, and every existing test
 In `SyncTests.swift`, add to the payload test group (reuse its existing fixtures):
 
 ```swift
-@Test func uploadCarriesEachLinesFeeMark() throws {
-    // Build the same fixture session/lines the existing payload tests use,
-    // with the second line's repeatFeePaid = true.
-    let body = try SyncPayload.build(for: session, syncId: syncId) // the file's existing signature
-    #expect(body.contains("\"feePaid\":true"))
-    #expect(body.contains("\"feePaid\":false"))
-}
-
-@Test func aLineWithoutFeeDecodesAsPaid() throws {
-    let line = try SyncPayload.parseLine(#"{ "patchName": "Mini Slam", "awardedAtTime": true }"#)
-    #expect(line.repeatFeePaid == true)
+func testBodyCarriesEachLinesFeeMark() throws {
+    // Build the same fixture awards the existing payload tests use, with the second patch's
+    // `feePaid` true (the `patch(...)` helper gains a `feePaid` parameter).
+    let encoded = try json(body(awards: [awardWithTwoPatchesTheSecondPaid]))
+    let patches = encoded["awards"][0]["patches"] as! [[String: Any]]
+    XCTAssertEqual(patches[0]["feePaid"] as? Bool, false)
+    XCTAssertEqual(patches[1]["feePaid"] as? Bool, true)
 }
 ```
 
+The pull-side parse (an older report's line counting as paid) belongs to Task 5, where the pull response is mapped.
+
 - [ ] **Step 10: Implement the iOS attributes and the builder, then parse-check**
 
-`PatchAwardLine.swift`: add `var syncedAt: Date?` and `var repeatFeePaid: Bool = false` (with the doc-comment from the spec). `SyncPayload.swift`: the awards builder writes `"feePaid": line.repeatFeePaid`, and the line parser reads `feePaid` with `?? true` (an older report's line, and a line from an old deployment, count as paid — the spec's rule).
+`PatchAwardLine.swift`: add `var syncedAt: Date?` and `var repeatFeePaid: Bool = false` (with the doc-comment from the spec), both defaulted in `init`. `SyncPayload.swift`: `SyncPatch` gains `feePaid: Bool` (defaulted in its `init`, encoded with the other fields), and `awards(for:)` writes `feePaid: line.repeatFeePaid`.
 
 Run: `swiftc -parse ios/PatchTracker/Data/Models/PatchAwardLine.swift ios/PatchTracker/Data/SyncPayload.swift ios/PatchTrackerTests/SyncTests.swift`
 Expected: clean, no diagnostics.

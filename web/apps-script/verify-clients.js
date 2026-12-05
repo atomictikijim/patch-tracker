@@ -32,7 +32,7 @@ const {
 const CONTRACT_KEYS = ['schema', 'syncId', 'platform', 'appVersionName', 'appVersionCode', 'session', 'awards'];
 const SESSION_KEYS = ['name', 'createdDate', 'exportedAt'];
 const AWARD_KEYS = ['playerNumber', 'division', 'dateEarned', 'patches'];
-const PATCH_KEYS = ['name', 'awardedAtTime', 'fulfilledDate', 'optedForRaffle'];
+const PATCH_KEYS = ['name', 'awardedAtTime', 'fulfilledDate', 'optedForRaffle', 'feePaid'];
 
 const results = [];
 function check(name, fn) {
@@ -154,7 +154,7 @@ check('every line from both phones is stored with a rowKey', () => {
   const lines = rowsOf(env, 'Lines').slice(1);
   assert.strictEqual(lines.length, 7);
   lines.forEach((row) => {
-    assert.match(String(row[11]), /^rep-[0-9a-f]{8}\|.+\|\d+$/, 'bad rowKey: ' + JSON.stringify(row));
+    assert.match(String(row[12]), /^rep-[0-9a-f]{8}\|.+\|\d+$/, 'bad rowKey: ' + JSON.stringify(row));
   });
 });
 
@@ -333,9 +333,16 @@ check('pull answers with the sessions and lines the phones read', () => {
   );
   assert.deepStrictEqual(
     sortedKeys(result.lines[0]),
-    ['awardedAtTime', 'dateEarned', 'division', 'fulfilledDate', 'optedForRaffle',
+    ['awardedAtTime', 'dateEarned', 'division', 'feePaid', 'fulfilledDate', 'optedForRaffle',
       'patchName', 'playerNumber', 'syncId'].sort()
   );
+  // The Android fixture marks its owed Mini Slam's $1 paid; that mark reaches the sheet.
+  const feeColumn = rowsOf(env, 'Lines')[0].indexOf('feePaid');
+  assert.ok(feeColumn > 0, 'Lines has the feePaid column');
+  const markedLine = rowsOf(env, 'Lines').find(
+    (r) => String(r[6]) === 'Mini Slam' && String(r[1]) === androidResult.reporterId
+  );
+  assert.strictEqual(String(markedLine[feeColumn]), 'TRUE', 'the $1 mark lands on the sheet');
   // The list the merged upload declared above, so a replacement phone has nothing to retype.
   assert.deepStrictEqual(
     result.reporterDivisions,

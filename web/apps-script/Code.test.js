@@ -39,7 +39,7 @@ test('initSheet creates every tab', () => {
     assert.ok(env.sheets.get(name), 'missing tab ' + name);
     assert.ok(env.sheets.get(name).rows.length >= 1, 'missing content in ' + name);
   });
-  assert.strictEqual(env.sheets.get('Lines').rows[0].length, 12, 'Lines has a rowKey column');
+  assert.strictEqual(env.sheets.get('Lines').rows[0].length, 13, 'Lines has feePaid and a rowKey column');
 });
 
 test('addRep mints a token that is stored only as a hash', () => {
@@ -97,8 +97,61 @@ test('lines are flattened per patch, raffle/owed flags preserved', () => {
   assert.strictEqual(byName['8-Ball on the Break'][7], 'TRUE');
   assert.strictEqual(byName['8-Ball on the Break'][5], '2026-06-02');
   assert.strictEqual(byName['8-Ball on the Break'][3], '12345');
-  assert.deepStrictEqual(rows.map((r) => r[10]), [0, 1, 2, 3], 'lineIndex is sequential');
-  assert.ok(/^rep-[0-9a-f]{8}\|.+\|0$/.test(String(rows[0][11])), 'rowKey joins the void key');
+  assert.deepStrictEqual(rows.map((r) => r[11]), [0, 1, 2, 3], 'lineIndex is sequential');
+  assert.ok(/^rep-[0-9a-f]{8}\|.+\|0$/.test(String(rows[0][12])), 'rowKey joins the void key');
+});
+
+test('a repeat patch carries its $1 mark to the sheet and back', () => {
+  const feeEnv = makeSandbox();
+  feeEnv.initSheet();
+  const feeToken = feeEnv.addRep('Fee Rep');
+  const payload = fixture(feeEnv, { token: feeToken });
+  payload.awards[1].patches[0].feePaid = true; // 'Rackless', a repeat's mark
+  assert.strictEqual(post(feeEnv, payload).ok, true);
+
+  const header = rowsOf(feeEnv, 'Lines')[0];
+  const feeColumn = header.indexOf('feePaid');
+  assert.ok(feeColumn > 0, 'Lines has the feePaid column');
+  const line = rowsOf(feeEnv, 'Lines').find((r) => String(r[6]) === 'Rackless');
+  assert.strictEqual(line[feeColumn], 'TRUE', 'the mark is stored');
+
+  const pulled = post(feeEnv, { schema: 1, token: feeToken, action: 'pull' });
+  assert.strictEqual(pulled.ok, true, JSON.stringify(pulled));
+  assert.strictEqual(pulled.lines.find((l) => l.patchName === 'Rackless').feePaid, true);
+});
+
+test('a phone that sends no fee mark stores false', () => {
+  const feeEnv = makeSandbox();
+  feeEnv.initSheet();
+  const feeToken = feeEnv.addRep('Fee Rep');
+  assert.strictEqual(post(feeEnv, fixture(feeEnv, { token: feeToken })).ok, true);
+
+  const pulled = post(feeEnv, { schema: 1, token: feeToken, action: 'pull' });
+  assert.strictEqual(pulled.lines.length, 4);
+  pulled.lines.forEach((line) => assert.strictEqual(line.feePaid, false));
+});
+
+test('a Lines tab created before feePaid gets it by name, not in the wrong cell', () => {
+  const oldEnv = makeSandbox();
+  oldEnv.initSheet();
+  const oldToken = oldEnv.addRep('Old Tab Rep');
+  // Simulate a tab made before this change: drop the feePaid header cell, leaving the 12 the old
+  // script wrote (and no data rows yet).
+  const sh = oldEnv.sheets.get('Lines');
+  const feeIndex = sh.rows[0].indexOf('feePaid');
+  assert.ok(feeIndex > 0, 'the fresh tab has the header to drop');
+  sh.rows[0].splice(feeIndex, 1);
+
+  const payload = fixture(oldEnv, { token: oldToken });
+  payload.awards[1].patches[0].feePaid = true;
+  assert.strictEqual(post(oldEnv, payload).ok, true);
+
+  const header = rowsOf(oldEnv, 'Lines')[0];
+  assert.strictEqual(header[feeIndex], 'feePaid', 'the header is inserted at its own index');
+  assert.strictEqual(header[feeIndex + 1], 'lineIndex', 'lineIndex keeps its column');
+  assert.strictEqual(header[feeIndex + 2], 'rowKey', 'rowKey keeps its column');
+  const line = rowsOf(oldEnv, 'Lines').find((r) => String(r[6]) === 'Rackless');
+  assert.strictEqual(line[feeIndex], 'TRUE', 'the mark lands in the feePaid cell');
 });
 
 test('re-sending the same session is idempotent', () => {
@@ -237,7 +290,7 @@ test('report excludes voided rows', () => {
   priceRow(fresh.env, '9-Ball on the Break', 300);
 
   const eightLine = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === '8-Ball on the Break');
-  voidRow(fresh.env, String(eightLine[11]));
+  voidRow(fresh.env, String(eightLine[12]));
   fresh.env.refreshReport();
 
   assert.strictEqual(reportRow(fresh.env, 'summer 2026', '8-Ball on the Break'), undefined);
@@ -460,7 +513,7 @@ test('drops a generated tab once it has nothing left to show', () => {
 
   // The only issued line in 013 is the 9-Ball; void it.
   const line = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === '9-Ball on the Break');
-  voidRow(fresh.env, String(line[11]));
+  voidRow(fresh.env, String(line[12]));
   fresh.env.refreshReport();
 
   assert.strictEqual(repTab(fresh.env, 'Test Rep', '013'), undefined, 'empty tab removed');
@@ -485,10 +538,10 @@ test('a DivisionFixes row corrects a division-less line, and survives a re-uploa
   post(fresh.env, payload);
 
   const line = rowsOf(fresh.env, 'Lines').slice(1).find((r) => String(r[6]) === '8-Ball on the Break');
-  fresh.env.sheets.get('DivisionFixes').appendRow([String(line[11]), '012', '2026-12-04', 'owner', '']);
+  fresh.env.sheets.get('DivisionFixes').appendRow([String(line[12]), '012', '2026-12-04', 'owner', '']);
 
   post(fresh.env, payload); // the rep's next re-upload of the same syncId
-  const fixed = rowsOf(fresh.env, 'Lines').find((r) => String(r[11]) === String(line[11]));
+  const fixed = rowsOf(fresh.env, 'Lines').find((r) => String(r[12]) === String(line[12]));
   assert.strictEqual(String(fixed[4]), '012', 'the fix is applied on write');
   assert.ok(repTab(fresh.env, 'Dana', '012'), 'and the per-rep tab reads the corrected division');
 });
@@ -498,10 +551,10 @@ test('a bad DivisionFixes row is ignored and counted, never applied', () => {
   post(fresh.env, declared(fixture(fresh.env, { token: fresh.token }), ['012', '034']));
 
   const line = rowsOf(fresh.env, 'Lines').slice(1)[0];
-  fresh.env.sheets.get('DivisionFixes').appendRow([String(line[11]), '12', '2026-12-04', 'owner', 'typo']);
+  fresh.env.sheets.get('DivisionFixes').appendRow([String(line[12]), '12', '2026-12-04', 'owner', 'typo']);
 
   fresh.env.refreshReport();
-  const reloaded = rowsOf(fresh.env, 'Lines').find((r) => String(r[11]) === String(line[11]));
+  const reloaded = rowsOf(fresh.env, 'Lines').find((r) => String(r[12]) === String(line[12]));
   assert.strictEqual(String(reloaded[4]), '', 'the line is not invented');
   const header = rowsOf(fresh.env, 'Report')[1][0];
   assert.ok(
@@ -768,7 +821,7 @@ test('pull returns only that token\'s sessions and lines', () => {
   );
   assert.deepStrictEqual(
     Object.keys(result.lines[0]).sort(),
-    ['awardedAtTime', 'dateEarned', 'division', 'fulfilledDate', 'optedForRaffle',
+    ['awardedAtTime', 'dateEarned', 'division', 'feePaid', 'fulfilledDate', 'optedForRaffle',
       'patchName', 'playerNumber', 'syncId']
   );
 });

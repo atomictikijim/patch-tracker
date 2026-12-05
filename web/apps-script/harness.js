@@ -79,6 +79,10 @@ class FakeSheet {
     return new FakeRange(this, row, col, numRows || 1, numCols || 1);
   }
 
+  insertColumnAfter(position) {
+    this.rows.forEach((row) => { row.splice(position, 0, ''); });
+  }
+
   appendRow(values) {
     this.rows.push(values.slice());
   }

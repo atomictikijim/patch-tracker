@@ -114,7 +114,7 @@ class Migration15To16Test {
         // v16 identity hash (which is where a column/index mismatch would fail).
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)
-            .addMigrations(MIGRATION_15_16)
+            .addMigrations(MIGRATION_15_16, MIGRATION_16_17)
             .build()
         try {
             runBlocking {

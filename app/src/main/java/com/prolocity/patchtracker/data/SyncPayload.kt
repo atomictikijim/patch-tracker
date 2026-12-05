@@ -139,6 +139,9 @@ object SyncPayload {
                                         put("awardedAtTime", line.awardedAtTime)
                                         put("fulfilledDate", line.fulfilledDate?.toString() ?: JSONObject.NULL)
                                         put("optedForRaffle", line.optedForRaffle)
+                                        // The rep's "$1 collected" mark for a repeat patch. A phone
+                                        // that predates it sends no key, and the sheet records false.
+                                        put("feePaid", line.repeatFeePaid)
                                     }
                                 )
                             }

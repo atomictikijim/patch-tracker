@@ -32,6 +32,7 @@ class SyncPayloadTest {
         awardedAtTime: Boolean = true,
         fulfilledDate: LocalDate? = null,
         optedForRaffle: Boolean = false,
+        repeatFeePaid: Boolean = false,
         playerName: String = "Ada Lovelace",
         photoPath: String? = "/data/user/0/photos/face.jpg"
     ) = PatchAwardLineDetails(
@@ -54,7 +55,9 @@ class SyncPayloadTest {
         patchImagePath = "/data/user/0/photos/custom.jpg",
         awardedAtTime = awardedAtTime,
         fulfilledDate = fulfilledDate,
-        optedForRaffle = optedForRaffle
+        optedForRaffle = optedForRaffle,
+        syncedAt = null,
+        repeatFeePaid = repeatFeePaid
     )
 
     private fun build(lines: List<PatchAwardLineDetails>): JSONObject = JSONObject(
@@ -106,6 +109,25 @@ class SyncPayloadTest {
         assertEquals("2026-06-09", patches.getJSONObject(1).getString("fulfilledDate"))
 
         assertTrue(patches.getJSONObject(2).getBoolean("optedForRaffle"))
+    }
+
+    @Test
+    fun carriesEachLinesFeeMark() {
+        val json = build(
+            listOf(
+                line(1, "8-Ball on the Break"),
+                line(1, "Mini Slam", awardedAtTime = false, repeatFeePaid = true)
+            )
+        )
+        val patches = json.getJSONArray("awards").getJSONObject(0).getJSONArray("patches")
+        assertFalse(
+            "a first award carries no $1",
+            patches.getJSONObject(0).getBoolean("feePaid")
+        )
+        assertTrue(
+            "the rep marked the repeat's $1 collected",
+            patches.getJSONObject(1).getBoolean("feePaid")
+        )
     }
 
     @Test

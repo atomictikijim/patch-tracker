@@ -7,16 +7,26 @@ struct SyncPatch: Codable, Equatable {
     let awardedAtTime: Bool
     let fulfilledDate: String?
     let optedForRaffle: Bool
+    /// The rep's "$1 collected" mark for a repeat patch. Always sent, like the Android client — a
+    /// phone that predates it sends no key and the sheet records false.
+    let feePaid: Bool
 
-    init(name: String, awardedAtTime: Bool, fulfilledDate: String?, optedForRaffle: Bool) {
+    init(
+        name: String,
+        awardedAtTime: Bool,
+        fulfilledDate: String?,
+        optedForRaffle: Bool,
+        feePaid: Bool = false
+    ) {
         self.name = name
         self.awardedAtTime = awardedAtTime
         self.fulfilledDate = fulfilledDate
         self.optedForRaffle = optedForRaffle
+        self.feePaid = feePaid
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, awardedAtTime, fulfilledDate, optedForRaffle
+        case name, awardedAtTime, fulfilledDate, optedForRaffle, feePaid
     }
 
     /// Written out by hand so a nil date serializes as an explicit `null` instead of being
@@ -32,6 +42,7 @@ struct SyncPatch: Codable, Equatable {
             try container.encodeNil(forKey: .fulfilledDate)
         }
         try container.encode(optedForRaffle, forKey: .optedForRaffle)
+        try container.encode(feePaid, forKey: .feePaid)
     }
 }
 
@@ -253,7 +264,8 @@ enum SyncPayload {
                                 name: name,
                                 awardedAtTime: line.awardedAtTime,
                                 fulfilledDate: line.fulfilledDate.map(DateOnly.isoString),
-                                optedForRaffle: line.optedForRaffle
+                                optedForRaffle: line.optedForRaffle,
+                                feePaid: line.repeatFeePaid
                             )
                         }
                 )

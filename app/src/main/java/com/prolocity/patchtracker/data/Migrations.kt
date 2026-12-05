@@ -143,3 +143,14 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_patch_types_name` ON `patch_types` (`name`)")
     }
 }
+
+// Adds the two per-line marks the changes-only sync and the repeat fee need: `syncedAt` (epoch
+// millis of the last successful before-finalize upload, null until then and cleared by an edit) and
+// `repeatFeePaid` (false until the rep records the repeat's $1). Plain column adds like 13 -> 14, so
+// every existing award is kept and simply starts unsynced and unpaid.
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE patch_award_lines ADD COLUMN syncedAt INTEGER")
+        db.execSQL("ALTER TABLE patch_award_lines ADD COLUMN repeatFeePaid INTEGER NOT NULL DEFAULT 0")
+    }
+}

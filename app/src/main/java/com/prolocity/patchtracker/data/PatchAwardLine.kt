@@ -35,7 +35,14 @@ data class PatchAwardLine(
     // True if the player chose to enter the Mini Mania raffle instead of taking the physical
     // patch. Mutually exclusive with awardedAtTime/fulfilledDate - a raffle-opted line is never
     // "still owed" since there's no patch handover pending.
-    val optedForRaffle: Boolean = false
+    val optedForRaffle: Boolean = false,
+    // Epoch millis of the last successful before-finalize upload that sent this line. Null until
+    // then, and cleared by any edit to the line (or to its event's division or date earned), so a
+    // session whose lines are all synced and unchanged has nothing left to send.
+    val syncedAt: Long? = null,
+    // True when the rep recorded that the player paid the $1 a repeat patch costs. Meaningless on a
+    // first award of a patch type in a session and division: that one is free.
+    val repeatFeePaid: Boolean = false
 )
 
 enum class PatchLineStatus { AWARDED, OWED, RAFFLE }

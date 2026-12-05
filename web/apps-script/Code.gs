@@ -48,9 +48,11 @@ var HEADERS = {
     'syncId', 'reporterId', 'sessionName', 'sessionKey', 'createdDate', 'exportedAt',
     'uploadedAt', 'lineCount', 'platform', 'appVersion'
   ],
+  // `feePaid` is deliberately not last: `lineIndex` and `rowKey` are the sheet's own keys, and an
+  // older tab gets the column inserted by name (ensureLinesFeePaid_) rather than at the end.
   lines: [
     'syncId', 'reporterId', 'sessionKey', 'playerNumber', 'division', 'dateEarned',
-    'patchName', 'awardedAtTime', 'fulfilledDate', 'optedForRaffle', 'lineIndex', 'rowKey'
+    'patchName', 'awardedAtTime', 'fulfilledDate', 'optedForRaffle', 'feePaid', 'lineIndex', 'rowKey'
   ],
   prices: ['patchName', 'unitCostCents', 'effectiveFrom'],
   sessionMap: ['rawName', 'canonicalName'],
@@ -302,12 +304,22 @@ function handlePull_(p) {
     });
   }
 
-  var lines = [];
   var lineValues = sheet_(SHEETS.lines).getDataRange().getValues();
+  // A tab created before this deployment has no `feePaid` column; then the key is left out, and the
+  // phones count a line with no fee mark as paid (every repeat recorded up to then was recorded
+  // without a fee decision).
+  var feeIndex = -1;
+  if (lineValues.length) {
+    for (var h = 0; h < lineValues[0].length; h++) {
+      if (String(lineValues[0][h]) === 'feePaid') feeIndex = h;
+    }
+  }
+
+  var lines = [];
   for (var j = 1; j < lineValues.length; j++) {
     var line = lineValues[j];
     if (String(line[1]) !== device.reporterId) continue;
-    lines.push({
+    var lineJson = {
       syncId: String(line[0]),
       playerNumber: String(line[3]),
       division: String(line[4]),
@@ -316,7 +328,9 @@ function handlePull_(p) {
       awardedAtTime: truthy_(line[7]),
       fulfilledDate: String(line[8] == null ? '' : line[8]).trim() || null,
       optedForRaffle: truthy_(line[9])
-    });
+    };
+    if (feeIndex >= 0) lineJson.feePaid = truthy_(line[feeIndex]);
+    lines.push(lineJson);
   }
 
   return json_({
@@ -447,6 +461,9 @@ function storeUpload_(p) {
 
       var awardedAtTime = truthy_(patch.awardedAtTime);
       var optedForRaffle = truthy_(patch.optedForRaffle);
+      // The rep's "$1 collected" mark for this repeat patch. A phone that never sends it (an older
+      // build) records false, which is what "no fee decision" means.
+      var feePaid = truthy_(patch.feePaid);
 
       // Mirrors the app: a raffle-opted or awarded-at-the-time line never carries a
       // fulfilled date, and a date would only confuse the reports.
@@ -476,6 +493,7 @@ function storeUpload_(p) {
         awardedAtTime ? 'TRUE' : 'FALSE',
         fulfilledDate || '',
         optedForRaffle ? 'TRUE' : 'FALSE',
+        feePaid ? 'TRUE' : 'FALSE',
         lineIndex,
         rowKey
       ]);
@@ -490,6 +508,7 @@ function storeUpload_(p) {
   ];
 
   // Replace this rep's rows for this syncId, leaving every other rep's rows untouched.
+  ensureLinesFeePaid_();
   replaceUpload_(SHEETS.sessions, HEADERS.sessions, syncId, device.reporterId, [sessionRow]);
   replaceUpload_(SHEETS.lines, HEADERS.lines, syncId, device.reporterId, lineRows);
   touchDevice_(device.reporterId);
@@ -583,6 +602,21 @@ function ensureDeviceColumns_() {
     if (String(header[c] == null ? '' : header[c]) === HEADERS.devices[c]) continue;
     sh.getRange(1, c + 1).setValue(HEADERS.devices[c]).setFontWeight('bold');
   }
+}
+
+/**
+ * Adds the `feePaid` column to a Lines tab created before it existed. The column is inserted after
+ * `optedForRaffle`, before `lineIndex` and `rowKey`, so the sheet's own keys keep their cells (a
+ * header-only "last column" write would put the mark into `lineIndex`), and the header is found by name
+ * on every later write.
+ */
+function ensureLinesFeePaid_() {
+  var sh = sheet_(SHEETS.lines);
+  var index = HEADERS.lines.indexOf('feePaid');
+  var header = sh.getRange(1, 1, 1, HEADERS.lines.length).getValues()[0];
+  if (String(header[index] == null ? '' : header[index]) === 'feePaid') return;
+  sh.insertColumnAfter(HEADERS.lines.indexOf('optedForRaffle') + 1);
+  sh.getRange(1, index + 1).setValue('feePaid').setFontWeight('bold');
 }
 
 /** Stores the roster number a rep's phone declared, on that rep's own row only. */

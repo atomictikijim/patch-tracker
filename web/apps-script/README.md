@@ -83,7 +83,7 @@ curl -sS -L -X POST "$EXEC_URL" -H 'Content-Type: application/json' \
               "exportedAt":"2026-07-20","uploadedAt":"2026-07-20T18:04:11.000Z","lineCount":4}],
  "lines":[{"syncId":"…","playerNumber":"12345","division":"012","dateEarned":"2026-06-02",
            "patchName":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,
-           "optedForRaffle":false}]}
+           "optedForRaffle":false,"feePaid":false}]}
 ```
 
 A bad or revoked token is still `unknown_token`. `reporterDivisions` is the list the rep's phone
@@ -97,10 +97,14 @@ it can't drift from the tests. From a computer, the same body posts with:
 
 ```bash
 curl -sS -L -X POST "$EXEC_URL" -H 'Content-Type: application/json' \
-  --data '{"schema":1,"token":"YOUR_TOKEN","syncId":"11111111-1111-4111-8111-111111111111","platform":"android","appVersionName":"1.0","appVersionCode":8,"session":{"name":"Summer 2026","createdDate":"2026-05-01","exportedAt":"2026-07-20"},"awards":[{"playerNumber":"12345","division":"012","dateEarned":"2026-06-02","patches":[{"name":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false}]}]}'
+  --data '{"schema":1,"token":"YOUR_TOKEN","syncId":"11111111-1111-4111-8111-111111111111","platform":"android","appVersionName":"1.0","appVersionCode":8,"session":{"name":"Summer 2026","createdDate":"2026-05-01","exportedAt":"2026-07-20"},"awards":[{"playerNumber":"12345","division":"012","dateEarned":"2026-06-02","patches":[{"name":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false,"feePaid":false}]}]}'
 ```
 
 `-L` matters: without it you'll see the 302 and no body.
+
+Each line also carries `feePaid`, the rep's "$1 collected" mark for a repeat patch (the first
+patch of a type in a session is free). A report built before this deployment has no such key, and
+those lines are read as paid.
 
 `"unpriced"` will list patch names until you fill the **Prices** tab — that's the owner's to-do
 list, not an error.
@@ -113,7 +117,7 @@ list, not an error.
 | --- | --- |
 | `Devices` | One row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`, `divisions`. Never stores a plaintext token. The phone relabels its own row with the rep's name, roster number and declared divisions (see *Who is reporting* below); `playerNumber` and `divisions` are appended last so a sheet created before them only needs their header cells added, which an upload does itself, each by header name. |
 | `Sessions` | One row per **upload** — `syncId`, `reporterId`, `sessionName`, `sessionKey`, `createdDate`, `exportedAt`, `uploadedAt`, `lineCount`, `platform`, `appVersion`. Several reps uploading the same league session produce several rows sharing one `sessionKey`. |
-| `Lines` | One row per patch line, plus `rowKey` (`reporterId\|syncId\|lineIndex`) which is how Voids finds it. |
+| `Lines` | One row per patch line, plus `feePaid` (the rep marked the repeat's $1 collected) and `rowKey` (`reporterId\|syncId\|lineIndex`) which is how Voids finds it. A tab created before `feePaid` gets the column itself, after `optedForRaffle`, so `lineIndex` and `rowKey` keep their cells. |
 | `Prices` | `patchName`, `unitCostCents`, `effectiveFrom`. **Integer cents — 500 means $5.00.** |
 | `SessionMap` | `rawName` → `canonicalName`, so "summer" and "Summer '26" land on one league session. |
 | `Voids` | `rowKey`, `voidedAt`, `voidedBy`, `note`. Excludes a line from cost without deleting it. |

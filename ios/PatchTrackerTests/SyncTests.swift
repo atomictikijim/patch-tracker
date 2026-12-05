@@ -11,13 +11,15 @@ final class SyncPayloadTests: XCTestCase {
         _ name: String,
         awardedAtTime: Bool = true,
         fulfilledDate: String? = nil,
-        optedForRaffle: Bool = false
+        optedForRaffle: Bool = false,
+        feePaid: Bool = false
     ) -> SyncPatch {
         SyncPatch(
             name: name,
             awardedAtTime: awardedAtTime,
             fulfilledDate: fulfilledDate,
-            optedForRaffle: optedForRaffle
+            optedForRaffle: optedForRaffle,
+            feePaid: feePaid
         )
     }
 
@@ -74,6 +76,25 @@ final class SyncPayloadTests: XCTestCase {
         XCTAssertEqual(patches[0]["name"] as? String, "8-Ball on the Break")
         XCTAssertEqual(patches[1]["fulfilledDate"] as? String, "2026-06-09")
         XCTAssertEqual(patches[2]["optedForRaffle"] as? Bool, true)
+    }
+
+    func testBodyCarriesEachLinesFeeMark() throws {
+        let encoded = try json(body(awards: [
+            SyncAward(
+                playerNumber: "12345",
+                division: "012",
+                dateEarned: "2026-06-02",
+                patches: [
+                    patch("8-Ball on the Break"),
+                    patch("Mini Slam", awardedAtTime: false, feePaid: true)
+                ]
+            )
+        ]))
+
+        let awards = try XCTUnwrap(encoded["awards"] as? [[String: Any]])
+        let patches = try XCTUnwrap(awards[0]["patches"] as? [[String: Any]])
+        XCTAssertEqual(patches[0]["feePaid"] as? Bool, false, "a first award carries no $1")
+        XCTAssertEqual(patches[1]["feePaid"] as? Bool, true, "the repeat's $1 is marked collected")
     }
 
     func testBodyCarriesNothingButTheContract() throws {

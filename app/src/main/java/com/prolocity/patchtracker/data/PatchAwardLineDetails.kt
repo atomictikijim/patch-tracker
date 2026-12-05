@@ -22,7 +22,9 @@ data class PatchAwardLineDetails(
     val patchImagePath: String?,
     val awardedAtTime: Boolean,
     val fulfilledDate: LocalDate?,
-    val optedForRaffle: Boolean
+    val optedForRaffle: Boolean,
+    val syncedAt: Long?,
+    val repeatFeePaid: Boolean
 ) {
     val status: PatchLineStatus get() = patchLineStatus(awardedAtTime, fulfilledDate, optedForRaffle)
     val isOutstanding: Boolean get() = status == PatchLineStatus.OWED
