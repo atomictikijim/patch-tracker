@@ -4,6 +4,16 @@ import Foundation
 /// compiled from official league sites. `iconKey` selects a built-in icon category rendered by
 /// `PatchIcon`; `badgeText` overlays a short label (skill level, score, or milestone count).
 /// Mirrors the Android `DefaultPatchTypes.SEEDS`.
+/// Anything the built-in icon fixes can move in place: the live `PatchType` models in `Seeder`, or a plain
+/// fake in `SeederIconFixTests`. A protocol seam like `CsvImportStore`, because no iOS unit test may
+/// construct a SwiftData `ModelContainer` (NOTES.md 2026-07-18) yet the mutation still needs testing.
+protocol PatchTypeIconFixTarget: AnyObject {
+    var name: String { get }
+    var iconKey: String? { get set }
+}
+
+extension PatchType: PatchTypeIconFixTarget {}
+
 enum DefaultPatchTypes {
     struct Seed {
         let name: String
@@ -32,6 +42,19 @@ enum DefaultPatchTypes {
     /// grey icon for two patches, which tell them apart in a small slot. `Seeder` applies these in
     /// place, guarded by the old key so a row that already carries something else is left alone.
     static let iconFixes: [IconFix] = [IconFix(name: "9-Ball Clean Sweep", from: "clean_sweep", to: "clean_sweep_9")]
+
+    /// Applies [iconFixes] in place and returns whether anything moved. Guarded by the old key, so a store
+    /// that already carries another key (an already-fixed row, or a league's own choice) is left alone.
+    static func applyIconFixes<T: PatchTypeIconFixTarget>(to types: [T]) -> Bool {
+        var fixed = false
+        for fix in iconFixes {
+            for type in types where type.name == fix.name && type.iconKey == fix.from {
+                type.iconKey = fix.to
+                fixed = true
+            }
+        }
+        return fixed
+    }
 
     static let seeds: [Seed] = [
         // Leadership patches

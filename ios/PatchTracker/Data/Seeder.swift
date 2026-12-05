@@ -21,14 +21,10 @@ enum Seeder {
         }
 
         // Icon-key fixes move in place for the same reason: the new key only reaches a fresh
-        // install through the seed list, so without this an upgraded store keeps the old icon.
-        var iconFixed = false
-        for fix in DefaultPatchTypes.iconFixes {
-            for type in existing where type.name == fix.name && type.iconKey == fix.from {
-                type.iconKey = fix.to
-                iconFixed = true
-            }
-        }
+        // install through the seed list, so without this an upgraded store keeps the old icon. The rule
+        // lives on `DefaultPatchTypes.applyIconFixes`, which is unit-tested against a plain fake
+        // (`SeederIconFixTests`) without a ModelContainer — see NOTES.md 2026-07-18.
+        let iconFixed = DefaultPatchTypes.applyIconFixes(to: existing)
 
         let existingNames = Set(existing.map { $0.name })
         var inserted = false

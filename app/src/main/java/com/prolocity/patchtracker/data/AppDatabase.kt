@@ -41,9 +41,14 @@ abstract class AppDatabase : RoomDatabase() {
         /**
          * A separate database file with the production callback and migrations, for
          * `CatalogIconFixTest` to watch the on-open catalog fixes against a hand-written pre-fix
-         * row. Never cached in [INSTANCE], so it can never become the app's own database.
+         * row. Never cached in [INSTANCE], so it can never become the app's own database — which
+         * also means the callback's seeding coroutine is a no-op here (it looks the DAO up on
+         * [INSTANCE]), so the test database holds only the rows the test itself writes.
+         *
+         * Internal, because it is called only from androidTest, which AGP compiles with the app's
+         * `internal` visibility (the same friend-module setup the unit tests use).
          */
-        fun buildForTest(context: Context, scope: CoroutineScope, name: String): AppDatabase =
+        internal fun buildForTest(context: Context, scope: CoroutineScope, name: String): AppDatabase =
             build(context, scope, name)
 
         private fun build(context: Context, scope: CoroutineScope, name: String): AppDatabase =
