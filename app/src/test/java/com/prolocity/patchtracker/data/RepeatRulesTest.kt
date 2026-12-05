@@ -134,4 +134,50 @@ class RepeatRulesTest {
         assertTrue(RepeatRules.mayMarkAwarded(repeat = true, repeatFeePaid = true))
         assertTrue(RepeatRules.mayMarkAwarded(repeat = false, repeatFeePaid = false))
     }
+
+    @Test
+    fun aRaffleOptedRepeatShowsNoFee() {
+        // The player who takes the raffle is not receiving the patch, so there is nothing to collect.
+        assertFalse(RepeatRules.feeShown(repeat = true, optedForRaffle = true))
+        assertTrue(RepeatRules.feeShown(repeat = true, optedForRaffle = false))
+        assertFalse(RepeatRules.feeShown(repeat = false, optedForRaffle = false))
+    }
+
+    @Test
+    fun twoBlankDraftCardsAreNeverRepeats() {
+        assertEquals(
+            emptySet<Int>(),
+            RepeatRules.draftRepeatIndices(
+                emptyList(),
+                listOf(draft(patch = null), draft(patch = null)),
+                editedEventId = null
+            )
+        )
+    }
+
+    @Test
+    fun aCarriedOwedSavedLineNeverMakesADraftARepeat() {
+        val carried = line(1, dateEarned = LocalDate.of(2026, 11, 1), carried = true)
+        assertEquals(
+            emptySet<Int>(),
+            RepeatRules.draftRepeatIndices(
+                listOf(carried),
+                listOf(draft(dateEarned = LocalDate.of(2026, 12, 2))),
+                editedEventId = null
+            )
+        )
+    }
+
+    @Test
+    fun aSavedLineInAnotherDivisionNeverMakesADraftARepeat() {
+        val otherDivision = line(1, division = "034")
+        assertEquals(
+            emptySet<Int>(),
+            RepeatRules.draftRepeatIndices(
+                listOf(otherDivision),
+                listOf(draft()),
+                editedEventId = null
+            )
+        )
+    }
 }

@@ -58,6 +58,12 @@ object RepeatRules {
             .toSet()
 
     /**
+     * Whether the fee's mark belongs on this card at all: only a repeat that is not opted for the
+     * raffle. The player who takes the raffle is not receiving the patch, so there is no $1 to collect.
+     */
+    fun feeShown(repeat: Boolean, optedForRaffle: Boolean): Boolean = repeat && !optedForRaffle
+
+    /**
      * The indices of [drafts] (in form order) that are repeats against the saved [saved] lines.
      *
      * The event being edited is passed as [editedEventId] and its own saved lines are ignored: the
@@ -77,6 +83,8 @@ object RepeatRules {
         val seen = mutableSetOf<Key>()
         val repeats = mutableSetOf<Int>()
         drafts.forEachIndexed { index, draft ->
+            // A card with no patch picked yet is never a repeat of another blank card.
+            if (draft.patchTypeId == null) return@forEachIndexed
             val key = keyOf(draft)
             val matchesSaved = savedByKey[key].orEmpty().any { it.dateEarned <= draft.dateEarned }
             if (key in seen || matchesSaved) repeats += index

@@ -561,7 +561,8 @@ private fun PatchLineCard(
 
         // A repeat card owes the player's $1: the rep records the collection here, and until then the
         // card cannot be saved as awarded (the chip is disabled and the reason is shown).
-        if (isRepeat) {
+        val feeShown = RepeatRules.feeShown(repeat = isRepeat, optedForRaffle = line.optedForRaffle)
+        if (feeShown) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = line.repeatFeePaid, onCheckedChange = onRepeatFeePaidChanged)
                 Text("$1 collected")
@@ -586,7 +587,7 @@ private fun PatchLineCard(
                 label = { Text("Opted for Mini Mania raffle") }
             )
         }
-        if (!awardedChoiceEnabled) {
+        if (feeShown && !awardedChoiceEnabled) {
             Text(
                 text = RepeatRules.FEE_REQUIRED,
                 style = MaterialTheme.typography.bodySmall,

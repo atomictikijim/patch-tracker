@@ -145,8 +145,8 @@ struct PatchEditView: View {
                 }
 
                 Section("Patches") {
-                    ForEach(Array($lines.enumerated()), id: \.element.id) { index, $line in
-                        patchLineCard($line, isRepeat: draftRepeatIndices.contains(index))
+                    ForEach(lines.indices, id: \.self) { index in
+                        patchLineCard($lines[index], isRepeat: draftRepeatIndices.contains(index))
                     }
                     Button {
                         lines.append(PatchLineState())
@@ -296,7 +296,7 @@ struct PatchEditView: View {
                 }
             }
 
-            if isRepeat {
+            if RepeatRules.feeShown(isRepeat: isRepeat, optedForRaffle: line.wrappedValue.optedForRaffle) {
                 Toggle("$1 collected", isOn: line.repeatFeePaid)
             }
 
@@ -307,7 +307,8 @@ struct PatchEditView: View {
             }
             .pickerStyle(.segmented)
 
-            if isRepeat && !line.wrappedValue.repeatFeePaid {
+            if RepeatRules.feeShown(isRepeat: isRepeat, optedForRaffle: line.wrappedValue.optedForRaffle)
+                && !line.wrappedValue.repeatFeePaid {
                 Text(RepeatRules.feeRequired)
                     .font(.caption)
                     .foregroundStyle(.red)

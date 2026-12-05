@@ -45,11 +45,18 @@ enum RepeatRules {
         )
     }
 
+    /// An owed patch carried in from a prior session: it was earned then, not in the session it now
+    /// lives in, so it neither flags as a repeat nor makes a draft a repeat.
+    private static func isCarriedOver(_ line: PatchAwardLine) -> Bool {
+        guard let event = line.event, let session = event.session else { return false }
+        return event.dateEarned < session.createdDate
+    }
+
     /// The repeats among `lines`: every line after the first of its key, ordered by its event's earned
     /// date with the input order breaking ties (the list hands in its date-sorted events, then their
     /// lines in order).
     static func repeatLineIDs(in lines: [PatchAwardLine]) -> Set<PersistentIdentifier> {
-        let ordered = lines.enumerated()
+        let ordered = lines.filter { !isCarriedOver($0) }.enumerated()
             .sorted { a, b in
                 let left = a.element.event?.dateEarned ?? .distantPast
                 let right = b.element.event?.dateEarned ?? .distantPast
@@ -74,12 +81,14 @@ enum RepeatRules {
         editedEventID: PersistentIdentifier?
     ) -> Set<Int> {
         let savedByKey = Dictionary(
-            grouping: saved.filter { $0.event?.persistentModelID != editedEventID },
+            grouping: saved.filter { $0.event?.persistentModelID != editedEventID && !isCarriedOver($0) },
             by: key(of:)
         )
         var seen = Set<RepeatKey>()
         var repeats = Set<Int>()
         for (index, draft) in drafts.enumerated() {
+            // A card with no patch picked yet is never a repeat of another blank card.
+            guard draft.patch != nil else { continue }
             let draftKey = key(of: draft)
             let matchesSaved = (savedByKey[draftKey] ?? []).contains { line in
                 (line.event?.dateEarned ?? .distantPast) <= draft.dateEarned
@@ -93,5 +102,11 @@ enum RepeatRules {
     /// Whether a repeat may be marked awarded: only once the $1 is collected. A first award always may.
     static func mayMarkAwarded(isRepeat: Bool, repeatFeePaid: Bool) -> Bool {
         !isRepeat || repeatFeePaid
+    }
+
+    /// Whether the fee's mark belongs on this card at all: only a repeat that is not opted for the
+    /// raffle. The player who takes the raffle is not receiving the patch, so there is no $1 to collect.
+    static func feeShown(isRepeat: Bool, optedForRaffle: Bool) -> Bool {
+        isRepeat && !optedForRaffle
     }
 }

@@ -760,4 +760,50 @@ final class RepeatRulesTests: XCTestCase {
         XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: true, repeatFeePaid: true))
         XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: false, repeatFeePaid: false))
     }
+
+    func testARaffleOptedRepeatShowsNoFee() {
+        // The player who takes the raffle is not receiving the patch, so there is nothing to collect.
+        XCTAssertFalse(RepeatRules.feeShown(isRepeat: true, optedForRaffle: true))
+        XCTAssertTrue(RepeatRules.feeShown(isRepeat: true, optedForRaffle: false))
+        XCTAssertFalse(RepeatRules.feeShown(isRepeat: false, optedForRaffle: false))
+    }
+
+    func testTwoBlankDraftCardsAreNeverRepeats() {
+        let blank = draft(patchType: nil, dateEarned: day(1))
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(saved: [], drafts: [blank, blank], editedEventID: nil),
+            []
+        )
+    }
+
+    func testACarriedOwedSavedLineAndAnotherDivisionNeverMakeADraftARepeat() {
+        // A patch carried into a session was earned before it: it is not "other" for that session.
+        let carriedSession = Session(name: "Fall 2026", createdDate: day(2))
+        let carriedEvent = PatchAwardEvent(
+            division: "012",
+            dateEarned: day(0),
+            player: player,
+            session: carriedSession
+        )
+        let carried = PatchAwardLine(awardedAtTime: true, event: carriedEvent, patchType: patch)
+        carriedEvent.lines = [carried]
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(
+                saved: [carried],
+                drafts: [draft(patchType: patch, dateEarned: day(2))],
+                editedEventID: nil
+            ),
+            []
+        )
+
+        let otherDivision = line(patchType: patch, division: "034", dateEarned: day(1))
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(
+                saved: [otherDivision],
+                drafts: [draft(patchType: patch, dateEarned: day(2))],
+                editedEventID: nil
+            ),
+            []
+        )
+    }
 }
