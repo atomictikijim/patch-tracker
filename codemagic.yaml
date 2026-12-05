@@ -193,15 +193,27 @@ workflows:
       - name: Run UI tests
         script: |
           cd ios
+          # A freshly booted device: when the runner inherits the simulator the unit-test step left
+          # running, it can stall in "preparing to run tests" and crash before the first test
+          # (seen 2026-12-05, build 6b137408: handleStalledWait after ~5 minutes).
+          xcrun simctl shutdown all || true
           set +e
-          xcodebuild test-without-building \
-            -project "$XCODE_PROJECT" \
-            -scheme "$XCODE_SCHEME" \
-            -only-testing:PatchTrackerUITests \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
-            -derivedDataPath DerivedData
-          status=$?
+          for attempt in 1 2; do
+            xcodebuild test-without-building \
+              -project "$XCODE_PROJECT" \
+              -scheme "$XCODE_SCHEME" \
+              -only-testing:PatchTrackerUITests \
+              -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+              -derivedDataPath DerivedData > "ui-tests-$attempt.log" 2>&1
+            status=$?
+            [ $status -eq 0 ] && break
+            # Retry only that known runner crash, never a test that actually failed.
+            grep -q "test runner crashed while preparing to run tests" "ui-tests-$attempt.log" || break
+            echo "The UI test runner crashed before running any test; retrying on a clean device."
+          done
           set -e
+          # Keep the run in the step log, so a failure stays readable in the check summary too.
+          cat "ui-tests-$attempt.log"
           result=$(ls -td DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1)
           if [ -n "$result" ]; then
             xcode-project junit-test-results -p "$result" -o "$CM_BUILD_DIR/build/ios/test/ui" \
@@ -209,6 +221,12 @@ workflows:
           fi
           exit $status
         test_report: build/ios/test/ui/*.xml
+    # The JUnit reports Codemagic shows on the build page, plus both UI-test attempts, so a
+    # runner flake is downloadable from the failure email without a Codemagic login.
+    artifacts:
+      - build/ios/test/**/*.xml
+      - ios/ui-tests-1.log
+      - ios/ui-tests-2.log
     publishing:
       email:
         recipients:
