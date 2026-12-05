@@ -5,22 +5,12 @@ import SwiftData
 /// self-heals without ever duplicating or clobbering league-added custom patches. Mirrors the
 /// Android `AppDatabase.onOpen` seeding (insert-if-absent by unique name).
 enum Seeder {
+    /// The whole catalog step — fetch, renames and icon-key fixes in place, then the missing seeds and one
+    /// save — is `DefaultPatchTypes.applyCatalogFixes(in:)`, called from here in a single line. Deliberately
+    /// nothing else: with no sequence of its own, `Seeder` cannot reorder the step or compute a seed set behind
+    /// the rename-before-seed ordering rule's back. See NOTES.md 2026-07-18 and 2026-12-05.
     static func seedDefaultPatchTypes(_ context: ModelContext) {
-        let existing = (try? context.fetch(FetchDescriptor<PatchType>())) ?? []
-
-        // The whole step — renames and icon-key fixes in place, then the missing seeds — lives on
-        // `DefaultPatchTypes.applyCatalogFixes`, so its order is unit-tested against a plain fake
-        // (`SeederRenameTests`/`SeederIconFixTests`) without a ModelContainer — see NOTES.md 2026-07-18
-        // and 2026-12-05. Renames run before the seed list is compared, so a store that still holds
-        // `9-Ball 20-0 Shutout` comes out as `20-0` and never gains a second `20-0` row; a rename also
-        // keeps the row's identity, so every award already recorded against it follows the new name.
-        let fixes = DefaultPatchTypes.applyCatalogFixes(to: existing)
-        for seed in fixes.missingSeeds {
-            context.insert(PatchType(name: seed.name, iconKey: seed.iconKey, badgeText: seed.badgeText))
-        }
-        if fixes.changedAnything {
-            try? context.save()
-        }
+        DefaultPatchTypes.applyCatalogFixes(in: context)
     }
 
     #if DEBUG
