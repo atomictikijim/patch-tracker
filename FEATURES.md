@@ -262,7 +262,9 @@ small badge where relevant (such as a skill-level number), and a photo you
 capture yourself always replaces either. Where there is only room for a tiny
 icon — a patch-type picker or a list row — you get the coloured icon and its
 badge instead of the picture, so patches with near-identical artwork (the
-8-ball and 9-ball "I Beat a 7") stay easy to tell apart.
+8-ball and 9-ball "I Beat a 7") stay easy to tell apart. 8-ball patches
+are drawn in blue and 9-ball patches in green, so even the two Clean Sweeps,
+which have no badge, stay distinguishable there.
 
 - The catalog restores itself automatically — the standard APA patches can't be
   permanently lost.

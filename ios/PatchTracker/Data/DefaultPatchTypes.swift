@@ -20,6 +20,19 @@ enum DefaultPatchTypes {
     /// row in place so its identity — and those awards — carry over.
     static let renames: [String: String] = ["9-Ball 20-0 Shutout": "20-0"]
 
+    struct IconFix {
+        let name: String
+        let from: String
+        let to: String
+    }
+
+    /// Built-in patches whose icon key changed since they shipped, name and old key to new. Seeding is
+    /// insert-if-absent by name, so changing a seed's `iconKey` alone would leave every existing
+    /// store on the old key — the 8-ball and 9-ball Clean Sweeps both shipped as `clean_sweep`, one
+    /// grey icon for two patches, which tell them apart in a small slot. `Seeder` applies these in
+    /// place, guarded by the old key so a row that already carries something else is left alone.
+    static let iconFixes: [IconFix] = [IconFix(name: "9-Ball Clean Sweep", from: "clean_sweep", to: "clean_sweep_9")]
+
     static let seeds: [Seed] = [
         // Leadership patches
         Seed("Division Rep", "division_rep"),
@@ -39,7 +52,7 @@ enum DefaultPatchTypes {
         Seed("9-Ball on the Snap", "on_break_9"),
         Seed("9-Ball Break and Run", "break_run_9"),
         Seed("9-Ball Mini Slam", "mini_slam_9"),
-        Seed("9-Ball Clean Sweep", "clean_sweep"),
+        Seed("9-Ball Clean Sweep", "clean_sweep_9"),
         Seed("20-0", "shutout_9", "20-0"),
         Seed("I Beat a 7 (9-Ball)", "beat_9", "7"),
         Seed("I Beat an 8 (9-Ball)", "beat_9", "8"),

@@ -26,6 +26,34 @@ class DefaultPatchTypesTest {
     }
 
     @Test
+    fun noTwoSeedsDrawTheSameSmallIcon() {
+        // Below 32 dp a patch shows its coloured icon and its badge, so two seeds sharing both look
+        // identical in a picker. The two Clean Sweeps did exactly that — both `clean_sweep`, grey
+        // sparkles, no badge — and a photo only rescued them at 40 dp.
+        val clashes = DefaultPatchTypes.SEEDS
+            .groupBy { it.iconKey to it.badgeText }
+            .filterValues { it.size > 1 }
+        assertTrue("seeds sharing one small icon: ${clashes.mapValues { it.value.map { seed -> seed.name } }}", clashes.isEmpty())
+    }
+
+    @Test
+    fun theCleanSweepPairHasItsOwnSmallIcons() {
+        assertEquals("clean_sweep", DefaultPatchTypes.SEEDS.single { it.name == "8-Ball Clean Sweep" }.iconKey)
+        assertEquals("clean_sweep_9", DefaultPatchTypes.SEEDS.single { it.name == "9-Ball Clean Sweep" }.iconKey)
+    }
+
+    @Test
+    fun theIconKeyFixMovesTheNineBallCleanSweepInPlace() {
+        // Changing the seed alone cannot reach a row that already exists, so the fix must stay paired
+        // with it: guarded by the old key and named for a seeded patch.
+        val fix = DefaultPatchTypes.ICON_FIXES.single()
+        assertEquals("9-Ball Clean Sweep", fix.name)
+        assertEquals("clean_sweep", fix.from)
+        assertEquals("clean_sweep_9", fix.to)
+        assertEquals(fix.to, DefaultPatchTypes.SEEDS.single { it.name == fix.name }.iconKey)
+    }
+
+    @Test
     fun seedNamesAreUnique() {
         // The unique index on patch_types.name depends on this, and an accidental duplicate would
         // silently drop one seed on a fresh install.

@@ -68,7 +68,10 @@ private val ICON_SPECS: Map<String, PatchIconSpec> = mapOf(
 
     "rackless" to PatchIconSpec(Icons.Filled.Repeat, LeagueBlue),
     "grand_slam" to PatchIconSpec(Icons.Filled.EmojiEvents, LeagueGold),
-    "clean_sweep" to PatchIconSpec(Icons.Filled.CleaningServices, LeagueGray),
+    // The two Clean Sweeps carry no badge, so the ball's colour is all that separates them in a
+    // small slot; both shipped grey, which made them one icon for two patches (ICON_FIXES).
+    "clean_sweep" to EIGHT_BALL.copy(icon = Icons.Filled.CleaningServices),
+    "clean_sweep_9" to NINE_BALL.copy(icon = Icons.Filled.CleaningServices),
     "first_win" to PatchIconSpec(Icons.Filled.Celebration, LeagueGray),
     "sportsmanship" to PatchIconSpec(Icons.Filled.Handshake, LeagueGray),
     "beat_operator" to PatchIconSpec(Icons.Filled.SportsBar, LeagueGray),
@@ -77,6 +80,9 @@ private val ICON_SPECS: Map<String, PatchIconSpec> = mapOf(
 )
 
 private val FALLBACK_SPEC = PatchIconSpec(Icons.Filled.WorkspacePremium, LeagueGray)
+
+/** Whether [iconKey] resolves to a spec, so a seed can never fall back to the generic icon. */
+internal fun hasIconSpec(iconKey: String?): Boolean = iconKey != null && ICON_SPECS.containsKey(iconKey)
 
 /**
  * The smallest icon that still draws a bundled patch photo. Below it the photo is a coloured smudge

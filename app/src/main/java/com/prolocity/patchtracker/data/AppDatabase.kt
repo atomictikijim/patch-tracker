@@ -41,7 +41,8 @@ abstract class AppDatabase : RoomDatabase() {
                         // Runs on every open (not just first creation) so the default catalog is
                         // restored after a destructive migration, using unique-name IGNORE inserts
                         // so it never duplicates patches the league already has. Built-in renames
-                        // (DefaultPatchTypes.RENAMES) are applied first, in place.
+                        // (DefaultPatchTypes.RENAMES) and icon-key fixes (ICON_FIXES) are
+                        // applied first, in place.
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)
                             // Renames of built-in patches run first and synchronously, so the
@@ -52,6 +53,15 @@ abstract class AppDatabase : RoomDatabase() {
                                 db.execSQL(
                                     "UPDATE OR IGNORE patch_types SET name = ? WHERE name = ?",
                                     arrayOf(to, from)
+                                )
+                            }
+                            // Icon-key fixes follow, in place for the same reason: the new key
+                            // only reaches a fresh install through the seed list, so without
+                            // this an upgraded device would keep the old shared icon.
+                            DefaultPatchTypes.ICON_FIXES.forEach { fix ->
+                                db.execSQL(
+                                    "UPDATE patch_types SET iconKey = ? WHERE name = ? AND iconKey = ?",
+                                    arrayOf(fix.to, fix.name, fix.from)
                                 )
                             }
                             scope.launch(Dispatchers.IO) {

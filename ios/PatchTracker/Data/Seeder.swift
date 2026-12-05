@@ -20,13 +20,23 @@ enum Seeder {
             }
         }
 
+        // Icon-key fixes move in place for the same reason: the new key only reaches a fresh
+        // install through the seed list, so without this an upgraded store keeps the old icon.
+        var iconFixed = false
+        for fix in DefaultPatchTypes.iconFixes {
+            for type in existing where type.name == fix.name && type.iconKey == fix.from {
+                type.iconKey = fix.to
+                iconFixed = true
+            }
+        }
+
         let existingNames = Set(existing.map { $0.name })
         var inserted = false
         for seed in DefaultPatchTypes.seeds where !existingNames.contains(seed.name) {
             context.insert(PatchType(name: seed.name, iconKey: seed.iconKey, badgeText: seed.badgeText))
             inserted = true
         }
-        if inserted || renamed {
+        if inserted || renamed || iconFixed {
             try? context.save()
         }
     }

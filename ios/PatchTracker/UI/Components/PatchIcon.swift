@@ -35,7 +35,10 @@ private let iconSpecs: [String: PatchIconSpec] = [
 
     "rackless": PatchIconSpec(symbol: "repeat", color: LeagueColors.blue),
     "grand_slam": PatchIconSpec(symbol: "trophy.fill", color: LeagueColors.gold),
-    "clean_sweep": PatchIconSpec(symbol: "sparkles", color: LeagueColors.gray),
+    // The two Clean Sweeps carry no badge, so the ball's colour is all that separates them in a
+    // small slot; both shipped grey, which made them one icon for two patches (iconFixes).
+    "clean_sweep": PatchIconSpec(symbol: "sparkles", color: eightBall),
+    "clean_sweep_9": PatchIconSpec(symbol: "sparkles", color: nineBall),
     "first_win": PatchIconSpec(symbol: "party.popper.fill", color: LeagueColors.gray),
     "sportsmanship": PatchIconSpec(symbol: "hands.clap.fill", color: LeagueColors.gray),
     "beat_operator": PatchIconSpec(symbol: "mug.fill", color: LeagueColors.gray),
@@ -44,6 +47,12 @@ private let iconSpecs: [String: PatchIconSpec] = [
 ]
 
 private let fallbackSpec = PatchIconSpec(symbol: "rosette", color: LeagueColors.gray)
+
+/// Whether `iconKey` resolves to a spec, so a seed can never fall back to the generic icon.
+func hasIconSpec(_ iconKey: String?) -> Bool {
+    guard let iconKey else { return false }
+    return iconSpecs[iconKey] != nil
+}
 
 /// The smallest icon that still draws a bundled patch photo, mirroring Android's
 /// `BUNDLED_PHOTO_MIN_SIZE_DP`. Below it the photo is a coloured smudge the eye cannot separate —
