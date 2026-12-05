@@ -110,6 +110,8 @@ class PatchRepository(
         patchAwardDao.updateLine(line.copy(fulfilledDate = date))
     }
 
+    suspend fun markRepeatFeePaid(lineId: Long) = patchAwardDao.markRepeatFeePaid(lineId)
+
     suspend fun getTeam(id: Long): Team? = teamDao.getById(id)
 
     suspend fun getTeamMemberIds(id: Long): List<Long> = teamDao.getMemberIdsOrdered(id)

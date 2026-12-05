@@ -7,16 +7,6 @@ private enum StatusFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Key that defines a "repeat" award: same player + patch type + session + division. The earliest
-/// line per key is the first award; every later one is a repeat. Division is part of the key so the
-/// same patch in a different division counts as a fresh first award (mirrors the Android logic).
-private struct RepeatKey: Hashable {
-    let player: PersistentIdentifier?
-    let patch: PersistentIdentifier?
-    let session: PersistentIdentifier?
-    let division: String
-}
-
 /// One award entry (event) plus the subset of its lines that pass the status filter.
 private struct DisplayGroup: Identifiable {
     let event: PatchAwardEvent
@@ -66,6 +56,7 @@ struct PatchListView: View {
     @State private var showCopiedToast = false
     @State private var pendingShareEvents: [PatchAwardEvent]?
     @State private var pendingShareText = ""
+    @State private var feeMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -128,6 +119,14 @@ struct PatchListView: View {
             Button("Cancel", role: .cancel) { pendingDelete = nil }
         } message: { event in
             Text("This removes every patch in this award entry for \(event.player?.name ?? "this player").")
+        }
+        .alert(
+            "Patch fee",
+            isPresented: Binding(get: { feeMessage != nil }, set: { if !$0 { feeMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) { feeMessage = nil }
+        } message: {
+            Text(feeMessage ?? "")
         }
         .onAppear { if !sessionTouched { sessionFilter = currentSessionID } }
         .onChange(of: currentSessionID) { _, new in if !sessionTouched { sessionFilter = new } }
@@ -243,9 +242,15 @@ struct PatchListView: View {
                         )
                         Text(line.patchType?.name ?? "")
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if repeatLineIDs.contains(line.persistentModelID) { RepeatBadge() }
+                        let isRepeat = repeatLineIDs.contains(line.persistentModelID)
+                        if isRepeat { RepeatBadge() }
                         StatusBadge(status: line.status)
                         if line.isOutstanding && !finalized {
+                            if isRepeat && !line.repeatFeePaid {
+                                Button("Collect $1") { collectRepeatFee(line) }
+                                    .buttonStyle(.borderless)
+                                    .font(.caption)
+                            }
                             Button("Mark Fulfilled") { markFulfilled(line) }
                                 .buttonStyle(.borderless)
                                 .font(.caption)
@@ -280,19 +285,10 @@ struct PatchListView: View {
         }
     }
 
+    // The rule itself lives in RepeatRules so the award form can never disagree with the list about
+    // which card is a repeat (and owes the $1).
     private var repeatLineIDs: Set<PersistentIdentifier> {
-        let ordered = events.sorted { $0.dateEarned < $1.dateEarned }.flatMap { $0.lines }
-        let grouped = Dictionary(grouping: ordered) { line in
-            RepeatKey(
-                player: line.event?.player?.persistentModelID,
-                patch: line.patchType?.persistentModelID,
-                session: line.event?.session?.persistentModelID,
-                division: line.event?.division ?? ""
-            )
-        }
-        var result = Set<PersistentIdentifier>()
-        for (_, lines) in grouped { result.formUnion(lines.dropFirst().map { $0.persistentModelID }) }
-        return result
+        RepeatRules.repeatLineIDs(in: events.flatMap { $0.lines })
     }
 
     private var displayGroups: [DisplayGroup] {
@@ -382,7 +378,17 @@ struct PatchListView: View {
     // MARK: - Actions
 
     private func markFulfilled(_ line: PatchAwardLine) {
+        let isRepeat = repeatLineIDs.contains(line.persistentModelID)
+        guard RepeatRules.mayMarkAwarded(isRepeat: isRepeat, repeatFeePaid: line.repeatFeePaid) else {
+            feeMessage = RepeatRules.feeRequired
+            return
+        }
         line.fulfilledDate = DateOnly.today()
+        try? context.save()
+    }
+
+    private func collectRepeatFee(_ line: PatchAwardLine) {
+        line.repeatFeePaid = true
         try? context.save()
     }
 

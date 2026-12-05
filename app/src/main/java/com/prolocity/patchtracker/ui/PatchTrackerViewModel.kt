@@ -118,6 +118,10 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
         repository.markLineFulfilled(lineId, date)
     }
 
+    fun markRepeatFeePaid(lineId: Long) = viewModelScope.launch {
+        repository.markRepeatFeePaid(lineId)
+    }
+
     suspend fun getTeam(id: Long): Team? = repository.getTeam(id)
 
     suspend fun getTeamMemberIds(id: Long): List<Long> = repository.getTeamMemberIds(id)

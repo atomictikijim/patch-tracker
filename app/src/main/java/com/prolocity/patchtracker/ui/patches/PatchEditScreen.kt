@@ -53,6 +53,7 @@ import com.prolocity.patchtracker.data.PatchAwardEvent
 import com.prolocity.patchtracker.data.PatchAwardLine
 import com.prolocity.patchtracker.data.PatchType
 import com.prolocity.patchtracker.data.Player
+import com.prolocity.patchtracker.data.RepeatRules
 import com.prolocity.patchtracker.data.Session
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.BrandTopAppBar
@@ -80,7 +81,10 @@ private data class PatchLineState(
     val awardedAtTime: Boolean,
     val optedForRaffle: Boolean,
     val fulfilled: Boolean,
-    val fulfilledDate: LocalDate
+    val fulfilledDate: LocalDate,
+    // True once the rep collected this repeat patch's $1. Only a repeat line charges it, and a
+    // repeat cannot be saved as awarded until it is set (RepeatRules.mayMarkAwarded).
+    val repeatFeePaid: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,6 +99,7 @@ fun PatchEditScreen(
     val context = LocalContext.current
     val players by viewModel.players.collectAsStateWithLifecycle()
     val patchTypes by viewModel.patchTypes.collectAsStateWithLifecycle()
+    val patchAwardLines by viewModel.patchAwards.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val currentSession by viewModel.currentSession.collectAsStateWithLifecycle()
     val teams by viewModel.teams.collectAsStateWithLifecycle()
@@ -184,7 +189,8 @@ fun PatchEditScreen(
                         awardedAtTime = line.awardedAtTime,
                         optedForRaffle = line.optedForRaffle,
                         fulfilled = line.fulfilledDate != null,
-                        fulfilledDate = line.fulfilledDate ?: LocalDate.now()
+                        fulfilledDate = line.fulfilledDate ?: LocalDate.now(),
+                        repeatFeePaid = line.repeatFeePaid
                     )
                 }
             }
@@ -235,6 +241,27 @@ fun PatchEditScreen(
     // "No division" lets an award be kept for a player who isn't on a team.
     val canSave = !isLocked && selectedPlayer != null && selectedSession != null && division != null &&
         lines.isNotEmpty() && lines.all { it.patchType != null }
+
+    // Which cards are repeats by the very rule the Patches list uses (RepeatRules), judged against the
+    // saved lines at this moment's player/session/division/patch/date. The event being edited is passed
+    // in so its own saved lines are not counted as "other" awards.
+    val draftRepeatIndices = remember(
+        patchAwardLines, lines, selectedPlayer?.id, selectedSession?.id, division, dateEarned, existing?.id
+    ) {
+        RepeatRules.draftRepeatIndices(
+            saved = patchAwardLines,
+            drafts = lines.map { line ->
+                RepeatRules.DraftLineKey(
+                    playerId = selectedPlayer?.id,
+                    sessionId = selectedSession?.id,
+                    division = division,
+                    patchTypeId = line.patchType?.id,
+                    dateEarned = dateEarned
+                )
+            },
+            editedEventId = existing?.id
+        )
+    }
 
     // A finalized session can't be picked for a new entry, but an existing (locked) entry
     // still shows its own finalized session as the selected value.
@@ -316,6 +343,7 @@ fun PatchEditScreen(
                             index = index,
                             line = line,
                             patchTypes = patchTypes,
+                            isRepeat = index in draftRepeatIndices,
                             canRemove = lines.size > 1,
                             onPatchTypeSelected = { type ->
                                 lines = lines.map { if (it.key == line.key) it.copy(patchType = type) else it }
@@ -335,6 +363,9 @@ fun PatchEditScreen(
                             },
                             onFulfilledDateChanged = { date ->
                                 lines = lines.map { if (it.key == line.key) it.copy(fulfilledDate = date) else it }
+                            },
+                            onRepeatFeePaidChanged = { paid ->
+                                lines = lines.map { if (it.key == line.key) it.copy(repeatFeePaid = paid) else it }
                             },
                             onRemove = {
                                 lines = lines.filterNot { it.key == line.key }
@@ -425,7 +456,8 @@ fun PatchEditScreen(
                             patchTypeId = line.patchType!!.id,
                             awardedAtTime = line.awardedAtTime,
                             fulfilledDate = if (!line.awardedAtTime && !line.optedForRaffle && line.fulfilled) line.fulfilledDate else null,
-                            optedForRaffle = line.optedForRaffle
+                            optedForRaffle = line.optedForRaffle,
+                            repeatFeePaid = line.repeatFeePaid
                         )
                     }
                     if (isNew) viewModel.addPatchAwardEvent(event, awardLines) else viewModel.updatePatchAwardEvent(event, awardLines)
@@ -489,6 +521,7 @@ private fun PatchLineCard(
     index: Int,
     line: PatchLineState,
     patchTypes: List<PatchType>,
+    isRepeat: Boolean,
     canRemove: Boolean,
     onPatchTypeSelected: (PatchType) -> Unit,
     onAddNewPatchType: () -> Unit,
@@ -496,6 +529,7 @@ private fun PatchLineCard(
     onOptedForRaffleChanged: (Boolean) -> Unit,
     onFulfilledChanged: (Boolean) -> Unit,
     onFulfilledDateChanged: (LocalDate) -> Unit,
+    onRepeatFeePaidChanged: (Boolean) -> Unit,
     onRemove: () -> Unit
 ) {
     Column(
@@ -525,10 +559,20 @@ private fun PatchLineCard(
             onAddNew = onAddNewPatchType
         )
 
+        // A repeat card owes the player's $1: the rep records the collection here, and until then the
+        // card cannot be saved as awarded (the chip is disabled and the reason is shown).
+        if (isRepeat) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = line.repeatFeePaid, onCheckedChange = onRepeatFeePaidChanged)
+                Text("$1 collected")
+            }
+        }
+        val awardedChoiceEnabled = !isRepeat || line.repeatFeePaid
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = line.awardedAtTime,
                 onClick = { onAwardedAtTimeChanged(true) },
+                enabled = awardedChoiceEnabled,
                 label = { Text("Awarded at the time") }
             )
             FilterChip(
@@ -540,6 +584,13 @@ private fun PatchLineCard(
                 selected = line.optedForRaffle,
                 onClick = { onOptedForRaffleChanged(true) },
                 label = { Text("Opted for Mini Mania raffle") }
+            )
+        }
+        if (!awardedChoiceEnabled) {
+            Text(
+                text = RepeatRules.FEE_REQUIRED,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
             )
         }
 

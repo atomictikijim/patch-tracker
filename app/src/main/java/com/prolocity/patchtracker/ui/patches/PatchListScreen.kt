@@ -35,6 +35,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,7 @@ import coil.compose.AsyncImage
 import com.prolocity.patchtracker.data.PatchAwardEvent
 import com.prolocity.patchtracker.data.PatchAwardLineDetails
 import com.prolocity.patchtracker.data.PatchLineStatus
+import com.prolocity.patchtracker.data.RepeatRules
 import com.prolocity.patchtracker.data.Session
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.AboutAction
@@ -69,6 +73,7 @@ import com.prolocity.patchtracker.ui.components.StatusBadge
 import com.prolocity.patchtracker.ui.components.formatted
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 private enum class StatusFilter(val label: String) { ALL("All"), AWARDED("Awarded"), OWED("Owed"), RAFFLE("Raffle") }
 
@@ -95,6 +100,8 @@ fun PatchListScreen(
 ) {
     val context = LocalContext.current
     val patchAwards by viewModel.patchAwards.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val currentSession by viewModel.currentSession.collectAsStateWithLifecycle()
     val teams by viewModel.teams.collectAsStateWithLifecycle()
@@ -137,18 +144,9 @@ fun PatchListScreen(
     // (not just within one event) so repeats spanning separate award entries are caught too.
     // Owed patches carried in from a prior session are excluded entirely: they don't get flagged and
     // don't count as a prior award that would flag a genuinely-new one earned this session.
-    val repeatLineIds = remember(patchAwards) {
-        patchAwards
-            .filterNot { it.isCarriedOver }
-            .groupBy { listOf(it.playerId, it.patchTypeId, it.sessionId, it.division) }
-            .flatMap { (_, lines) ->
-                lines
-                    .sortedWith(compareBy({ it.dateEarned }, { it.eventId }, { it.lineId }))
-                    .drop(1)
-                    .map { it.lineId }
-            }
-            .toSet()
-    }
+    // The rule itself lives in RepeatRules so the award form can never disagree with the list about
+    // which card is a repeat (and owes the $1).
+    val repeatLineIds = remember(patchAwards) { RepeatRules.repeatLineIds(patchAwards) }
 
     val groups = remember(patchAwards) {
         patchAwards.groupBy { it.eventId }.map { (eventId, lines) ->
@@ -261,6 +259,7 @@ fun PatchListScreen(
                 )
             }
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (!selectionMode) {
                 FloatingActionButton(onClick = onAddClick) {
@@ -355,7 +354,11 @@ fun PatchListScreen(
                                 }
                             },
                             onDeleteClick = { pendingDelete = group },
-                            onMarkFulfilled = { lineId -> viewModel.markLineFulfilled(lineId) }
+                            onMarkFulfilled = { lineId -> viewModel.markLineFulfilled(lineId) },
+                            onCollectRepeatFee = { lineId -> viewModel.markRepeatFeePaid(lineId) },
+                            onFulfilmentBlocked = {
+                                scope.launch { snackbarHostState.showSnackbar(RepeatRules.FEE_REQUIRED) }
+                            }
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
@@ -407,7 +410,9 @@ private fun PatchEventRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onMarkFulfilled: (Long) -> Unit
+    onMarkFulfilled: (Long) -> Unit,
+    onCollectRepeatFee: (Long) -> Unit,
+    onFulfilmentBlocked: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -450,12 +455,24 @@ private fun PatchEventRow(
                         size = 24.dp
                     )
                     Text(line.patchName, modifier = Modifier.weight(1f))
-                    if (line.lineId in repeatLineIds) {
+                    val isRepeat = line.lineId in repeatLineIds
+                    if (isRepeat) {
                         RepeatBadge()
                     }
                     StatusBadge(status = line.status)
+                    if (isRepeat && !line.repeatFeePaid && !group.sessionFinalized && !selectionMode) {
+                        TextButton(onClick = { onCollectRepeatFee(line.lineId) }) { Text("Collect $1") }
+                    }
                     if (line.isOutstanding && !group.sessionFinalized && !selectionMode) {
-                        TextButton(onClick = { onMarkFulfilled(line.lineId) }) { Text("Mark Fulfilled") }
+                        TextButton(
+                            onClick = {
+                                if (RepeatRules.mayMarkAwarded(isRepeat, line.repeatFeePaid)) {
+                                    onMarkFulfilled(line.lineId)
+                                } else {
+                                    onFulfilmentBlocked()
+                                }
+                            }
+                        ) { Text("Mark Fulfilled") }
                     }
                 }
             }

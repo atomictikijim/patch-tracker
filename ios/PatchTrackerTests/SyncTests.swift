@@ -653,3 +653,111 @@ final class SyncGateTests: XCTestCase {
         )
     }
 }
+
+/// The $1 repeat fee: which card is a repeat by the list's own rule, and the form's version of it
+/// against its unsaved cards. The rule lives in `RepeatRules` so the list and the form cannot
+/// disagree; these tests build plain, uninserted models so they need no store. They cannot run on this
+/// machine (`ios-ci` owns the real run), so they moved here with the rule itself.
+final class RepeatRulesTests: XCTestCase {
+    private func day(_ offset: Int) -> Date {
+        Date(timeIntervalSince1970: 1_800_000_000 + Double(offset) * 86_400)
+    }
+
+    private let player = Player(name: "Dana", playerNumber: "12345")
+    private let session = Session(name: "Fall 2026", createdDate: .distantPast)
+    private let patch = PatchType(name: "Mini Slam")
+
+    /// One saved award line on its own event, carrying `patchType` on `division` and `dateEarned`.
+    private func line(
+        patchType: PatchType,
+        division: String = "012",
+        dateEarned: Date
+    ) -> PatchAwardLine {
+        let event = PatchAwardEvent(
+            division: division,
+            dateEarned: dateEarned,
+            player: player,
+            session: session
+        )
+        let saved = PatchAwardLine(awardedAtTime: true, event: event, patchType: patchType)
+        event.lines = [saved]
+        return saved
+    }
+
+    private func draft(
+        patchType: PatchType?,
+        division: String = "012",
+        dateEarned: Date
+    ) -> RepeatRules.DraftLineKey {
+        RepeatRules.DraftLineKey(
+            player: player.persistentModelID,
+            session: session.persistentModelID,
+            division: division,
+            patch: patchType?.persistentModelID,
+            dateEarned: dateEarned
+        )
+    }
+
+    func testTheFirstAwardOfAPatchIsFreeAndLaterOnesAreRepeats() {
+        let first = line(patchType: patch, dateEarned: day(1))
+        let second = line(patchType: patch, dateEarned: day(2))
+        let laterEvent = line(patchType: patch, dateEarned: day(2))
+        let different = line(patchType: PatchType(name: "Rackless"), dateEarned: day(1))
+        let otherDivision = line(patchType: patch, division: "034", dateEarned: day(1))
+        XCTAssertEqual(
+            RepeatRules.repeatLineIDs(in: [first, second, laterEvent, different, otherDivision]),
+            [second.persistentModelID, laterEvent.persistentModelID]
+        )
+    }
+
+    func testASecondIdenticalDraftCardIsARepeatAndTheFirstIsNot() {
+        let key = draft(patchType: patch, dateEarned: day(1))
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(saved: [], drafts: [key, key], editedEventID: nil),
+            [1]
+        )
+    }
+
+    func testADraftMatchingASavedLineIsARepeatAndADifferentPatchIsNot() {
+        let saved = line(patchType: patch, dateEarned: day(1))
+        let same = draft(patchType: patch, dateEarned: day(2))
+        let different = draft(patchType: PatchType(name: "Rackless"), dateEarned: day(2))
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(saved: [saved], drafts: [same, different], editedEventID: nil),
+            [0]
+        )
+    }
+
+    func testEditingAnEventsOwnFirstAwardIsNotARepeat() {
+        // Editing an entry re-inserts its own lines on save, so they are not "other" awards.
+        let own = line(patchType: patch, dateEarned: day(1))
+        let sameCard = draft(patchType: patch, dateEarned: day(2))
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(
+                saved: [own],
+                drafts: [sameCard],
+                editedEventID: own.event?.persistentModelID
+            ),
+            []
+        )
+    }
+
+    func testASavedLineOnTheDraftsDateCountsBeforeTheDraft() {
+        let savedSameDate = line(patchType: patch, dateEarned: day(1))
+        let sameDate = draft(patchType: patch, dateEarned: day(1))
+        XCTAssertEqual(
+            RepeatRules.draftRepeatIndices(
+                saved: [savedSameDate],
+                drafts: [sameDate],
+                editedEventID: nil
+            ),
+            [0]
+        )
+    }
+
+    func testAnUnpaidRepeatCannotBeMarkedAwardedAndARaffleIsExempt() {
+        XCTAssertFalse(RepeatRules.mayMarkAwarded(isRepeat: true, repeatFeePaid: false))
+        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: true, repeatFeePaid: true))
+        XCTAssertTrue(RepeatRules.mayMarkAwarded(isRepeat: false, repeatFeePaid: false))
+    }
+}

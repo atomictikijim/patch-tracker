@@ -17,6 +17,9 @@ private struct PatchLineState: Identifiable {
     var optedForRaffle = false
     var fulfilled = false
     var fulfilledDate = DateOnly.today()
+    /// True once the rep collected this repeat patch's $1. Only a repeat charges it, and a repeat
+    /// cannot be set to Awarded until it is set (RepeatRules.mayMarkAwarded).
+    var repeatFeePaid = false
 
     /// The three-way status this line is currently set to, and the setter that keeps
     /// `awardedAtTime`/`optedForRaffle` mutually exclusive — mirrors the Android edit screen's
@@ -50,6 +53,7 @@ struct PatchEditView: View {
     @Query(sort: \Player.name) private var allPlayers: [Player]
     @Query(sort: [SortDescriptor(\Session.createdDate, order: .reverse)]) private var allSessions: [Session]
     @Query(sort: \PatchType.name) private var allPatchTypes: [PatchType]
+    @Query private var allEvents: [PatchAwardEvent]
 
     @State private var selectedPlayer: Player?
     @State private var selectedSession: Session?
@@ -62,6 +66,7 @@ struct PatchEditView: View {
     @State private var showingDeleteConfirm = false
     @State private var showPhotoViewer = false
     @State private var showPhotoEditor = false
+    @State private var feeMessage: String?
 
     private var isNew: Bool { event == nil }
 
@@ -88,9 +93,30 @@ struct PatchEditView: View {
         allSessions.filter { !$0.isFinalized || $0.persistentModelID == selectedSession?.persistentModelID }
     }
 
+    // The fee never blocks saving a repeat as Owed: only marking it Awarded is gated.
     private var canSave: Bool {
         !isLocked && selectedPlayer != nil && selectedSession != nil && division != nil
             && !lines.isEmpty && lines.allSatisfy { $0.patchType != nil }
+    }
+
+    /// Which cards are repeats by the very rule the Patches list uses (RepeatRules), judged against
+    /// the saved lines at this moment's player/session/division/patch/date. The event being edited is
+    /// passed in so its own saved lines are not counted as "other" awards.
+    private var draftRepeatIndices: Set<Int> {
+        let drafts = lines.map { line in
+            RepeatRules.DraftLineKey(
+                player: selectedPlayer?.persistentModelID,
+                session: selectedSession?.persistentModelID,
+                division: division ?? "",
+                patch: line.patchType?.persistentModelID,
+                dateEarned: dateEarned
+            )
+        }
+        return RepeatRules.draftRepeatIndices(
+            saved: allEvents.flatMap { $0.lines },
+            drafts: drafts,
+            editedEventID: event?.persistentModelID
+        )
     }
 
     var body: some View {
@@ -119,8 +145,8 @@ struct PatchEditView: View {
                 }
 
                 Section("Patches") {
-                    ForEach($lines) { $line in
-                        patchLineCard($line)
+                    ForEach(Array($lines.enumerated()), id: \.element.id) { index, $line in
+                        patchLineCard($line, isRepeat: draftRepeatIndices.contains(index))
                     }
                     Button {
                         lines.append(PatchLineState())
@@ -167,6 +193,14 @@ struct PatchEditView: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This removes every patch in this award entry. This cannot be undone.")
+            }
+            .alert(
+                "Patch fee",
+                isPresented: Binding(get: { feeMessage != nil }, set: { if !$0 { feeMessage = nil } })
+            ) {
+                Button("OK", role: .cancel) { feeMessage = nil }
+            } message: {
+                Text(feeMessage ?? "")
             }
             .fullScreenCover(isPresented: $showPhotoViewer) {
                 if let image = PhotoStorage.image(for: photoPath, kind: .award) {
@@ -234,7 +268,7 @@ struct PatchEditView: View {
     }
 
     @ViewBuilder
-    private func patchLineCard(_ line: Binding<PatchLineState>) -> some View {
+    private func patchLineCard(_ line: Binding<PatchLineState>, isRepeat: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Menu {
@@ -262,12 +296,22 @@ struct PatchEditView: View {
                 }
             }
 
-            Picker("Status", selection: line.status) {
+            if isRepeat {
+                Toggle("$1 collected", isOn: line.repeatFeePaid)
+            }
+
+            Picker("Status", selection: statusBinding(line, isRepeat: isRepeat)) {
                 Text("Awarded at the time").tag(PatchLineStatus.awarded)
                 Text("Still owed").tag(PatchLineStatus.owed)
                 Text("Opted for Mini Mania raffle").tag(PatchLineStatus.raffle)
             }
             .pickerStyle(.segmented)
+
+            if isRepeat && !line.wrappedValue.repeatFeePaid {
+                Text(RepeatRules.feeRequired)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
 
             if !line.wrappedValue.awardedAtTime && !line.wrappedValue.optedForRaffle {
                 Toggle("Since fulfilled", isOn: line.fulfilled)
@@ -277,6 +321,24 @@ struct PatchEditView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// A repeat cannot be switched to Awarded until its $1 is marked collected; the picker then keeps
+    /// its old value and the reason is shown under it.
+    private func statusBinding(
+        _ line: Binding<PatchLineState>,
+        isRepeat: Bool
+    ) -> Binding<PatchLineStatus> {
+        Binding(
+            get: { line.wrappedValue.status },
+            set: { newStatus in
+                if newStatus == .awarded && isRepeat && !line.wrappedValue.repeatFeePaid {
+                    feeMessage = RepeatRules.feeRequired
+                    return
+                }
+                line.wrappedValue.status = newStatus
+            }
+        )
     }
 
     // MARK: - Load / Save
@@ -295,7 +357,8 @@ struct PatchEditView: View {
                 awardedAtTime: line.awardedAtTime,
                 optedForRaffle: line.optedForRaffle,
                 fulfilled: line.fulfilledDate != nil,
-                fulfilledDate: line.fulfilledDate ?? DateOnly.today()
+                fulfilledDate: line.fulfilledDate ?? DateOnly.today(),
+                repeatFeePaid: line.repeatFeePaid
             )
         }
         if lines.isEmpty { lines = [PatchLineState()] }
@@ -331,6 +394,7 @@ struct PatchEditView: View {
                 awardedAtTime: line.awardedAtTime,
                 fulfilledDate: (!line.awardedAtTime && !line.optedForRaffle && line.fulfilled) ? line.fulfilledDate : nil,
                 optedForRaffle: line.optedForRaffle,
+                repeatFeePaid: line.repeatFeePaid,
                 event: targetEvent,
                 patchType: patchType
             ))

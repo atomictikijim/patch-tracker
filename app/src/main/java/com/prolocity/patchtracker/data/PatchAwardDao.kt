@@ -152,6 +152,12 @@ interface PatchAwardDao {
     @Update
     suspend fun updateLine(line: PatchAwardLine)
 
+    // The rep collected the repeat patch's $1. A repeat cannot be marked awarded until this is set,
+    // so the write is its own tiny statement rather than a full line update that would need the line
+    // passed back in (and could clear fields the list never loaded).
+    @Query("UPDATE patch_award_lines SET repeatFeePaid = 1 WHERE id = :id")
+    suspend fun markRepeatFeePaid(id: Long)
+
     @Query("DELETE FROM patch_award_lines WHERE eventId = :eventId")
     suspend fun clearLines(eventId: Long)
 
