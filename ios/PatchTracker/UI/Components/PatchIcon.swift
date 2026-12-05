@@ -3,7 +3,8 @@ import UIKit
 
 /// The patch-icon system, ported from the Android `PatchIcons.kt`. Renders, in priority order:
 /// a user-captured photo (if `imagePath` is set) > the catalog's bundled patch artwork (by patch
-/// name) > a built-in SF-Symbol spec keyed by `iconKey` > a generic fallback. An optional
+/// name, at [bundledPhotoMinSize] and above) > a built-in SF-Symbol spec keyed by `iconKey` > a
+/// generic fallback. An optional
 /// `badgeText` (e.g. a skill level or "20-0") renders in place of the symbol, scaled to the icon
 /// size so long badges don't overflow.
 struct PatchIconSpec {
@@ -44,6 +45,13 @@ private let iconSpecs: [String: PatchIconSpec] = [
 
 private let fallbackSpec = PatchIconSpec(symbol: "rosette", color: LeagueColors.gray)
 
+/// The smallest icon that still draws a bundled patch photo, mirroring Android's
+/// `BUNDLED_PHOTO_MIN_SIZE_DP`. Below it the photo is a coloured smudge the eye cannot separate —
+/// the 8-ball and 9-ball "I Beat a 7" patches are the same artwork apart from the ball — so a small
+/// slot keeps the coloured icon and its badge, which differ by colour and skill number. It sits
+/// between the 24 pt list/picker rows and a 40 pt patch-type row, which shows the real patch.
+let bundledPhotoMinSize: CGFloat = 32
+
 struct PatchTypeIcon: View {
     let patchType: PatchType
     var size: CGFloat = 40
@@ -78,9 +86,10 @@ struct PatchIcon: View {
                 .frame(width: size, height: size)
                 .clipShape(Circle())
                 .accessibilityLabel(name)
-        } else if let art = BundledPatchPhotos.image(for: name) {
-            // The catalog's own artwork. No circular mask: a patch is a pentagon or a rectangle, and
-            // clipping it would cut its corners (its score is embroidered into the artwork already).
+        } else if size >= bundledPhotoMinSize, let art = BundledPatchPhotos.image(for: name) {
+            // The catalog's own artwork, when the icon is big enough to read it. No circular mask: a
+            // patch is a pentagon or a rectangle, and clipping it would cut its corners (its score is
+            // embroidered into the artwork already).
             Image(uiImage: art)
                 .resizable()
                 .scaledToFit()

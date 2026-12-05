@@ -22,4 +22,13 @@ final class BundledPatchPhotosTests: XCTestCase {
     func testCustomPatchesGetNoBundledArtwork() {
         XCTAssertNil(BundledPatchPhotos.image(for: "My League Patch"))
     }
+
+    /// The 24 pt list rows and the 28 pt patch-type pickers are where the photos blur together (the
+    /// 8-ball and 9-ball "I Beat a 7" are the same artwork), so those slots must keep the coloured
+    /// icon and its badge, while a 40 pt row still shows the real patch. Mirrors the Android test.
+    func testTinyIconSlotsKeepTheColouredIconAndItsBadge() {
+        XCTAssertFalse(24 >= bundledPhotoMinSize)
+        XCTAssertFalse(28 >= bundledPhotoMinSize)
+        XCTAssertTrue(40 >= bundledPhotoMinSize)
+    }
 }

@@ -259,7 +259,10 @@ picture of the physical patch itself, photographed for the league's patch store
 (the 9-ball patch for running a match to a 20-0 shutout is named simply
 **20-0**). A patch with no picture yet is drawn as a coloured icon with a
 small badge where relevant (such as a skill-level number), and a photo you
-capture yourself always replaces either.
+capture yourself always replaces either. Where there is only room for a tiny
+icon — a patch-type picker or a list row — you get the coloured icon and its
+badge instead of the picture, so patches with near-identical artwork (the
+8-ball and 9-ball "I Beat a 7") stay easy to tell apart.
 
 - The catalog restores itself automatically — the standard APA patches can't be
   permanently lost.

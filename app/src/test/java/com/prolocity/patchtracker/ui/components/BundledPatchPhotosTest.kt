@@ -2,6 +2,7 @@ package com.prolocity.patchtracker.ui.components
 
 import com.prolocity.patchtracker.data.DefaultPatchTypes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,5 +49,16 @@ class BundledPatchPhotosTest {
     @Test
     fun customPatchesGetNoBundledArtwork() {
         assertEquals(null, BundledPatchPhotos.drawableFor("My League Patch"))
+    }
+
+    @Test
+    fun tinyIconSlotsKeepTheColouredIconAndItsBadge() {
+        // The 24 dp list rows and the 28 dp patch-type pickers are where the photos blur together
+        // (the 8-ball and 9-ball "I Beat a 7" are the same artwork); the colour and the skill-number
+        // badge tell them apart, so those slots must not draw the photo. A 40 dp row still does.
+        assertFalse(usesBundledPhoto(24f))
+        assertFalse(usesBundledPhoto(28f))
+        assertTrue(usesBundledPhoto(BUNDLED_PHOTO_MIN_SIZE_DP))
+        assertTrue(usesBundledPhoto(40f))
     }
 }

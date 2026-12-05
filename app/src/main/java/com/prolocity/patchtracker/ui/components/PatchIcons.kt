@@ -78,6 +78,18 @@ private val ICON_SPECS: Map<String, PatchIconSpec> = mapOf(
 
 private val FALLBACK_SPEC = PatchIconSpec(Icons.Filled.WorkspacePremium, LeagueGray)
 
+/**
+ * The smallest icon that still draws a bundled patch photo. Below it the photo is a coloured smudge
+ * the eye cannot separate: the 8-ball and 9-ball "I Beat a 7" patches are the same artwork apart
+ * from the ball, and a score badge ("7") is the only thing that tells them apart at a glance — so a
+ * small slot keeps the coloured icon and its badge instead. 32 dp sits between the 24-28 dp
+ * picker/list rows and a 40 dp patch-type row, which shows the real patch.
+ */
+const val BUNDLED_PHOTO_MIN_SIZE_DP = 32f
+
+/** Whether an icon this large should draw the catalog's bundled patch photo. */
+fun usesBundledPhoto(sizeDp: Float): Boolean = sizeDp >= BUNDLED_PHOTO_MIN_SIZE_DP
+
 @Composable
 fun PatchTypeIcon(patchType: PatchType, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     PatchIcon(
@@ -112,17 +124,20 @@ fun PatchIcon(
         return
     }
 
-    // The catalog's own artwork, when the league's store photograph exists for this patch. No circular
-    // mask here: a patch is a pentagon or a rectangle, and clipping it to a circle would cut its
-    // corners (and its score badge is embroidered into the artwork already).
-    BundledPatchPhotos.drawableFor(name)?.let { drawable ->
-        Image(
-            painter = painterResource(drawable),
-            contentDescription = name,
-            contentScale = ContentScale.Fit,
-            modifier = modifier.size(size)
-        )
-        return
+    // The catalog's own artwork, when the league's store photograph exists for this patch and the
+    // icon is big enough to read it. No circular mask here: a patch is a pentagon or a rectangle, and
+    // clipping it to a circle would cut its corners (and its score badge is embroidered into the
+    // artwork already).
+    if (usesBundledPhoto(size.value)) {
+        BundledPatchPhotos.drawableFor(name)?.let { drawable ->
+            Image(
+                painter = painterResource(drawable),
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = modifier.size(size)
+            )
+            return
+        }
     }
 
     val spec = ICON_SPECS[iconKey] ?: FALLBACK_SPEC
