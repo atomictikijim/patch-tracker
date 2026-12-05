@@ -482,39 +482,48 @@ git commit -m "feat: send a session's changes only, and mark them synced on succ
 - Modify: `app/src/main/java/com/prolocity/patchtracker/data/RestorePlan.kt` (`RestoredLine`, `RestorePlan.of`)
 - Modify: `app/src/main/java/com/prolocity/patchtracker/data/PatchRepository.kt` (`restoreSessions`' line insert)
 - Test: `app/src/test/java/com/prolocity/patchtracker/data/RestorePlanTest.kt`
-- Test: `app/src/test/java/com/prolocity/patchtracker/data/PullResponseTest.kt` (or `SyncClient`'s pull test)
 
 **Interfaces:**
 - Consumes: `PatchAwardLine.repeatFeePaid` (Task 1); `PullResponse`/`PullResult` and `RestorePlan.of(json:existingSyncIds:)` (existing).
-- Produces: `PullResponse`'s line parse reads `feePaid` with `?? true` (a report written before the fee deployment restores as paid); `RestoredLine.repeatFeePaid: Boolean`; `restoreSessions` inserts `repeatFeePaid = line.repeatFeePaid` and leaves `syncedAt` null.
+- Produces: Android has no typed pull model — `RestorePlan.of` parses the sheet's lines, and `RestoredLine` gains `repeatFeePaid: Boolean`, read as `feePaid` with `?? true` (a report written before the fee deployment restores as paid); `restoreSessions` inserts `repeatFeePaid = line.repeatFeePaid` and leaves `syncedAt` null.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```kotlin
 @Test
-fun `a pulled line without feePaid counts as paid`() {
-    val pulled = PullResponse.of(json with a line missing "feePaid")
-    assertTrue(pulled.lines.single().feePaid)
+fun aRestoredLineCarriesItsFeeMark() {
+    val withFee = """
+        {"ok":true,"reporterName":"Dana","reporterPlayerNumber":"12345","reporterDivisions":[],
+         "sessions":[{"syncId":"s-fee","name":"Fall 2026","createdDate":"2026-11-01","exportedAt":"2026-11-15","uploadedAt":"","lineCount":2}],
+         "lines":[
+           {"syncId":"s-fee","playerNumber":"12345","division":"012","dateEarned":"2026-11-02","patchName":"Mini Slam","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false,"feePaid":true},
+           {"syncId":"s-fee","playerNumber":"12345","division":"012","dateEarned":"2026-11-02","patchName":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false,"feePaid":false}
+         ]}
+    """.trimIndent()
+    val lines = RestorePlan.of(withFee, emptySet())!!.sessions.single().awards.single().lines
+    val byName = lines.associateBy { it.patchName }
+    assertTrue(byName.getValue("Mini Slam").repeatFeePaid)
+    assertFalse(byName.getValue("8-Ball on the Break").repeatFeePaid)
 }
 
 @Test
-fun `a restored line carries its fee mark`() {
-    val plan = RestorePlan.of(json with one paid repeat and one unpaid, existingSyncIds = emptySet())
-    assertTrue(plan.sessions.single().lines[0].repeatFeePaid)
-    assertFalse(plan.sessions.single().lines[1].repeatFeePaid)
+fun aLineWithoutAFeeMarkCountsAsPaid() {
+    val lines = plan.sessions.flatMap { it.awards }.flatMap { it.lines }
+    assertTrue(lines.isNotEmpty())
+    assertTrue("every line in this fixture predates feePaid", lines.all { it.repeatFeePaid })
 }
 ```
 
-Reuse each test file's existing JSON fixtures, adding/removing the `feePaid` key on one line.
+The file's existing `json` fixture has no `feePaid` key on any line, so it pins the missing-key default.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `./gradlew.bat :app:testDebugUnitTest --tests '*RestorePlanTest' --tests '*PullResponseTest'`
-Expected: FAIL to compile — `feePaid`/`repeatFeePaid` are unresolved.
+Run: `./gradlew.bat :app:testDebugUnitTest --tests '*RestorePlanTest'`
+Expected: FAIL to compile — `repeatFeePaid` is unresolved.
 
 - [ ] **Step 3: Implement the parse, the plan and the insert, then run**
 
-`PullResponse`: `feePaid = raw["feePaid"] as? Boolean ?: true`. `RestoredLine` gains `repeatFeePaid: Boolean` and `RestorePlan.of` copies it from the parsed line. `restoreSessions` inserts `repeatFeePaid = line.repeatFeePaid` (the new line's `syncedAt` stays null, so a restored session is still syncable).
+`RestoredLine` gains `repeatFeePaid: Boolean = true`, and `RestorePlan.of` copies it as `it.optBoolean("feePaid", true)` from each sheet line. `restoreSessions` inserts `repeatFeePaid = line.repeatFeePaid` (the new line's `syncedAt` stays null, so a restored session is still syncable).
 
 Run: `./gradlew.bat :app:testDebugUnitTest`
 Expected: PASS — the new cases and every existing test.

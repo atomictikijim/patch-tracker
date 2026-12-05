@@ -305,13 +305,16 @@ class PatchRepository(
                     award.lines.forEach { line ->
                         val patchTypeId = patchTypeDao.findByName(line.patchName)?.id
                             ?: patchTypeDao.insert(PatchType(name = line.patchName))
+                        // `syncedAt` is left null: a restored line is unsynced, so the replacement
+                        // phone can send the session again after the restore.
                         patchAwardDao.insertLine(
                             PatchAwardLine(
                                 eventId = eventId,
                                 patchTypeId = patchTypeId,
                                 awardedAtTime = line.awardedAtTime,
                                 fulfilledDate = line.fulfilledDate,
-                                optedForRaffle = line.optedForRaffle
+                                optedForRaffle = line.optedForRaffle,
+                                repeatFeePaid = line.repeatFeePaid
                             )
                         )
                     }

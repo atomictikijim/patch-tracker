@@ -10,7 +10,10 @@ data class RestoredLine(
     val patchName: String,
     val awardedAtTime: Boolean,
     val fulfilledDate: LocalDate?,
-    val optedForRaffle: Boolean
+    val optedForRaffle: Boolean,
+    // The rep's $1 for this repeat, as the sheet recorded it. A line with no key comes back
+    // paid: a report written before the fee deployment recorded repeats without a fee decision.
+    val repeatFeePaid: Boolean = true
 )
 
 /** One "award patches to a player" entry, rebuilt from the lines that share its key. */
@@ -129,7 +132,8 @@ object RestorePlan {
                                 patchName = it.optString("patchName").trim(),
                                 awardedAtTime = it.optBoolean("awardedAtTime", false),
                                 fulfilledDate = date(it.optString("fulfilledDate")),
-                                optedForRaffle = it.optBoolean("optedForRaffle", false)
+                                optedForRaffle = it.optBoolean("optedForRaffle", false),
+                                repeatFeePaid = it.optBoolean("feePaid", true)
                             ) }
                             .sortedBy { it.patchName }
                     )

@@ -1,6 +1,7 @@
 package com.prolocity.patchtracker.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,6 +61,32 @@ class RestorePlanTest {
     @Test
     fun theIdentityComesBack() {
         assertEquals(RestoredIdentity("Dana", "12345", listOf("012", "034")), plan.identity)
+    }
+
+    @Test
+    fun aRestoredLineCarriesItsFeeMark() {
+        val withFee = """
+            {"ok":true,"reporterName":"Dana","reporterPlayerNumber":"12345","reporterDivisions":[],
+             "sessions":[{"syncId":"s-fee","name":"Fall 2026","createdDate":"2026-11-01","exportedAt":"2026-11-15","uploadedAt":"","lineCount":2}],
+             "lines":[
+               {"syncId":"s-fee","playerNumber":"12345","division":"012","dateEarned":"2026-11-02","patchName":"Mini Slam","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false,"feePaid":true},
+               {"syncId":"s-fee","playerNumber":"12345","division":"012","dateEarned":"2026-11-02","patchName":"8-Ball on the Break","awardedAtTime":true,"fulfilledDate":null,"optedForRaffle":false,"feePaid":false}
+             ]}
+        """.trimIndent()
+        val lines = RestorePlan.of(withFee, emptySet())!!.sessions.single().awards.single().lines
+        val byName = lines.associateBy { it.patchName }
+        assertTrue(byName.getValue("Mini Slam").repeatFeePaid)
+        assertFalse(byName.getValue("8-Ball on the Break").repeatFeePaid)
+    }
+
+    @Test
+    fun aLineWithoutAFeeMarkCountsAsPaid() {
+        val lines = plan.sessions.flatMap { it.awards }.flatMap { it.lines }
+        assertTrue(lines.isNotEmpty())
+        assertTrue(
+            "every line in this fixture predates feePaid",
+            lines.all { it.repeatFeePaid }
+        )
     }
 
     @Test
