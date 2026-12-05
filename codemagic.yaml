@@ -11,10 +11,14 @@ workflows:
           ./gradlew :app:assembleDebug
       - name: Run unit tests
         script: |
+          # Gradle writes the JUnit XML before it fails, so a failing Kotlin test is named on the
+          # build page through test_report, not just in the HTML report artifact.
           ./gradlew :app:testDebugUnitTest
+        test_report: app/build/test-results/**/*.xml
     artifacts:
       - app/build/outputs/apk/debug/app-debug.apk
       - app/build/reports/tests/**
+      - app/build/test-results/**
     publishing:
       email:
         recipients:
@@ -38,10 +42,13 @@ workflows:
           ./gradlew :app:assembleRelease
       - name: Run unit tests
         script: |
+          # Same as the debug workflow: Gradle's JUnit XML feeds test_report even when the run fails.
           ./gradlew :app:testReleaseUnitTest
+        test_report: app/build/test-results/**/*.xml
     artifacts:
       - app/build/outputs/apk/release/app-release.apk
       - app/build/reports/tests/**
+      - app/build/test-results/**
     publishing:
       email:
         recipients:
