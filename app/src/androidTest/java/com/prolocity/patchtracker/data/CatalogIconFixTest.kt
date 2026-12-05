@@ -1,6 +1,5 @@
 package com.prolocity.patchtracker.data
 
-import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -39,19 +38,12 @@ class CatalogIconFixTest {
     fun reopeningTheDatabaseMovesTheNineBallCleanSweepOffTheSharedGreyIcon() {
         // The state a device seeded before the fix is in: both Clean Sweeps on `clean_sweep`, plus a
         // league-added patch that must not be touched. No callback here, so no seeding yet.
-        val before = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB).build()
+        val before = openWithoutCallback(context, TEST_DB)
         try {
             val db = before.openHelper.writableDatabase
-            listOf(
-                arrayOf<Any?>(EIGHT_BALL, "8-Ball Clean Sweep", "clean_sweep"),
-                arrayOf<Any?>(NINE_BALL, "9-Ball Clean Sweep", "clean_sweep"),
-                arrayOf<Any?>(CUSTOM, "League Custom Patch", "clean_sweep")
-            ).forEach { row ->
-                db.execSQL(
-                    "INSERT INTO patch_types (id, name, iconKey, badgeText, imagePath) VALUES (?, ?, ?, ?, ?)",
-                    arrayOf(row[0], row[1], row[2], null, null)
-                )
-            }
+            db.insertPatchType(EIGHT_BALL, "8-Ball Clean Sweep", iconKey = "clean_sweep")
+            db.insertPatchType(NINE_BALL, "9-Ball Clean Sweep", iconKey = "clean_sweep")
+            db.insertPatchType(CUSTOM, "League Custom Patch", iconKey = "clean_sweep")
         } finally {
             before.close()
         }
@@ -88,13 +80,10 @@ class CatalogIconFixTest {
     @Test
     fun renamingThePreRenameShutoutHappensBeforeTheSeedSoItCannotDuplicate() {
         // The state an upgraded device is in: seeded before the rename, so the old name and no `20-0`.
-        val preRename = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB).build()
+        val preRename = openWithoutCallback(context, TEST_DB)
         try {
-            val db = preRename.openHelper.writableDatabase
-            db.execSQL(
-                "INSERT INTO patch_types (id, name, iconKey, badgeText, imagePath) VALUES (?, ?, ?, ?, ?)",
-                arrayOf<Any?>(SHUTOUT, "9-Ball 20-0 Shutout", "shutout_9", null, null)
-            )
+            preRename.openHelper.writableDatabase
+                .insertPatchType(SHUTOUT, "9-Ball 20-0 Shutout", iconKey = "shutout_9")
         } finally {
             preRename.close()
         }
@@ -108,9 +97,9 @@ class CatalogIconFixTest {
             assertEquals(
                 "the pre-rename row is renamed during open, before any seeding",
                 0,
-                reopened.countNamed("9-Ball 20-0 Shutout")
+                reopened.countPatchTypesNamed("9-Ball 20-0 Shutout")
             )
-            assertEquals("the renamed row is 20-0", 1, reopened.countNamed("20-0"))
+            assertEquals("the renamed row is 20-0", 1, reopened.countPatchTypesNamed("20-0"))
 
             // Seeding never runs against a buildForTest database (the callback looks the DAO up on
             // INSTANCE, which buildForTest never sets), so replay its step here through the same
@@ -123,21 +112,16 @@ class CatalogIconFixTest {
                     }
                 )
             }
-            assertEquals("the seed must not add a second 20-0 row", 1, reopened.countNamed("20-0"))
+            assertEquals("the seed must not add a second 20-0 row", 1, reopened.countPatchTypesNamed("20-0"))
             assertEquals(
                 "and must not bring the old name back",
                 0,
-                reopened.countNamed("9-Ball 20-0 Shutout")
+                reopened.countPatchTypesNamed("9-Ball 20-0 Shutout")
             )
         } finally {
             reopened.close()
         }
     }
-
-    private fun AppDatabase.countNamed(name: String): Int =
-        openHelper.readableDatabase
-            .query("SELECT COUNT(*) FROM patch_types WHERE name = ?", arrayOf(name))
-            .use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
 
     private fun AppDatabase.iconKeyOf(name: String): String? =
         openHelper.readableDatabase

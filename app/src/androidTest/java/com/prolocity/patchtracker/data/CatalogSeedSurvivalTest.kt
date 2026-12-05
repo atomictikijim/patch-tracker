@@ -1,6 +1,5 @@
 package com.prolocity.patchtracker.data
 
-import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -40,12 +39,9 @@ class CatalogSeedSurvivalTest {
     fun seedingTheCatalogLeavesALeaguePatchAloneAndAddsTheSeeds() {
         // A device that already has the default catalog and one patch the league added in the app: no icon
         // key, no photo. No callback here, so seeding has not run yet.
-        val before = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB).build()
+        val before = openWithoutCallback(context, TEST_DB)
         try {
-            before.openHelper.writableDatabase.execSQL(
-                "INSERT INTO patch_types (id, name, iconKey, badgeText, imagePath) VALUES (?, ?, ?, ?, ?)",
-                arrayOf<Any?>(CUSTOM, CUSTOM_NAME, null, null, null)
-            )
+            before.openHelper.writableDatabase.insertPatchType(CUSTOM, CUSTOM_NAME)
         } finally {
             before.close()
         }
@@ -58,7 +54,7 @@ class CatalogSeedSurvivalTest {
             assertEquals(
                 "the on-open fixes must leave the league's row alone",
                 1,
-                reopened.countNamed(CUSTOM_NAME)
+                reopened.countPatchTypesNamed(CUSTOM_NAME)
             )
 
             // The seeding coroutine cannot run here, so replay its step through the same production DAO
@@ -74,7 +70,7 @@ class CatalogSeedSurvivalTest {
             assertEquals(
                 "the seed must not duplicate the league's row",
                 1,
-                reopened.countNamed(CUSTOM_NAME)
+                reopened.countPatchTypesNamed(CUSTOM_NAME)
             )
             val custom = runBlocking { reopened.patchTypeDao().findByName(CUSTOM_NAME) }
             assertTrue("the league's row must still exist", custom != null)
@@ -83,20 +79,10 @@ class CatalogSeedSurvivalTest {
             assertEquals(
                 "every seed must be present beside the league's row",
                 DefaultPatchTypes.SEEDS.size + 1,
-                reopened.countRows()
+                reopened.countPatchTypes()
             )
         } finally {
             reopened.close()
         }
     }
-
-    private fun AppDatabase.countNamed(name: String): Int =
-        openHelper.readableDatabase
-            .query("SELECT COUNT(*) FROM patch_types WHERE name = ?", arrayOf(name))
-            .use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
-
-    private fun AppDatabase.countRows(): Int =
-        openHelper.readableDatabase
-            .query("SELECT COUNT(*) FROM patch_types")
-            .use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
 }
