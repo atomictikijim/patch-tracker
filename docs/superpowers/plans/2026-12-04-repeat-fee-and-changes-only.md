@@ -257,9 +257,10 @@ git commit -m "feat: record a repeat patch's $1 from the sheet to both phones"
 
 **Interfaces:**
 - Consumes: `PatchAwardLine.repeatFeePaid` and `PatchAwardLineDetails` (Task 1); `PatchAwardLineDetails.isCarriedOver`, `dateEarned`, `eventId`, `lineId`, `playerId`, `patchTypeId`, `sessionId`, `division` (existing).
-- Produces: Android `object RepeatRules { fun repeatLineIds(lines: List<PatchAwardLineDetails>): Set<Long>; fun draftRepeatIndices(saved: List<PatchAwardLineDetails>, drafts: List<DraftLineKey>): Set<Int>; fun mayMarkAwarded(repeat: Boolean, repeatFeePaid: Boolean): Boolean = !repeat || repeatFeePaid; const val FEE_REQUIRED = "Collect the $1 before awarding this patch." }` and `data class DraftLineKey(val playerId: Long?, val sessionId: Long?, val division: String?, val patchTypeId: Long?, val dateEarned: LocalDate)`.
+- Produces: Android `object RepeatRules { fun repeatLineIds(lines: List<PatchAwardLineDetails>): Set<Long>; fun draftRepeatIndices(saved: List<PatchAwardLineDetails>, drafts: List<DraftLineKey>, editedEventId: Long?): Set<Int>; fun mayMarkAwarded(repeat: Boolean, repeatFeePaid: Boolean): Boolean = !repeat || repeatFeePaid; const val FEE_REQUIRED = "Collect the $1 before awarding this patch." }` and `data class DraftLineKey(val playerId: Long?, val sessionId: Long?, val division: String?, val patchTypeId: Long?, val dateEarned: LocalDate)`.
+- `draftRepeatIndices` **ignores saved lines whose `eventId` equals `editedEventId`** (the event being edited is re-inserted on save, so its own lines are not "other"). Order: a draft is a repeat when an earlier entry — a saved line or an earlier draft — shares its key and sorts before it by `(dateEarned, eventId, lineId)`, with a draft tied on `dateEarned` counting **after** every saved line of that date, and tied drafts (same date) in form order. This is the list's rule extended with drafts; the list stays authoritative after save.
 - Produces: `PatchTrackerViewModel.markRepeatFeePaid(lineId: Long)` → `PatchRepository.markRepeatFeePaid(lineId: Long)`, which sets the mark on that line only.
-- Produces: iOS `enum RepeatRules { static func repeatLineIDs(in lines: [PatchAwardLine]) -> Set<PersistentIdentifier>; static func draftRepeatIndices(saved: [PatchAwardLine], drafts: [DraftLineKey]) -> Set<Int>; static func mayMarkAwarded(isRepeat: Bool, repeatFeePaid: Bool) -> Bool; static let feeRequired }` — the iOS list computes repeats over the `PatchAwardLine` models (there is no joined projection on iOS), so the helper keeps that shape.
+- Produces: iOS `enum RepeatRules { static func repeatLineIDs(in lines: [PatchAwardLine]) -> Set<PersistentIdentifier>; static func draftRepeatIndices(saved: [PatchAwardLine], drafts: [DraftLineKey], editedEventID: PersistentIdentifier?) -> Set<Int>; static func mayMarkAwarded(isRepeat: Bool, repeatFeePaid: Bool) -> Bool; static let feeRequired }` — the iOS list computes repeats over the `PatchAwardLine` models (there is no joined projection on iOS), so the helper keeps that shape. `draftRepeatIndices` ignores saved lines whose event's `persistentModelID` is `editedEventID`, and the same `(dateEarned, eventId, lineId)` ordering (a draft tied on `dateEarned` counts after every saved line of that date) applies.
 
 - [ ] **Step 1: Write the failing `RepeatRulesTest`**
 
@@ -300,7 +301,10 @@ class RepeatRulesTest {
     @Test
     fun `a second identical draft card is a repeat and the first is not`() {
         val key = DraftLineKey(playerId = 7, sessionId = 3, division = "012", patchTypeId = 9, dateEarned = LocalDate.of(2026, 12, 1))
-        assertEquals(setOf(1), RepeatRules.draftRepeatIndices(emptyList(), listOf(key, key)))
+        assertEquals(
+            setOf(1),
+            RepeatRules.draftRepeatIndices(emptyList(), listOf(key, key), editedEventId = null)
+        )
     }
 
     @Test
@@ -308,7 +312,39 @@ class RepeatRulesTest {
         val saved = line(1)
         val same = DraftLineKey(7, 3, "012", 9, LocalDate.of(2026, 12, 2))
         val different = DraftLineKey(7, 3, "012", 10, LocalDate.of(2026, 12, 2))
-        assertEquals(setOf(0), RepeatRules.draftRepeatIndices(listOf(saved), listOf(same, different)))
+        assertEquals(
+            setOf(0),
+            RepeatRules.draftRepeatIndices(listOf(saved), listOf(same, different), editedEventId = null)
+        )
+    }
+
+    @Test
+    fun `editing an event's own first award is not a repeat`() {
+        val own = line(1, eventId = 5)
+        val key = DraftLineKey(7, 3, "012", 9, LocalDate.of(2026, 12, 2))
+        assertEquals(
+            emptySet<Int>(),
+            RepeatRules.draftRepeatIndices(listOf(own), listOf(key), editedEventId = 5)
+        )
+    }
+
+    @Test
+    fun `a saved line on the draft's date counts before the draft, an earlier draft counts too`() {
+        val savedSameDate = line(1, dateEarned = LocalDate.of(2026, 12, 1))
+        val sameDate = DraftLineKey(7, 3, "012", 9, LocalDate.of(2026, 12, 1))
+        assertEquals(
+            setOf(0),
+            RepeatRules.draftRepeatIndices(listOf(savedSameDate), listOf(sameDate), editedEventId = null),
+            "a draft tied on dateEarned comes after the saved line"
+        )
+        val earlierDraft = DraftLineKey(7, 3, "012", 9, LocalDate.of(2026, 12, 1))
+        assertEquals(
+            setOf(1),
+            RepeatRules.draftRepeatIndices(
+                emptyList(),
+                listOf(earlierDraft, earlierDraft.copy(dateEarned = LocalDate.of(2026, 12, 3)), editedEventId = null
+            )
+        )
     }
 
     @Test
@@ -320,7 +356,7 @@ class RepeatRulesTest {
 }
 ```
 
-The `drafts` order is form order; a draft with the same `dateEarned` as a saved line counts after it. `optedForRaffle` is exempt through the click wiring (a raffle line is never gated), not through `mayMarkAwarded`.
+The `drafts` order is form order; a draft with the same `dateEarned` as a saved line counts after it. `optedForRaffle` is exempt through the click wiring (a raffle line is never gated), not through `mayMarkAwarded`. Editing an existing entry passes that entry's id as `editedEventId`, so its own saved lines are not treated as "other" — the card for its first award shows no checkbox and can be awarded, and only a second card of the same patch is a repeat.
 
 - [ ] **Step 2: Run to verify it fails**
 
@@ -329,11 +365,11 @@ Expected: FAIL to compile — `RepeatRules`, `DraftLineKey` and `PatchAwardLineD
 
 - [ ] **Step 3: Implement `RepeatRules` and move the list's computation onto it**
 
-`repeatLineIds` is `PatchListScreen`'s existing computation moved verbatim (group by `(playerId, patchTypeId, sessionId, division)`, drop `isCarriedOver`, sort by `(dateEarned, eventId, lineId)`, drop(1), map `lineId`). `draftRepeatIndices`: group saved lines by key, then walk the drafts in order — a draft is a repeat when its key is in a saved group whose earliest `dateEarned` is not after the draft's, or an earlier draft shares its key. `mayMarkAwarded` is `!repeat || repeatFeePaid`.
+`repeatLineIds` is `PatchListScreen`'s existing computation moved verbatim (group by `(playerId, patchTypeId, sessionId, division)`, drop `isCarriedOver`, sort by `(dateEarned, eventId, lineId)`, drop(1), map `lineId`). `draftRepeatIndices` first **drops the saved lines whose `eventId == editedEventId`**, then groups the rest by key and walks the drafts in order — a draft is a repeat when an entry sorts before it, meaning: an earlier draft shares its key, or a saved line shares its key and its `(dateEarned, eventId, lineId)` does not sort after the draft's. A draft tied on `dateEarned` with a saved line comes after it. `mayMarkAwarded` is `!repeat || repeatFeePaid`.
 
 - [ ] **Step 4: Wire the Android list and form**
 
-`PatchListScreen`: use `RepeatRules.repeatLineIds(patchAwards)`; on a repeat line whose `repeatFeePaid` is false, show a "Collect $1" `TextButton` (calls `viewModel.markRepeatFeePaid(lineId)`); `onMarkFulfilled` refuses when `!RepeatRules.mayMarkAwarded(repeat, line.repeatFeePaid)` and shows `FEE_REQUIRED` (a snackbar/`ConfirmDialog`-style message already used in the screen). `PatchEditScreen`: on a card whose index is in `RepeatRules.draftRepeatIndices(rawLines.orEmpty(), draftKeys)`, show a "Collected the $1" `Checkbox` bound to the card's `repeatFeePaid`; a repeat card with it false cannot select Awarded (the chip is disabled with `FEE_REQUIRED` as supporting text), and `canSave` ignores the fee so the line saves as Owed. `PatchLineState` gains `repeatFeePaid: Boolean`, loaded from the line and carried into `PatchAwardLine` on save; `PatchTrackerViewModel.markRepeatFeePaid` → `PatchRepository.markRepeatFeePaid` → `PatchAwardDao`.
+`PatchListScreen`: use `RepeatRules.repeatLineIds(patchAwards)`; on a repeat line whose `repeatFeePaid` is false, show a "Collect $1" `TextButton` (calls `viewModel.markRepeatFeePaid(lineId)`); `onMarkFulfilled` refuses when `!RepeatRules.mayMarkAwarded(repeat, line.repeatFeePaid)` and shows `FEE_REQUIRED` (a snackbar/`ConfirmDialog`-style message already used in the screen). `PatchEditScreen`: on a card whose index is in `RepeatRules.draftRepeatIndices(rawLines.orEmpty(), draftKeys, editedEventId = existing?.id)`, show a "Collected the $1" `Checkbox` bound to the card's `repeatFeePaid`; a repeat card with it false cannot select Awarded (the chip is disabled with `FEE_REQUIRED` as supporting text), and `canSave` ignores the fee so the line saves as Owed. `PatchLineState` gains `repeatFeePaid: Boolean`, loaded from the line and carried into `PatchAwardLine` on save; `PatchTrackerViewModel.markRepeatFeePaid` → `PatchRepository.markRepeatFeePaid` → `PatchAwardDao`.
 
 - [ ] **Step 5: Run to verify they pass**
 
@@ -342,11 +378,11 @@ Expected: PASS — `RepeatRulesTest` and every existing test.
 
 - [ ] **Step 6: Write the failing `RepeatRulesTests` on iOS**
 
-In `SyncTests.swift`, mirror the five Android cases with the Swift API (`RepeatRules.repeatLineIDs`, `draftRepeatIndices`, `mayMarkAwarded`), asserting the same sets and booleans.
+In `SyncTests.swift`, mirror the seven Android cases with the Swift API (`RepeatRules.repeatLineIDs`, `draftRepeatIndices`, `mayMarkAwarded`), asserting the same sets and booleans — including the edited event's own first award being no repeat (passing that event's `persistentModelID` as `editedEventID`) and the `dateEarned` tie-break.
 
 - [ ] **Step 7: Implement `RepeatRules.swift`, move `PatchListView`'s computation onto it and wire the views**
 
-`repeatLineIDs` is `PatchListView.repeatLineIDs` moved verbatim (its `RepeatKey` struct moves with it). `PatchListView`: the gold badge keeps using it, a repeat with `repeatFeePaid == false` shows "Collect $1" (sets `line.repeatFeePaid = true` and saves), and `markFulfilled` refuses with `feeRequired` unless `mayMarkAwarded` passes. `PatchEditView`: a repeat card shows a "Collected the $1" `Toggle`; a repeat card with it off cannot select Awarded. A repeat card is one whose index is in `draftRepeatIndices`.
+`repeatLineIDs` is `PatchListView.repeatLineIDs` moved verbatim (its `RepeatKey` struct moves with it). `PatchListView`: the gold badge keeps using it, a repeat with `repeatFeePaid == false` shows "Collect $1" (sets `line.repeatFeePaid = true` and saves), and `markFulfilled` refuses with `feeRequired` unless `mayMarkAwarded` passes. `PatchEditView`: a repeat card shows a "Collected the $1" `Toggle`; a repeat card with it off cannot select Awarded. A repeat card is one whose index is in `draftRepeatIndices(saved:drafts:editedEventID:)`, called with `existing?.persistentModelID` — so editing an entry's own first award is never a repeat.
 
 - [ ] **Step 8: Parse-check and commit**
 
