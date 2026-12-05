@@ -27,63 +27,75 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     companion object {
+        private const val DATABASE_NAME = "patch_tracker.db"
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
         fun getInstance(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "patch_tracker.db"
-                )
-                    .addCallback(object : RoomDatabase.Callback() {
-                        // Runs on every open (not just first creation) so the default catalog is
-                        // restored after a destructive migration, using unique-name IGNORE inserts
-                        // so it never duplicates patches the league already has. Built-in renames
-                        // (DefaultPatchTypes.RENAMES) and icon-key fixes (ICON_FIXES) are
-                        // applied first, in place.
-                        override fun onOpen(db: SupportSQLiteDatabase) {
-                            super.onOpen(db)
-                            // Renames of built-in patches run first and synchronously, so the
-                            // insert-if-absent seeding below can never recreate a row under an old
-                            // name. OR IGNORE leaves a device that already holds the new name alone
-                            // instead of failing on the unique-name index.
-                            DefaultPatchTypes.RENAMES.forEach { (from, to) ->
-                                db.execSQL(
-                                    "UPDATE OR IGNORE patch_types SET name = ? WHERE name = ?",
-                                    arrayOf(to, from)
-                                )
-                            }
-                            // Icon-key fixes follow, in place for the same reason: the new key
-                            // only reaches a fresh install through the seed list, so without
-                            // this an upgraded device would keep the old shared icon.
-                            DefaultPatchTypes.ICON_FIXES.forEach { fix ->
-                                db.execSQL(
-                                    "UPDATE patch_types SET iconKey = ? WHERE name = ? AND iconKey = ?",
-                                    arrayOf(fix.to, fix.name, fix.from)
-                                )
-                            }
-                            scope.launch(Dispatchers.IO) {
-                                INSTANCE?.patchTypeDao()?.insertAll(
-                                    DefaultPatchTypes.SEEDS.map {
-                                        PatchType(name = it.name, iconKey = it.iconKey, badgeText = it.badgeText)
-                                    }
-                                )
-                            }
-                        }
-                    })
-                    .addMigrations(
-                        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-                        MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17
-                    )
-                    // Deliberately no fallbackToDestructiveMigration(): the app now carries real
-                    // session and award history, so an unrecognised version gap must fail loudly
-                    // instead of silently wiping the database. Every shipped version from 9 to 17
-                    // has a real migration, and Room chains them for a device that skipped releases.
-                    .build()
-                    .also { INSTANCE = it }
+                INSTANCE ?: build(context, scope, DATABASE_NAME).also { INSTANCE = it }
             }
         }
+
+        /**
+         * A separate database file with the production callback and migrations, for
+         * `CatalogIconFixTest` to watch the on-open catalog fixes against a hand-written pre-fix
+         * row. Never cached in [INSTANCE], so it can never become the app's own database.
+         */
+        fun buildForTest(context: Context, scope: CoroutineScope, name: String): AppDatabase =
+            build(context, scope, name)
+
+        private fun build(context: Context, scope: CoroutineScope, name: String): AppDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                name
+            )
+                .addCallback(object : RoomDatabase.Callback() {
+                    // Runs on every open (not just first creation) so the default catalog is
+                    // restored after a destructive migration, using unique-name IGNORE inserts
+                    // so it never duplicates patches the league already has. Built-in renames
+                    // (DefaultPatchTypes.RENAMES) and icon-key fixes (ICON_FIXES) are
+                    // applied first, in place.
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        // Renames of built-in patches run first and synchronously, so the
+                        // insert-if-absent seeding below can never recreate a row under an old
+                        // name. OR IGNORE leaves a device that already holds the new name alone
+                        // instead of failing on the unique-name index.
+                        DefaultPatchTypes.RENAMES.forEach { (from, to) ->
+                            db.execSQL(
+                                "UPDATE OR IGNORE patch_types SET name = ? WHERE name = ?",
+                                arrayOf(to, from)
+                            )
+                        }
+                        // Icon-key fixes follow, in place for the same reason: the new key
+                        // only reaches a fresh install through the seed list, so without
+                        // this an upgraded device would keep the old shared icon.
+                        DefaultPatchTypes.ICON_FIXES.forEach { fix ->
+                            db.execSQL(
+                                "UPDATE patch_types SET iconKey = ? WHERE name = ? AND iconKey = ?",
+                                arrayOf(fix.to, fix.name, fix.from)
+                            )
+                        }
+                        scope.launch(Dispatchers.IO) {
+                            INSTANCE?.patchTypeDao()?.insertAll(
+                                DefaultPatchTypes.SEEDS.map {
+                                    PatchType(name = it.name, iconKey = it.iconKey, badgeText = it.badgeText)
+                                }
+                            )
+                        }
+                    }
+                })
+                .addMigrations(
+                    MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+                    MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17
+                )
+                // Deliberately no fallbackToDestructiveMigration(): the app now carries real
+                // session and award history, so an unrecognised version gap must fail loudly
+                // instead of silently wiping the database. Every shipped version from 9 to 17
+                // has a real migration, and Room chains them for a device that skipped releases.
+                .build()
     }
 }
