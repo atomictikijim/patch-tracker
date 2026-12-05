@@ -107,10 +107,17 @@ workflows:
       - name: Run instrumented tests
         script: |
           set -e
+          # Without the status capture, `set -e` stopped the script at the first failing test and
+          # the logcat line below never ran. Gradle still writes the JUnit XML before it fails, so
+          # test_report keeps naming the failing test either way.
+          set +e
           ./gradlew :app:connectedAndroidTest --console=plain
+          status=$?
+          set -e
           # Keep the device log even when the tests fail, so a runtime-only failure is diagnosable
           # from the build page alone.
           adb logcat -d > emulator.log || true
+          exit $status
         test_report: app/build/outputs/androidTest-results/connected/**/*.xml
     artifacts:
       - app/build/reports/androidTests/**
