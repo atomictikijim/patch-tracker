@@ -130,7 +130,7 @@ The script can now build every tab, its headers and a first token. This runs **o
 
    ![The execution log after initSheet — the token is redacted here](screenshots/11-execution-log-token.png)
 
-10. Paste it somewhere safe — a password manager, or a note to yourself. That is the **first** token (`Rep One`), not a rep's; you can revoke it later (Step 13).
+10. Paste it somewhere safe — a password manager, or a note to yourself. That is the **first** token (`Rep One`), not a rep's; you can revoke it later (Step 14).
 11. Switch back to the spreadsheet tab and refresh the page (F5 / Cmd+R). Along the bottom-left the new tabs appear, in this order: **Devices, Sessions, Lines, Prices, SessionMap, Voids, DivisionFixes, Duplicates, Report** — and a **Patch Tracker** menu appears in the menu bar, right of *Help*. Click **Devices**: it has a header row and one row reading `Rep One`.
 
     ![The tabs initSheet created (All Sheets)](screenshots/12-tabs-after-init.png)
@@ -202,7 +202,7 @@ The sheet works with nothing filled in, but its report is only as useful as its 
 
 **2. Map the session names — `SessionMap` tab.** Two columns, `rawName` → `canonicalName`, so `summer` and `Summer '26` land on one league session in the Report. Leave it empty and each spelling is its own session.
 
-**3. Leave the correction tabs empty for now** — `Voids` and `DivisionFixes`. You add rows there only when something needs correcting (Step 12), and a row there survives a rep's next re-upload, which is the whole point of them being tabs rather than columns.
+**3. Leave the correction tabs empty for now** — `Voids` and `DivisionFixes`. You add rows there only when something needs correcting (Step 13), and a row there survives a rep's next re-upload, which is the whole point of them being tabs rather than columns.
 
 Then click **Patch Tracker → Refresh reports** once, so the Report, the Duplicates tab and any per-rep tabs are built from the sheet as it now stands.
 
@@ -231,7 +231,7 @@ One token per rep. This is the single most important habit in the whole setup.
    <64-character token>
    ```
 
-   **Copy it immediately** (it is in the **Execution log** too). Only its SHA-256 hash is stored in `Devices.tokenHash`, so the sheet cannot show it again, ever. If you lose it, mint another (Step 13) rather than hunting for it.
+   **Copy it immediately** (it is in the **Execution log** too). Only its SHA-256 hash is stored in `Devices.tokenHash`, so the sheet cannot show it again, ever. If you lose it, mint another (Step 14) rather than hunting for it.
 5. Note the **`reporterId`** (`rep-1a2b3c4d`) too — you need it to revoke or reissue that rep later.
 
 **Why the menu and not the Run button?** `addRep` cannot ask for either field when it is started from the script editor — a script started there has no dialogs to draw into (`Cannot call SpreadsheetApp.getUi() from this context`). `addRep('Dana', '12345')` from the editor still works if you prefer it, and so does typing the name into column C (`reporterName`) or the number into column G (`playerNumber`) of their row.
@@ -240,7 +240,7 @@ One token per rep. This is the single most important habit in the whole setup.
 
 **`Devices` after this step** — one row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`, `divisions`. Nothing in it reveals a token. You can identify each row by its `reporterId`.
 
-Repeat this step once per rep. **If a rep loses their phone**, run **`reissueRepToken('rep-…')`** for that same rep instead: it mints a fresh token that keeps their `reporterId`, so their rows, their tabs and a **restore** (Step 13) stay theirs, and the old token stops working. `addRep('Name')` would make a **new** rep that sees none of the old rows.
+Repeat this step once per rep. **If a rep loses their phone**, run **`reissueRepToken('rep-…')`** for that same rep instead: it mints a fresh token that keeps their `reporterId`, so their rows, their tabs and a **restore** (Step 14) stay theirs, and the old token stops working. `addRep('Name')` would make a **new** rep that sees none of the old rows.
 
 ## Step 8 — Put the app on that rep's phone
 
@@ -315,13 +315,32 @@ This is what you show the rep once; everything after is habit.
    - **Safe to retry:** syncing the same session again replaces its rows instead of adding a second copy. If it fails, the reason is shown (no connection, wrong URL, or the report refusing it) and the upload stays waiting; nothing is lost. Nothing is ever uploaded on its own: it is always a tap.
 7. **What actually goes up:** player numbers, divisions, dates earned, patch names, each patch's status (awarded / owed / raffle instead of the patch), whether the patch also entered the raffle, each repeat patch's $1 mark (collected or not), and the rep's own name and divisions. **Never:** player names, phone numbers, emails, photos, or prices.
 
-One more piece of the loop, if the phone is ever replaced: **Restore from the league report** in Settings (Android) or under League Reporting (iPhone/iPad) pulls back every session that phone last sent. See Step 13.
+One more piece of the loop, if the phone is ever replaced: **Restore from the league report** in Settings (Android) or under League Reporting (iPhone/iPad) pulls back every session that phone last sent. See Step 14.
 
 ---
 
-# Part C — Run the season from the sheet
+# Part C — Run the season
 
-## Step 12 — What you do on the sheet
+## Step 12 — Clear a finished session's patches, or review a backup
+
+Two actions on the Sessions tab finish a session off on the phone side. They do different jobs, and both are safe to use after the night's upload.
+
+**Clear Patches for This Session** — Android: open the session → **Clear Patches for This Session**; iPhone/iPad: the same button on the session's screen. It asks **"Clear this session's patches?"** and then **deletes every patch award entry in that session**, in one step.
+
+- **It removes awards, not the session.** The session itself stays, with its name and dates; no other session is touched. The button is greyed out when the session has no awards left.
+- **It cannot be undone**, and there is no way back except a `.zip` backup — the dialog says exactly that. Export first if you might want that session's patches back (Step 11).
+- **Still-owed patches go too.** Clearing deletes the session's award entries as a whole, not just the issued ones, so a patch still owed in that session goes with them. Exporting carries owed patches into the current session; clearing does not.
+- **It works whether or not the session is finalized.** Finalizing locks a session's awards from *editing*, and clearing is deliberately exempt from that lock: it is the sanctioned post-export cleanup. In practice an export already strips the session's awarded lines and carries owed ones forward, so reaching for clearing usually means you skipped the export.
+
+**Review a backup** — Android: the review action on the Sessions tab (your phone's file picker opens); iPhone/iPad: the same on the Sessions screen. Pick a `.zip` you exported earlier and it reopens **read-only**:
+
+- **It never touches the live data.** Opening a backup writes nothing to the database, so it is safe at any time — mid-season, while rep phones are syncing, or on a phone that has never uploaded. Closing the review puts you back exactly where you were.
+- **It shows the backup as it was written:** its session name, the dates it was created and exported, and each award line with the patch's picture, its status (awarded / owed / raffle instead of the patch) and its repeat mark. A backup with nothing in it says **"This backup has no patch award entries."**
+- **It is a viewer, not an editor.** Nothing can be changed, restored or re-sent from a review — there is no button that puts a backup's rows back into the league data. It is how you check a session's totals, one rep's rows or a disputed line **without** touching the league report.
+- **The backup holds no money.** The `.zip` carries the session's data and photos but no prices, so a review shows the patches a session issued, not what they cost — the sheet's Report is still the only place cost is counted.
+
+
+## Step 13 — What you do on the sheet
 
 The sheet is the league report, the price book and the audit trail. Five habits:
 
@@ -341,7 +360,7 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 
 **The other tabs:** `SessionMap` (`rawName` → `canonicalName`, so `summer` and `Summer '26` land on one league session), `Devices` (one row per rep — `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`, `divisions`), `Voids` (`rowKey`, `voidedAt`, `voidedBy`, `note` — survives re-uploads, which is why voids live here and not as a column), and `DivisionFixes` (`rowKey`, `division`, `fixedAt`, `fixedBy`, `note` — same reason).
 
-## Step 13 — Removing, replacing or losing a rep
+## Step 14 — Removing, replacing or losing a rep
 
 - **Rep leaves the league:** run `revokeRep('rep-1a2b3c4d')` from the script editor (that is their `reporterId` from `Devices`). Their existing rows stay in `Sessions` and `Lines`; future uploads from that token get `{"ok":false,"error":"unknown_token"}` and write nothing.
 - **Lost or leaked token:** mint a fresh one (Step 7) and give it to the rep. The old one keeps working until you revoke it, so revoke it in the same sitting — `revokeRep('rep-…')`.
@@ -349,7 +368,7 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 - **Rep changed phone voluntarily:** the same `reissueRepToken` plus a restore, if they want the old history back on the new phone; revoke the old token either way.
 - **Two reps were given one token:** their uploads are already mixed under one `reporterId` and cannot be separated after the fact. Mint a separate token for each (Step 7), and from then on they are separate. This is the reason for the one-token-per-rep rule.
 
-## Step 14 — Troubleshooting
+## Step 15 — Troubleshooting
 
 | Symptom | What it means | What to do |
 | --- | --- | --- |
@@ -367,7 +386,7 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 | Reps can see each other's tabs | You shared the whole spreadsheet — permissions are per file | Un-share the file; send them only their token and URL. Move the Report to a second spreadsheet if spend must stay private |
 | Re-ran `initSheet` and the sheet looks mixed up | It rewrites headers | Reset the sheet layout rather than mixing old and new; nothing was deleted |
 
-## Step 15 — Season checklist
+## Step 16 — Season checklist
 
 **Before the season**
 - [ ] Sheet created, `Code.gs` + manifest pasted, `initSheet` run, all nine tabs verified (including `DivisionFixes`).
@@ -382,12 +401,14 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 - [ ] Rep logs awards (and marks owed patches fulfilled when handed over).
 - [ ] Rep collects the **$1** for each repeat patch before marking it awarded or fulfilled.
 - [ ] Rep exports the old session, then taps **Sync now**; the screen reports how many lines went up, or **Nothing to sync** when nothing changed.
+- [ ] Any finished session you did **not** export is cleared with **Clear Patches for This Session** — it deletes that session's awards for good, so export first if you might want them back.
 - [ ] You check `Sessions` (one row per upload) and `Lines`, and skim the rep's upload message for **unpriced** patches.
 
 **After each night, or when something looks off**
 - [ ] Price anything new, then **Patch Tracker → Refresh reports**.
 - [ ] Look at `Duplicates`; void any real double entry by `rowKey`, then refresh again.
 - [ ] Fix any division-less or wrong-division line in `DivisionFixes`, then refresh.
+- [ ] To check a session, a rep's rows or a disputed line without touching the league data, open its exported `.zip` with **Review a backup** — a review is read-only and changes nothing.
 - [ ] Confirm the **Report** totals match what you expect to spend.
 
 **End of season**
