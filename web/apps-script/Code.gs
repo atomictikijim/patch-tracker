@@ -157,10 +157,16 @@ function initSheet() {
   refreshReport();
 }
 
-/** Adds the "Refresh report" menu so the owner can recompute after editing Prices or Voids. */
+/**
+ * Adds the "Patch Tracker" menu: "Add rep…" mints a new rep's token from two prompts, "Refresh
+ * reports" recomputes after editing Prices or Voids. This menu is the only way to reach a prompt:
+ * `SpreadsheetApp.getUi()` has no UI to draw into when a function is run from the editor, which is
+ * why `addRep` cannot ask for the name and number itself (`addRepFromMenu` can).
+ */
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Patch Tracker')
+    .addItem('Add rep…', 'addRepFromMenu')
     .addItem('Refresh reports', 'refreshReport')
     .addToUi();
 }
@@ -168,9 +174,16 @@ function onOpen() {
 /**
  * Mints a new per-rep token and returns it. Copy the value NOW — only its SHA-256 hash is kept.
  * @param {string} reporterName Friendly label shown in reports, e.g. "Dana".
+ * @param {string=} reporterPlayerNumber That rep's 5-digit APA roster number, when known. It is kept
+ *     on that rep's own row, so their tab is labelled from it before their first upload rather than
+ *     after; a malformed number is refused here instead of costing that upload a rejection later.
  * @return {string} the plaintext token to paste into that rep's phone.
  */
-function addRep(reporterName) {
+function addRep(reporterName, reporterPlayerNumber) {
+  var number = digits_(reporterPlayerNumber, PLAYER_NUMBER_LENGTH) || '';
+  if (number === '' && String(reporterPlayerNumber || '').trim() !== '') {
+    throw new Error('The player number must be ' + PLAYER_NUMBER_LENGTH + ' digits.');
+  }
   var token = newToken_();
   var reporterId = 'rep-' + Utilities.getUuid().slice(0, 8);
   sheet_(SHEETS.devices).appendRow([
@@ -181,9 +194,56 @@ function addRep(reporterName) {
     '',
     'FALSE'
   ]);
+  // Column 7 (playerNumber), which a sheet created before reps carried a number lacks: the header is
+  // added by name first — the same helper an upload calls — so it cannot land in another column.
+  if (number !== '') {
+    ensureDeviceColumns_();
+    setDevicePlayerNumber_(reporterId, number);
+  }
   Logger.log('New rep "%s" (%s). Token (copy now, shown once):\n%s',
     reporterName || reporterId, reporterId, token);
   return token;
+}
+
+/**
+ * Asks for a new rep's name and roster number, then mints their token and shows it once. Reachable
+ * only from the sheet's "Patch Tracker" menu: `SpreadsheetApp.getUi()` throws "Cannot call
+ * SpreadsheetApp.getUi() from this context" when a function is run from the editor, which is why
+ * `addRep` cannot prompt for itself. Cancel at either box adds no one, and a blank number box is
+ * fine — that rep's first upload writes it instead.
+ */
+function addRepFromMenu() {
+  var ui = SpreadsheetApp.getUi();
+  var name = ui.prompt(
+    'Add a rep',
+    'Their name on the report, e.g. "Dana R." — it labels their tab. Cancel adds no one.',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (name.getSelectedButton() !== ui.Button.OK) return;
+  var label = String(name.getResponseText()).trim();
+  if (!label) {
+    ui.alert('A new rep needs a name. Nothing was added.');
+    return;
+  }
+
+  var number = ui.prompt(
+    'Add a rep',
+    'Their ' + PLAYER_NUMBER_LENGTH + '-digit APA player number. Leave it blank if you do not ' +
+      'know it — their first upload writes it instead. Cancel adds no one.',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (number.getSelectedButton() !== ui.Button.OK) return;
+  var digits = digits_(number.getResponseText(), PLAYER_NUMBER_LENGTH) || '';
+  if (digits === '' && String(number.getResponseText()).trim() !== '') {
+    ui.alert('The player number must be ' + PLAYER_NUMBER_LENGTH + ' digits. Nothing was added.');
+    return;
+  }
+
+  var token = addRep(label, digits);
+  ui.alert(
+    'Added "' + label + (digits ? ' #' + digits : '') + '".\n\n' +
+      'Token — copy it now, it cannot be shown again:\n\n' + token
+  );
 }
 
 /**

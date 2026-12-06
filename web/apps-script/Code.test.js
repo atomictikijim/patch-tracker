@@ -812,6 +812,102 @@ test('the playerNumber column is added to an older Devices tab on demand', () =>
   assert.strictEqual(String(rowsOf(fresh.env, 'Devices')[1][1]).slice(0, 4), 'rep-', 'rows untouched');
 });
 
+test('addRep writes the roster number it is given onto the new row', () => {
+  const env2 = makeSandbox();
+  env2.initSheet();
+  env2.addRep('Dana', '12345');
+
+  const dana = rowsOf(env2, 'Devices').find((r) => String(r[2]) === 'Dana');
+  assert.ok(dana, 'the new rep should be listed');
+  assert.strictEqual(String(dana[6]), '12345', 'column G holds the roster number');
+  assert.strictEqual(String(dana[1]).slice(0, 4), 'rep-');
+});
+
+test('addRep adds the roster-number column on an older Devices tab', () => {
+  const env2 = makeSandbox();
+  env2.initSheet();
+  const devices = env2.sheets.get('Devices');
+  devices.rows[0][6] = ''; // a sheet created before reps carried a roster number
+
+  env2.addRep('Dana', '12345');
+
+  assert.strictEqual(String(devices.rows[0][6]), 'playerNumber', 'the header is added by name');
+  const rows = rowsOf(env2, 'Devices');
+  assert.strictEqual(String(rows.find((r) => String(r[2]) === 'Dana')[6]), '12345');
+  assert.ok(
+    rows[1][6] == null || String(rows[1][6]) === '',
+    'the existing rep keeps no number'
+  );
+  assert.strictEqual(String(rows[1][1]).slice(0, 4), 'rep-', 'and is not relabelled');
+});
+
+test('addRep refuses a roster number that is not 5 digits and mints nothing', () => {
+  const env2 = makeSandbox();
+  env2.initSheet();
+  const before = rowsOf(env2, 'Devices').length;
+
+  assert.throws(() => env2.addRep('Dana', '1234'), /5 digits/);
+
+  assert.strictEqual(rowsOf(env2, 'Devices').length, before, 'no rep is added');
+});
+
+test('the menu asks for a name and roster number, then shows the one-time token', () => {
+  const env2 = makeSandbox();
+  env2.initSheet();
+  env2.uiResponses.push({ button: 'OK', text: ' Dana ' }, { button: 'OK', text: '12345' });
+
+  env2.addRepFromMenu();
+
+  const dana = rowsOf(env2, 'Devices').find((r) => String(r[2]) === 'Dana');
+  assert.ok(dana, 'the rep is added under the trimmed name');
+  assert.strictEqual(String(dana[6]), '12345');
+  assert.strictEqual(env2.uiAlerts.length, 1, 'the token is shown once, in one alert');
+  const token = env2.uiAlerts[0].split('\n').pop().trim();
+  assert.strictEqual(
+    crypto.createHash('sha256').update(token, 'utf8').digest('hex'),
+    String(dana[0]),
+    'the alert shows the plaintext token whose hash the sheet stored'
+  );
+});
+
+test('Cancel at either menu box adds no rep and shows no token', () => {
+  const env2 = makeSandbox();
+  env2.initSheet();
+  const before = rowsOf(env2, 'Devices').length;
+
+  env2.uiResponses.push({ button: 'CANCEL' });
+  env2.addRepFromMenu();
+  env2.uiResponses.push({ button: 'OK', text: 'Dana' }, { button: 'CANCEL' });
+  env2.addRepFromMenu();
+  env2.uiResponses.push({ button: 'OK', text: '' });
+  env2.addRepFromMenu();
+
+  assert.strictEqual(rowsOf(env2, 'Devices').length, before, 'nothing was minted');
+  assert.ok(env2.uiAlerts.every((m) => !/Token/.test(m)), 'no token is ever shown');
+});
+
+test('the menu refuses a bad roster number and adds no rep', () => {
+  const env2 = makeSandbox();
+  env2.initSheet();
+  const before = rowsOf(env2, 'Devices').length;
+  env2.uiResponses.push({ button: 'OK', text: 'Dana' }, { button: 'OK', text: '1234' });
+
+  env2.addRepFromMenu();
+
+  assert.strictEqual(rowsOf(env2, 'Devices').length, before, 'nothing was minted');
+  assert.ok(/5 digits/.test(env2.uiAlerts.join('\n')), 'the owner is told why');
+});
+
+test('onOpen puts "Add rep…" on the Patch Tracker menu', () => {
+  const env2 = makeSandbox();
+  env2.onOpen();
+
+  assert.ok(env2.uiMenu, 'a menu is added');
+  const captions = env2.uiMenu.items.map(([caption]) => caption);
+  assert.ok(captions.includes('Add rep…'), captions.join(', '));
+  assert.ok(captions.includes('Refresh reports'));
+});
+
 test('invalid reporter fields are rejected and write nothing', () => {
   const fresh = freshEnv();
 

@@ -175,24 +175,25 @@ If you'd rather not leave the test rows in the league report, click the row numb
 
 One token per rep. This is the single most important habit in the whole setup.
 
-1. In the script editor, choose **`addRep`** in the function dropdown and click **Run**. (Keep the token log open — you will need it in a moment.)
-2. Read the **Execution log**. It prints:
+1. Open the spreadsheet itself, and choose **Patch Tracker → Add rep…** from the menu bar. It asks for the rep's **name**, then their **5-digit APA player number**.
+2. Take the name seriously — it labels that rep's tab and their rows in the Report. Cancel at either box adds no one. A number that is not 5 digits is refused, with nothing added.
+3. Leave the number box blank if you do not know it — their first upload writes it instead. The menu writes it onto their row when you do know it, so their tab is labelled from the start.
+4. A popup then shows the rep's **token once**:
 
    ```
-   New rep "Dana" (rep-1a2b3c4d). Token (copy now, shown once):
+   Added "Dana #12345".
+
+   Token — copy it now, it cannot be shown again:
+
    <64-character token>
    ```
 
-   **Copy the token immediately.** Only its SHA-256 hash is stored in `Devices.tokenHash`, so the sheet cannot show it again, ever. If you lose it, mint another (Step 12) rather than hunting for it.
-3. Note the **`reporterId`** (`rep-1a2b3c4d`) too — you need it to revoke that rep later.
+   **Copy it immediately** (it is in the **Execution log** too). Only its SHA-256 hash is stored in `Devices.tokenHash`, so the sheet cannot show it again, ever. If you lose it, mint another (Step 12) rather than hunting for it.
+5. Note the **`reporterId`** (`rep-1a2b3c4d`) too — you need it to revoke that rep later.
 
-**About the name:** the Run button runs `addRep` with no argument, so the row is labelled with its `reporterId` (`rep-1a2b3c4d`) and the log prints `New rep "rep-1a2b3c4d"`. Any of these makes the label friendly:
+**Why the menu and not the Run button?** `addRep` cannot ask for either field when it is started from the script editor — a script started there has no dialogs to draw into (`Cannot call SpreadsheetApp.getUi() from this context`). `addRep('Dana', '12345')` from the editor still works if you prefer it, and so does typing the name into column C (`reporterName`) or the number into column G (`playerNumber`) of their row.
 
-- **A scratch function** — temporarily add `function mintDana() { addRep('Dana'); }` below `addRep`, pick `mintDana` in the dropdown, Run, then delete it; or
-- **The sheet** — type the rep's name into column C (`reporterName`) of their `Devices` row; or
-- **The phone** — leave it and let the rep type **Your name on the report** in Step 9; their first upload writes it onto their own row.
-
-**About the player number:** every rep is also a roster player, and that unique 5-digit number is the identity the sheet can rely on where a typed name cannot. If you know the rep's roster number, type it into column G (`playerNumber`) of their row. If you don't, the rep's **Your player number** setting writes it on their first upload; existing sheets predate the column, so it is added on demand.
+**About the player number:** every rep is also a roster player, and that unique 5-digit number is the identity the sheet can rely on where a typed name cannot. The menu writes it onto their row when you know it; otherwise type it into column G later, or let the rep's **Your player number** setting write it on their first upload. Existing sheets predate the column, so it is added on demand.
 
 Repeat this step once per rep. You can identify each row in `Devices` by its `reporterId`; nothing in the sheet reveals a token.
 

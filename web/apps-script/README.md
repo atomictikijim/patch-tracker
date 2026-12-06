@@ -273,7 +273,11 @@ line tells you how many duplicate groups are waiting.
 
 ## Managing reps
 
-- **Add:** run `addRep('Dana')` from the editor; copy the token it prints.
+- **Add:** open the sheet → **Patch Tracker → Add rep…**; type the rep's name, then their
+  5-digit roster number (leave it blank if you don't know it — their first upload writes it). The
+  popup shows the token once, and it is in the execution log too: copy it then. Cancel at either
+  box adds no one. `addRep('Dana', '12345')` from the editor still works, but it cannot prompt —
+  `getUi()` needs the sheet's own menu.
 - **Remove:** `revokeRep('rep-1a2b3c4d')`. Their rows stay; future uploads get
   `{"ok":false,"error":"unknown_token"}`.
 - One token per rep, **never a shared league token** — rows must be attributable, and one rep's

@@ -110,6 +110,12 @@ function makeSandbox() {
     deleteSheet: (sh) => { sheets.delete(sh.name); }
   };
 
+  // The menu/prompt/dialog surface is scripted rather than drawn: `uiResponses` is a queue of
+  // { button: 'OK' | 'CANCEL', text: 'typed' } that each prompt() consumes in turn, and `uiAlerts`
+  // records every alert() so a test can read what the owner was told.
+  const uiResponses = [];
+  const uiAlerts = [];
+
   const sandbox = {
     sheets,
     logs,
@@ -117,7 +123,39 @@ function makeSandbox() {
     Logger: { log: (...args) => logs.push(args.join(' ')) },
     SpreadsheetApp: {
       getActive: () => spreadsheet,
-      openById: () => spreadsheet
+      openById: () => spreadsheet,
+      Button: { OK: 'OK', CANCEL: 'CANCEL' },
+      ButtonSet: { OK: 'OK_BUTTONS', OK_CANCEL: 'OK_CANCEL_BUTTONS' },
+      getUi: () => ({
+        // The Ui object carries Button and ButtonSet itself, which is how prompt() callers spell
+        // them: ui.ButtonSet.OK_CANCEL and ui.Button.OK.
+        Button: { OK: 'OK', CANCEL: 'CANCEL' },
+        ButtonSet: { OK: 'OK_BUTTONS', OK_CANCEL: 'OK_CANCEL_BUTTONS' },
+        createMenu: () => {
+          const menu = {
+            items: [],
+            addItem(caption, fn) {
+              menu.items.push([caption, fn]);
+              return menu;
+            },
+            addToUi() {
+              sandbox.uiMenu = menu;
+              return menu;
+            }
+          };
+          return menu;
+        },
+        prompt: () => {
+          const next = uiResponses.shift() || { button: 'CANCEL' };
+          return {
+            getSelectedButton: () => next.button,
+            getResponseText: () => String(next.text == null ? '' : next.text)
+          };
+        },
+        alert: (message) => {
+          uiAlerts.push(String(message));
+        }
+      })
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -151,6 +189,10 @@ function makeSandbox() {
         Array.from(crypto.createHash('sha256').update(String(value), 'utf8').digest())
     }
   };
+
+  sandbox.uiResponses = uiResponses;
+  sandbox.uiAlerts = uiAlerts;
+  sandbox.uiMenu = null;
 
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8'), sandbox, {
