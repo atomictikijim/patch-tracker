@@ -15,8 +15,8 @@ Some things are redacted on purpose: the `initSheet` device token (`11`), the de
 | `07-function-dropdown.png` | Function dropdown open | Step 3 | `initSheet` among `onOpen`, `addRep`, `revokeRep`, `doPost`, `doGet`, `refreshReport` |
 | `08-authorization-required.png` | First-run consent box | Step 3 | **Authorization required**, *"This app might not work as expected without providing all requested permissions."*, **Cancel** / **Review permissions** |
 | `11-execution-log-token.png` | Execution log after `initSheet` | Step 3 | `Execution started`, `New rep "Rep One" (rep-…)`, the token line (token redacted here), `Execution completed` |
-| `12-tabs-after-init.png` | The tab bar, with **All Sheets** open | Step 3 | Sheet1, Devices, Sessions, Lines, Prices, SessionMap, Voids, Duplicates, Report |
-| `13-devices-tab.png` | The **Devices** tab | Step 3 | Header row `tokenHash | reporterId | reporterName | createdAt | lastUploadAt | revoked` and the `Rep One` row |
+| `12-tabs-after-init.png` | The tab bar, with **All Sheets** open | Step 3 | Sheet1, Devices, Sessions, Lines, Prices, SessionMap, Voids, Duplicates, Report — **older than the current sheet**: it predates the `DivisionFixes` tab, which `initSheet` now creates too |
+| `13-devices-tab.png` | The **Devices** tab | Step 3 | Header row `tokenHash | reporterId | reporterName | createdAt | lastUploadAt | revoked` and the `Rep One` row — **older than the current sheet**: the header now ends with `playerNumber` and `divisions` (added on demand to an older sheet) |
 | `14-deploy-menu.png` | The **Deploy** menu | Step 4 | **New deployment**, **Manage deployments**, **Test deployments** |
 | `15-deployment-fields.png` | **New deployment** dialog | Step 4 | **Select type → Web app** (gear: *Enable deployment types*), **Description**, **Execute as: Me**, **Who has access: Anyone** |
 | `17-web-app-url.png` | Deployment success | Step 4 | *Deployment successfully updated.*, **Web app URL** ending `/exec`, **Copy**, **Done** |
@@ -30,4 +30,4 @@ Some things are redacted on purpose: the `initSheet` device token (`11`), the de
 | --- | --- | --- |
 | Google account chooser, *"Google hasn't verified this app"*, and the final **Allow** screen | They open in a **separate popup window** that the embedded browser panel cannot address | Choose the league account; on the warning take either **Advanced → Go to … (unsafe) → Allow** or the newer *"You're given access to an app that's currently being tested"* → **Continue**; the last screen ends in **Allow** (or tick boxes then **Continue**) |
 | The test answer after **Send test upload** | The form renders inside Google's sandboxed frame and posts through Google's own redirect, so it can be neither driven nor read from the panel | A block of text like `{"ok":true,…,"lines":4,…}`; `"ok":true` means it worked |
-| `Report`, `Prices`, `Duplicates`, a per-rep tab | They need a real upload from a rep's phone (or the test upload) to have rows worth showing | Counts and totals as described in Step 11 |
+| `Report`, `Prices`, `Duplicates`, a per-rep tab | They need a real upload from a rep's phone (or the test upload) to have rows worth showing | Counts and totals as described in Step 12 |

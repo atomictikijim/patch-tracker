@@ -1,18 +1,27 @@
 # Patch Tracker — League Operator Setup
 
-This is the whole job, from a blank Google account to reps reporting patch awards into your league report. Plan on **20–30 minutes** for the sheet and your first test upload, then **about 10 minutes per rep** to give them a token and set up their phone.
+This is the whole job, in three parts: **the Google Sheet** (one file, about 30 minutes to prepare), **each division rep's phone** (about 10 minutes per rep), and **the season itself** (a few minutes a week). Plan on **30 minutes** for the sheet and its first test upload, then **about 10 minutes per rep**.
 
 There are two people in this setup:
 
 - **You (the league operator)** own one Google Sheet. It stores every rep's uploads, prices each patch line, and builds the league-wide **Report**.
-- **Each rep** uses the Patch Tracker app on their own phone, logs the patches they hand out, and taps **Sync now** to send a finished session to your sheet.
+- **Each rep** uses the Patch Tracker app on their own phone, logs the patches they hand out, and taps **Sync now** to send a session to your sheet.
 
 Two rules keep the data straight, and everything below follows from them:
 
-1. **One token per rep, never a shared token.** The token is the only thing that decides *whose* rows an upload is — one rep's upload can never touch another's rows. If two reps share a token, their seasons land in one pile.
-2. **The sheet's permissions are per file, not per tab.** Anyone you share the spreadsheet with can open *every* tab, including the league **Report** with its costs. Keep that in mind in Step 7 — the per-rep tabs deliberately show counts only, with no money, but sharing the file still exposes the Report tab.
+1. **One token per rep, never a shared token.** The token is the only thing that decides *whose* rows an upload is — one rep's upload can never touch another's rows. If two reps share a token, their seasons land in one pile and cannot be untangled afterwards.
+2. **The sheet's permissions are per file, not per tab.** Anyone you share the spreadsheet with can open *every* tab, including the league **Report** with its costs. Keep that in mind in Step 10 — the per-rep tabs deliberately show counts only, with no money, but sharing the file still exposes the Report tab.
 
-> **Which screenshots this guide uses.** Every screenshot here was taken from the live Google Sheets / Apps Script UI in a signed-in browser, on a **scratch** spreadsheet — never on the league's own sheet. [`screenshots/README.md`](screenshots/README.md) says which screen each file is and what was redacted (device tokens, deployment IDs, your account address). Two screens are only described in words: Google's sign-in consent opens in a **separate popup window** that the embedded browser panel cannot capture, and the test answer renders inside Google's sandboxed frame. Google changes its menus and buttons from time to time; where a label in this guide and the screen disagree, the screen wins — send me the difference and I will correct the guide.
+What the sheet holds, and what the phone holds:
+
+| The sheet (Google Sheets) | The phone (Patch Tracker app) |
+| --- | --- |
+| Every rep's uploads, one row per session and per patch line | The live league data: players, teams, patch awards, sessions |
+| The **prices** — money is only ever counted here | **No prices at all** — the app never asks for one and never shows money |
+| The league **Report**: what was issued and what it cost | **Sync now**, which sends one session's patch lines to the sheet |
+| The **Duplicates** and **Voids**/**DivisionFixes** tabs for corrections | **Restore from the league report**, which pulls a replacement phone's rows back |
+
+> **Which screenshots this guide uses.** Every screenshot here was taken from the live Google Sheets / Apps Script UI in a signed-in browser, on a **scratch** spreadsheet — never on the league's own sheet. [`screenshots/README.md`](screenshots/README.md) says which screen each file is and what was redacted (device tokens, deployment IDs, your account address). Two screens are only described in words: Google's sign-in consent opens in a **separate popup window** that the embedded browser panel cannot capture, and the test answer renders inside Google's sandboxed frame. Google changes its menus and buttons from time to time; where a label in this guide and the screen disagree, the screen wins — send me the difference and I will correct the guide. One screenshot is older than the sheet's current layout: `12-tabs-after-init.png` predates the `DivisionFixes` tab, which `initSheet` now creates as well.
 
 ---
 
@@ -20,10 +29,10 @@ Two rules keep the data straight, and everything below follows from them:
 
 You need four things, and nothing else:
 
-- **A computer** — Windows, Mac or a Chromebook, with **Google Chrome**. Everything below happens in a browser; there is nothing to install and no app store involved.
+- **A computer** — Windows, Mac or a Chromebook, with **Google Chrome**. Everything in Part A happens in a browser; there is nothing to install and no app store involved.
 - **A Google account** — use a league account if you have one, not a personal one: this account will own the league's money report.
 - **The league's two script files** — `Code.gs` and `appsscript.json`, from the patch-tracker project (`web/apps-script/`). They are plain text files; you copy and paste them in Step 2.
-- **About 30 quiet minutes** for this guide, then about 10 minutes per rep.
+- **About 30 quiet minutes** for Part A, then about 10 minutes per rep for Part B.
 
 You do **not** need a server, a phone, a paid account, or Google Workspace — Sheets and Apps Script come with any Google account.
 
@@ -38,6 +47,12 @@ You do **not** need a server, a phone, a paid account, or Google Workspace — S
 | **deployment** | The script published as a web address (ending in `/exec`) that phones send to. |
 | **token** | A 64-character password for one rep's phone. Never shared between reps. |
 | **rep** | A division representative — the person using the app on their phone. |
+
+---
+
+# Part A — Prepare the Google Sheet
+
+Six steps: create the file, add the script, build the tabs, deploy the web address, prove one upload, then fill in the league's own data. Nothing in this part touches a rep's phone.
 
 ## Step 1 — Create the Google Sheet
 
@@ -72,6 +87,7 @@ The one fiddly part: the script has **two files**, `Code.gs` (the program) and `
 5. Click the project name **Untitled project**. A **Rename Project** dialog opens with a **Project title** box: type `Patch Tracker — League report` and click **Rename**. (Pressing Enter may not rename it — use the button.)
 
    ![The Rename Project dialog](screenshots/04-rename-project.png)
+
 6. Open the league's `Code.gs` on your computer in a plain text editor — **Notepad** on Windows, **TextEdit** on Mac (choose **Format → Make Plain Text** first). Select everything (Ctrl+A on Windows, Cmd+A on Mac) and copy it.
 7. Back in the Apps Script tab: click anywhere in the code area, select all of it (Ctrl+A / Cmd+A), then press **Backspace / Delete**. The area is now empty.
 8. Paste (Ctrl+V / Cmd+V). Chrome may ask **"Allow paste?"** — click **Allow**. The whole script appears.
@@ -87,17 +103,18 @@ The one fiddly part: the script has **two files**, `Code.gs` (the program) and `
 4. `appsscript.json` now appears in the **Files** list, under `Code.gs`. Click it — the code area now shows settings instead of code.
 
    ![appsscript.json in the Files list](screenshots/06-manifest-in-files.png)
+
 5. Click in the code area, select all (Ctrl+A / Cmd+A), delete, then paste the league's `appsscript.json` the same way you pasted `Code.gs`, and click **Save**.
 6. If `appsscript.json` still isn't in the Files list, the tick didn't stick: go back to Project Settings, tick it again, and refresh the tab (F5 / Cmd+R).
 7. In the pasted file, find the line `"access": "ANYONE_ANONYMOUS"`. It is the line that lets a rep's phone send without a Google sign-in; it must be there.
 
-## Step 3 — Initialise the sheet
+## Step 3 — Build the tabs and the first token
 
 ![The function dropdown, with initSheet chosen](screenshots/07-function-dropdown.png)
 
 ![Authorization required](screenshots/08-authorization-required.png)
 
-The script can now build every tab and its first token. This runs **once**, by hand from the editor, and Google will ask you to confirm access the first time.
+The script can now build every tab, its headers and a first token. This runs **once**, by hand from the editor, and Google will ask you to confirm access the first time.
 
 1. At the top of the Apps Script tab, find the **function dropdown** — it shows `myFunction`. Click it and choose **`initSheet`**.
 2. Click **Run** (the play triangle beside the dropdown).
@@ -112,13 +129,17 @@ The script can now build every tab and its first token. This runs **once**, by h
 9. Read it: `New rep "Rep One" (rep-…)`, then **Token (copy now, shown once):** followed by 64 letters and numbers. Select that long string (click just before it, drag to its end) and copy it (Ctrl+C / Cmd+C).
 
    ![The execution log after initSheet — the token is redacted here](screenshots/11-execution-log-token.png)
-10. Paste it somewhere safe — a password manager, or a note to yourself. That is the **first** token (`Rep One`), not a rep's; you can revoke it later (Step 12).
-11. Switch back to the spreadsheet tab and refresh the page (F5 / Cmd+R). Along the bottom-left the new tabs appear: **Devices, Sessions, Lines, Prices, SessionMap, Voids, Report, Duplicates** — and a **Patch Tracker** menu appears in the menu bar, right of *Help*. Click **Devices**: it has a header row and one row reading `Rep One`.
+
+10. Paste it somewhere safe — a password manager, or a note to yourself. That is the **first** token (`Rep One`), not a rep's; you can revoke it later (Step 13).
+11. Switch back to the spreadsheet tab and refresh the page (F5 / Cmd+R). Along the bottom-left the new tabs appear, in this order: **Devices, Sessions, Lines, Prices, SessionMap, Voids, DivisionFixes, Duplicates, Report** — and a **Patch Tracker** menu appears in the menu bar, right of *Help*. Click **Devices**: it has a header row and one row reading `Rep One`.
 
     ![The tabs initSheet created (All Sheets)](screenshots/12-tabs-after-init.png)
 
     ![The Devices tab, with the first token's row](screenshots/13-devices-tab.png)
-12. If the tabs aren't there, the run didn't finish: return to the Apps Script tab, read the Execution log, and run `initSheet` again. Running it twice is safe — it never duplicates the first token.
+
+    > The tab screenshot is older than the current sheet: it shows no `DivisionFixes` tab, and its **Devices** header shows six columns. Both exist now — `DivisionFixes` is created by `initSheet` (and on demand on an older sheet), and **Devices** has eight columns, adding `playerNumber` and `divisions` at the end.
+
+12. If the tabs aren't there, the run didn't finish: return to the Apps Script tab, read the Execution log, and run `initSheet` again. Running it twice is safe — it never duplicates the first token, and it only writes a tab's header when that header is missing or wrong.
 
 > **The warning is normal.** The script is yours, but Google has never seen this copy of it, so it asks once. **Cancel** (or **Back to safety**) writes nothing to the sheet — just run it again and approve. Google changes this wording every so often, which is why the two routes above exist. If you use a Google Cloud project in **Testing**, Google may ask again after about a week; approving again is safe and changes nothing in the sheet.
 
@@ -142,6 +163,7 @@ So far the script only runs by hand. A **deployment** publishes it at a web addr
 5. A **Web app URL** appears, ending in **`/exec`**, like `https://script.google.com/macros/s/AKfy…/exec` (the dialog also lists that same string as the *Deployment ID*), under **Deployment successfully updated.** Click **Copy** beside the URL.
 
    ![The Web app URL — the deployment ID is redacted here](screenshots/17-web-app-url.png)
+
 6. Store it with the token — every rep's phone needs this same URL. Don't put it in a group chat.
 
 > **If you later change `Code.gs`, the live app does not change until you deploy a new version.** Use **Deploy → Manage deployments**, click the **pencil (Edit)** on the active deployment, set **Version** to **New version**, then **Deploy**. The URL stays the same, so no phone needs touching. Do **not** use **New deployment** for an update — that creates a *new* address and every phone would need it. (The Deploy menu also offers **Test deployments** — that is a short-lived test link, not what a rep's phone uses.)
@@ -150,7 +172,7 @@ So far the script only runs by hand. A **deployment** publishes it at a web addr
 
 ![Edit → Version: New version → Deploy](screenshots/19-new-version.png)
 
-## Step 5 — Test one upload yourself before any rep is involved
+## Step 5 — Prove one upload works, before any rep is involved
 
 The `/exec` address carries a small test page, so you can prove the whole path from your computer, including what a phone will send. Use the token you copied in Step 3.
 
@@ -158,26 +180,47 @@ The `/exec` address carries a small test page, so you can prove the whole path f
 2. In that body, find the line `"token": "PASTE-YOUR-TOKEN-HERE"` and replace `PASTE-YOUR-TOKEN-HERE` with the token from Step 3, keeping the quotes. There is no separate token box.
 
    ![The /exec test page](screenshots/20-test-page.png)
+
 3. Click **Send test upload**. A block of text appears — the script's answer, like `{"ok":true,…,"lines":4,…}`.
 4. `"ok":true` means it worked. Switch to the spreadsheet: **Sessions** has one new row, **Lines** has four, and **Report** shows totals. (If **Report** looks empty, click **Patch Tracker → Refresh reports**.)
 5. Click **Send test upload** a second time without changing anything. **Sessions** must still show **one** row for that test and **Lines** the same four — a resend replaces that rep's rows instead of doubling them. That is what makes a phone's **Sync now** safe to retry.
 6. Those test rows are ordinary rows for `Rep One`. Leave them, or delete them from **Sessions** and **Lines** before the season starts; **Report** rebuilds on the next upload or refresh.
 
+The answer also tells you what to do on the sheet: `lines` is how many patch lines went up, and `unpriced` lists any patch the league hasn't priced yet — that is your to-do list, not an error. `skippedAwards` counts awards that were ignored (for example an award with no division while the rep declared several).
+
 The page is deliberately plain: one body box, one button, and the answer as text. It sends the same body a phone sends, so a success here means a phone's upload will be accepted too. It can't prove the app itself builds that body correctly — that is what the unit tests beside each app are for.
 
-If the page says **not found** or is blank, the URL is wrong or the deployment isn't live: re-copy it from **Deploy → Manage deployments** and check **Who has access** is **Anyone**. If the answer says `unknown_token`, the token was copied wrong or has been revoked: copy it again from your notes, or mint a new one in the next step.
+If the page says **not found** or is blank, the URL is wrong or the deployment isn't live: re-copy it from **Deploy → Manage deployments** and check **Who has access** is **Anyone**. If the answer says `unknown_token`, the token was copied wrong or has been revoked: copy it again from your notes, or mint a new one in Step 7.
 
 If you'd rather not leave the test rows in the league report, click the row number in **Sessions**, right-click, and choose **Delete row**; do the same for its four rows in **Lines**. **Report** rebuilds the next time it refreshes.
 
+## Step 6 — Give the sheet the league's own data
+
+The sheet works with nothing filled in, but its report is only as useful as its prices. This is the one step you come back to during the season.
+
+**1. Price the patches — `Prices` tab.** One row per patch: `patchName`, `unitCostCents` (**integer cents — 500 means $5.00**), `effectiveFrom`. Each line is priced by the latest row whose effective date is on or before that line's **date earned**; a blank effective date means "since forever", so a dated price supersedes it (that is what you want when you fill prices in first and later start dating them). A patch with no price is **not** silently costed at zero: it is counted in the **Unpriced** column of the Report and named in the rep's upload message until you price it. When a price changes mid-session, that row's unit cost shows `varies` while the cost total stays exact, because each line used its own price.
+
+**2. Map the session names — `SessionMap` tab.** Two columns, `rawName` → `canonicalName`, so `summer` and `Summer '26` land on one league session in the Report. Leave it empty and each spelling is its own session.
+
+**3. Leave the correction tabs empty for now** — `Voids` and `DivisionFixes`. You add rows there only when something needs correcting (Step 12), and a row there survives a rep's next re-upload, which is the whole point of them being tabs rather than columns.
+
+Then click **Patch Tracker → Refresh reports** once, so the Report, the Duplicates tab and any per-rep tabs are built from the sheet as it now stands.
+
+That is Part A done: the sheet exists, the script is live at a `/exec` address, one upload has been proven twice (no duplicates), and the prices are in.
+
 ---
 
-## Step 6 — Create a token for each rep
+# Part B — Get a division rep up and running
+
+Five steps per rep, about 10 minutes: mint their token, put the app on their phone, fill in League Reporting, hand them what they need, then show them one league night. Repeat them for each rep; nothing here touches another rep's data.
+
+## Step 7 — Mint that rep's token from the sheet menu
 
 One token per rep. This is the single most important habit in the whole setup.
 
 1. Open the spreadsheet itself, and choose **Patch Tracker → Add rep…** from the menu bar. It asks for the rep's **name**, then their **5-digit APA player number**.
-2. Take the name seriously — it labels that rep's tab and their rows in the Report. Cancel at either box adds no one. A number that is not 5 digits is refused, with nothing added.
-3. Leave the number box blank if you do not know it — their first upload writes it instead. The menu writes it onto their row when you do know it, so their tab is labelled from the start.
+2. Take the name seriously — it labels that rep's tabs and their rows in the Report. **Cancel** at either box adds no one. A number that is not 5 digits is refused, with nothing added.
+3. Leave the number box blank if you don't know it — their first upload writes it instead. The menu writes it onto their row when you do know it, so their tab is labelled from the start.
 4. A popup then shows the rep's **token once**:
 
    ```
@@ -188,39 +231,31 @@ One token per rep. This is the single most important habit in the whole setup.
    <64-character token>
    ```
 
-   **Copy it immediately** (it is in the **Execution log** too). Only its SHA-256 hash is stored in `Devices.tokenHash`, so the sheet cannot show it again, ever. If you lose it, mint another (Step 12) rather than hunting for it.
-5. Note the **`reporterId`** (`rep-1a2b3c4d`) too — you need it to revoke that rep later.
+   **Copy it immediately** (it is in the **Execution log** too). Only its SHA-256 hash is stored in `Devices.tokenHash`, so the sheet cannot show it again, ever. If you lose it, mint another (Step 13) rather than hunting for it.
+5. Note the **`reporterId`** (`rep-1a2b3c4d`) too — you need it to revoke or reissue that rep later.
 
 **Why the menu and not the Run button?** `addRep` cannot ask for either field when it is started from the script editor — a script started there has no dialogs to draw into (`Cannot call SpreadsheetApp.getUi() from this context`). `addRep('Dana', '12345')` from the editor still works if you prefer it, and so does typing the name into column C (`reporterName`) or the number into column G (`playerNumber`) of their row.
 
-**About the player number:** every rep is also a roster player, and that unique 5-digit number is the identity the sheet can rely on where a typed name cannot. The menu writes it onto their row when you know it; otherwise type it into column G later, or let the rep's **Your player number** setting write it on their first upload. Existing sheets predate the column, so it is added on demand.
+**About the player number:** every rep is also a roster player, and that unique 5-digit number is the identity the sheet can rely on where a typed name cannot. The menu writes it onto their row when you know it; otherwise type it into column G later, or let the rep's **Your player number** setting write it on their first upload. Existing sheets predate both columns, so `playerNumber` and `divisions` are added on demand, by header name, the first time an upload needs them.
 
-Repeat this step once per rep. You can identify each row in `Devices` by its `reporterId`; nothing in the sheet reveals a token.
+**`Devices` after this step** — one row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`, `divisions`. Nothing in it reveals a token. You can identify each row by its `reporterId`.
 
-**If a rep loses their phone**, run **`reissueRepToken('rep-…')`** for that same rep instead: it mints a fresh token that keeps their `reporterId`, so their rows, their tab and a **restore** (Step 12) stay theirs, and the old token stops working. `addRep('Name')` would make a **new** rep that sees none of the old rows.
+Repeat this step once per rep. **If a rep loses their phone**, run **`reissueRepToken('rep-…')`** for that same rep instead: it mints a fresh token that keeps their `reporterId`, so their rows, their tabs and a **restore** (Step 13) stay theirs, and the old token stops working. `addRep('Name')` would make a **new** rep that sees none of the old rows.
 
-## Step 7 — Share the token and the sheet with that rep
-
-Give the rep **exactly this**, and nothing else is needed to report:
-
-1. The **Report URL** — the `/exec` URL from Step 4 (the same one for the whole league).
-2. **Their own token** — from Step 6. Their whole identity to the report is this token.
-3. **Optionally** their player number, name and division, to type in (Step 9).
-
-**Send the token privately** — in person, by text or email to that one rep. Never post it in a group chat, and never reuse one token for several reps: a shared token merges everybody's uploads into one pile, and it cannot be untangled afterwards.
-
-**Sharing the spreadsheet itself is a separate, deliberate choice.** The rep does **not** need access to the file to report — only the URL and their token. Share it when the rep needs to read **their own tab**: **Share → add their Google account → Viewer → Send**.
-
-> **Be deliberate about this one.** Google Sheets permissions are per **file**, not per tab. A rep you give Viewer access can open *every* tab — the league **Report** with its costs, and every other rep's tab. Keeping money off the per-rep tabs limits accidental disclosure; it does not stop a determined rep from opening the Report. If spend must stay private, keep this sheet to yourself and track it there, or keep the Report in a second spreadsheet that imports from this one. The honest version: share the file only when you are comfortable with the reps seeing all of it.
-
-## Step 8 — Put the app on the rep's phone
+## Step 8 — Put the app on that rep's phone
 
 - **Android:** send the rep the league's **`patch-tracker-v<version>.apk`** (attached to the GitHub release), or install it yourself. The phone must allow installing from that source (Settings → Apps → Special access → Install unknown apps). Open it once so it appears on the home screen.
 - **iPhone/iPad:** the league builds an **unsigned `.ipa`**; it has to be installed from a computer with a sideloading tool signed into that rep's Apple ID. It is **not** from the App Store, and the sideload expires after a while and must be repeated — worth warning the rep about before the season, not on the first league night.
 
 No Google account is needed on the phone, and no sign-in inside the app: the token is what identifies a rep.
 
-## Step 9 — Set up the rep's League Reporting settings
+**What the rep sees in the app** (worth walking through once):
+
+- **Five tabs along the bottom** — **Patches**, **Players**, **Teams**, **Patch Types** and **Sessions**. Each screen has a **?** button in the top bar that opens that screen's help, and an **ⓘ** button with the app's name, version and a one-line description.
+- **Patch Types** comes pre-loaded with the real APA patch catalog (33 patches), shown as pictures of the physical patches; a patch with no picture yet shows a coloured icon with its badge, and a photo the rep captures replaces either. The standard patches keep their names — renaming one would make the original name come back as a duplicate on the next launch — while a custom patch the rep adds is theirs to name and photograph with the phone's camera.
+- **No prices anywhere.** The app never asks for a price and never shows money; the league's `Prices` tab on the sheet is the only place a patch is priced. A phone that has never been set up to sync still tracks patches, but contributes no spend.
+
+## Step 9 — Set up League Reporting on the rep's phone
 
 On the rep's phone:
 
@@ -232,26 +267,40 @@ Fill in:
 | Field | What it is | Rules |
 | --- | --- | --- |
 | **Report URL** | The deployment's `/exec` URL | Same for the whole league |
-| **This device's token** | That rep's token from Step 6 | One per phone — never shared |
+| **This device's token** | That rep's token from Step 7 | One per phone — never shared |
 | **Your player number** | Their 5-digit roster number | Exactly 5 digits, or blank |
 | **Your name on the report** | The human's name | 40 characters or fewer (or blank) |
 | **Your divisions** | The divisions they report for | Up to 10 codes, separated by commas; each exactly 3 digits (or blank) |
 
-All three identity fields are optional; blank keeps the old behaviour exactly. The number and division fields accept **only digits** (and the commas between codes) as they are typed, so most typos cannot be entered at all.
+All three identity fields are optional; blank keeps the old behaviour exactly. The number and division fields accept **only digits** (and the commas between codes) as they are typed, so most typos cannot be entered at all. One rep who covers several divisions — five, in the owner's case — reports all of them with the one token they already have.
 
-Why bother: the token decides whose rows an upload is, and it always wins. The name, number and division are how the **sheet labels that rep's own tab** (like `Dana (#12345) · 012`) and how an award logged without a division lands in the right place. The player number is the tie-breaker that keeps two reps with the same name apart.
+Why bother: the token decides whose rows an upload is, and it always wins. The name, number and divisions are how the **sheet labels that rep's own tabs** (like `Dana (#12345) · 012`) and how an award logged without a division lands in the right place. The player number is the tie-breaker that keeps two reps with the same name apart.
 
-**What the guardrails look like on the phone:** a session's screen shows a line like **`Reporting as Dana (#12345) · 012, 034`** before anything is sent. If the name is over 40 characters, the number is not 5 digits, a division is not 3 digits, or more than 10 are listed, the screen prints a **red reason** naming the bad field and **disables Sync now** — because the league report rejects the **entire upload** over any of them, and it is better to say so where the rep can fix it than to let a typo quietly cost the session's upload. Correct the field in date and the red reason disappears and Sync comes back.
+**The division rule:** a declared division fills an award that was logged without one **only when exactly one** is declared. A rep who declares several does not have their awards guessed into one of them — an award logged with no division stays division-less (on the `… · no division` tab), and exporting warns first, naming those awards, so a division can still be added before the session is locked. The warning never stops the export — **Export anyway** proceeds.
+
+**What the guardrails look like on the phone:** a session's screen shows a line like **`Reporting as Dana (#12345) · 012, 034`** before anything is sent. If the name is over 40 characters, the number is not 5 digits, a division is not 3 digits, or more than 10 are listed, the screen prints a **red reason** naming the bad field and **disables Sync now** — because the league report rejects the **entire upload** over any of them, and it is better to say so where the rep can fix it than to let a typo quietly cost the session's upload. Correct the field and the red reason disappears and Sync comes back.
 
 Also set the phone up to keep the data local until the rep actually syncs: with the URL and token blank, everything stays on the device and nothing is ever uploaded.
 
----
+## Step 10 — Hand that rep exactly what they need
 
-## Step 10 — The rep's first night of play
+Give the rep **exactly this**, and nothing else is needed to report:
+
+1. The **Report URL** — the `/exec` URL from Step 4 (the same one for the whole league).
+2. **Their own token** — from Step 7. Their whole identity to the report is this token.
+3. **Optionally** their player number, name and divisions, to type in (Step 9).
+
+**Send the token privately** — in person, by text or email to that one rep. Never post it in a group chat, and never reuse one token for several reps: a shared token merges everybody's uploads into one pile, and it cannot be untangled afterwards.
+
+**Sharing the spreadsheet itself is a separate, deliberate choice.** The rep does **not** need access to the file to report — only the URL and their token. Share it when the rep needs to read **their own tab**: **Share → add their Google account → Viewer → Send**.
+
+> **Be deliberate about this one.** Google Sheets permissions are per **file**, not per tab. A rep you give Viewer access can open *every* tab — the league **Report** with its costs, and every other rep's tab. Keeping money off the per-rep tabs limits accidental disclosure; it does not stop a determined rep from opening the Report. If spend must stay private, keep this sheet to yourself and track it there, or keep the Report in a second spreadsheet that imports from this one. The honest version: share the file only when you are comfortable with the reps seeing all of it.
+
+## Step 11 — That rep's first night of play
 
 This is what you show the rep once; everything after is habit.
 
-1. **Make sure the roster is in.** **Players** and **Teams** each have an upload icon for CSV import — players first, teams second (teams reference player numbers). For a whole league this is far faster than typing. The App's own Help (the **?** button) has the columns.
+1. **Make sure the roster is in.** **Players** and **Teams** each have an upload icon for CSV import — players first, teams second (teams reference player numbers). For a whole league this is far faster than typing. The app's own **?** Help button on those screens has the columns.
 2. **Start the session.** **Sessions** tab → **+** → name it (e.g. `Fall 2026`) → **Start**. The new session becomes the **current** session, and new awards default to it.
 3. **Log awards as they happen.** **Patches** tab → **+**: pick the player (type a couple of characters of the name or number and pick from the suggestions), the division, the date earned, and one or more patches — each patch its own **Awarded at the time**, **Still owed**, or **Opted for Mini Mania raffle** (instead of the patch). Mini Mania is an add-on: an awarded patch can also be ticked **Also entered Mini Mania raffle**, and every raffle entry takes a **Raffle $1 collected** tick before the entry can be saved. A player earning three patches in a night is one entry with three patches, not three entries. **+ Add Another Patch** adds more to the same player's entry.
    - **A repeat costs the player $1.** The first award of a patch type in a session and division is free; if the player earns that same patch again in that session and division, the repeat's $1 must be collected first. Tick **$1 collected** on that patch in the form (or tap **Collect $1** on the Patches list) before marking it **Awarded at the time** or **Fulfilled** — until then both are blocked with a red reason and the repeat saves as Owed, ready to settle later. A repeat the player takes the raffle instead of pays nothing; entering the raffle as well as taking the patch does not waive the repeat's $1. The mark is stored in the sheet's `Lines` `feePaid` column, so a restore brings back which repeats were paid.
@@ -262,59 +311,68 @@ This is what you show the rep once; everything after is habit.
    - Exporting also **prepares the upload**, so you can export now and sync later; the waiting upload survives closing the app.
 6. **Send it whenever you like — the night does not have to be over.** Any session's screen has **Sync now**, finalized or not. Tapping it during the night sends the patches logged so far, so the league operator's Report is current; every later tap replaces those rows with the newer count, and the export's final upload replaces them with the complete session. Syncing never finishes or locks a session — only exporting does.
    - **Only what changed goes up.** Sync now sends a session only when something changed since its last successful sync — a new award, an edit to one, a repeat's $1 marked, or an award deleted. With nothing changed the button says **Nothing to sync** and sends nothing. Only a successful upload counts as synced, so a failed tap leaves it ready to retry.
-   - The screen tells you how many patch lines went up, and names any patch the league has not priced yet — that is **your** to-do list on the sheet, not a problem on the phone.
+   - The screen tells the rep how many patch lines went up, and names any patch the league has not priced yet — that is **your** to-do list on the sheet, not a problem on the phone.
    - **Safe to retry:** syncing the same session again replaces its rows instead of adding a second copy. If it fails, the reason is shown (no connection, wrong URL, or the report refusing it) and the upload stays waiting; nothing is lost. Nothing is ever uploaded on its own: it is always a tap.
-7. **What actually goes up:** player numbers, divisions, dates earned, patch names, each patch's status (awarded / owed / raffle instead of the patch), whether the patch also entered the raffle, each repeat patch's $1 mark (collected or not), and the rep's own name and division. **Never:** player names, phone numbers, emails, photos, or prices.
+7. **What actually goes up:** player numbers, divisions, dates earned, patch names, each patch's status (awarded / owed / raffle instead of the patch), whether the patch also entered the raffle, each repeat patch's $1 mark (collected or not), and the rep's own name and divisions. **Never:** player names, phone numbers, emails, photos, or prices.
 
-## Step 11 — What you do on the sheet
+One more piece of the loop, if the phone is ever replaced: **Restore from the league report** in Settings (Android) or under League Reporting (iPhone/iPad) pulls back every session that phone last sent. See Step 13.
 
-The sheet is the league report, the price book and the audit trail. Four habits:
+---
 
-**1. Price the patches (once per season, then when prices change).** `Prices` tab: one row per patch — `patchName`, `unitCostCents` (integer cents: 500 means $5.00), `effectiveFrom`. Each line is priced by the latest row with an effective date on or before that line's **date earned**; a blank effective date means "since forever", so a dated price supersedes it. A patch with no price is **not** silently costed at zero — it shows in the **Unpriced** column and in the rep's upload message until you price it. When a price changes mid-session the Report shows `varies` in that row's unit cost, while the cost total stays exact.
+# Part C — Run the season from the sheet
 
-**2. Refresh after editing prices or voids.** **Patch Tracker → Refresh reports** (the menu on the spreadsheet). That one menu item rewrites the **Report**, the **Duplicates** tab and **every per-rep tab**. Edit a price and nothing seems to happen until you do this.
+## Step 12 — What you do on the sheet
 
-**3. Read the Report.** `Report` tab, rewritten on every upload and every refresh — **don't hand-edit it**. It totals the patches actually **issued**: awarded at the time, or a still-owed patch since marked fulfilled. It deliberately **excludes**: raffle-instead-of-the-patch lines (no patch taken, no cost — a patch that was handed over *and* entered the raffle is counted), still-owed lines (a liability, not spend), lines voided in `Voids`, and unpriced lines (counted in **Unpriced** instead). There is a per-session **By session** block below the detail.
+The sheet is the league report, the price book and the audit trail. Five habits:
 
-**Voids and division fixes are for the final upload.** Each line's `rowKey` is built from its position in that session's upload, and a re-sync renumbers the lines, so a `rowKey` you copied while the session was still unfinished can point at a different line — or at nothing — after the rep's next tap. Sync during the night is for the running count; add `Voids` and `DivisionFixes` rows after that session's **final** upload.
+**1. Price the patches.** `Prices` tab, exactly as in Step 6 — once per season, then whenever a price changes.
+
+**2. Refresh after editing prices, voids or fixes.** **Patch Tracker → Refresh reports** (the menu on the spreadsheet). That one menu item rewrites the **Report**, the **Duplicates** tab and **every per-rep tab**. Edit a price or a correction and nothing seems to happen until you do this.
+
+**3. Read the Report.** `Report` tab, rewritten on every upload and every refresh — **don't hand-edit it**. It totals the patches actually **issued**: awarded at the time, or a still-owed patch since marked fulfilled. It deliberately **excludes**: raffle-instead-of-the-patch lines (no patch taken, no cost — a patch that was handed over *and* entered the raffle is counted), still-owed lines (a liability, not spend), lines voided in `Voids`, and unpriced lines (counted in **Unpriced** instead). There is a per-session **By session** block below the detail. Its header line also tells you how many duplicate groups are waiting, and how many division fixes were ignored because the code was not 3 digits.
 
 **4. Watch the Duplicates tab.** After each refresh it lists every line that shares a session, player number, patch type, division and date with a line from a **different** rep — a likely double entry. To resolve one: keep the line you trust, copy the **other** line's `rowKey` into `Voids` (with a date, your name, and a note), then refresh. The pair disappears from `Duplicates` and the voided line drops out of the cost total. Nothing is merged automatically — two genuine breaks by one player in one session look exactly like a double entry, so it stays your decision. Raffle lines, already-voided lines and repeats **within one rep** are deliberately not flagged.
 
-Per-rep tabs: `Dana (#12345) · 012` — one tab per rep and division, created on that rep's first upload, and removed on refresh if they have nothing left to show. **Counts only — no cost**, so a tab can be handed around. Same display name for two reps is split by reporter id rather than sharing a tab.
+**5. Correct a division with `DivisionFixes`.** When a line has no division (or the wrong one), filter `Lines` to it, copy its `rowKey` into `DivisionFixes` with the 3-digit code, a date, your name and a note, then refresh. The fix is applied **as each line is written**, not only at report time, so the `Lines` tab, that rep's tab and the Report all read the same division — and it survives that rep's next re-upload. An override that is not 3 digits is **ignored and counted** in the Report's header line; it never rejects a phone's upload or a refresh. To undo one, delete its row and refresh.
 
-Other tabs you will rarely touch: `SessionMap` (`rawName` → `canonicalName`, so `summer` and `Summer '26` land on one league session), `Devices` (one row per rep: `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`), `Voids` (`rowKey`, `voidedAt`, `voidedBy`, `note` — survives re-uploads, which is why voids live here and not as a column).
+**`rowKey`s belong to the final upload.** Each line's `rowKey` is built from its position in that session's upload, and a re-sync renumbers the lines, so a `rowKey` you copied while the session was still unfinished can point at a different line — or at nothing — after the rep's next tap. Sync during the night is for the running count; add `Voids` and `DivisionFixes` rows after that session's **final** upload.
 
-## Step 12 — Removing, replacing or losing a rep
+**Per-rep tabs:** `Dana (#12345) · 012` — one tab per rep and division, created on that rep's first upload, and removed on refresh if they have nothing left to show. **Counts only — no cost**, so a tab can be handed around. Two reps with the same display name are split by reporter id rather than sharing a tab.
+
+**The other tabs:** `SessionMap` (`rawName` → `canonicalName`, so `summer` and `Summer '26` land on one league session), `Devices` (one row per rep — `tokenHash`, `reporterId`, `reporterName`, `createdAt`, `lastUploadAt`, `revoked`, `playerNumber`, `divisions`), `Voids` (`rowKey`, `voidedAt`, `voidedBy`, `note` — survives re-uploads, which is why voids live here and not as a column), and `DivisionFixes` (`rowKey`, `division`, `fixedAt`, `fixedBy`, `note` — same reason).
+
+## Step 13 — Removing, replacing or losing a rep
 
 - **Rep leaves the league:** run `revokeRep('rep-1a2b3c4d')` from the script editor (that is their `reporterId` from `Devices`). Their existing rows stay in `Sessions` and `Lines`; future uploads from that token get `{"ok":false,"error":"unknown_token"}` and write nothing.
-- **Lost or leaked token:** mint a fresh one (Step 6) and give it to the rep. The old one keeps working until you revoke it, so revoke it in the same sitting — `revokeRep('rep-…')`.
+- **Lost or leaked token:** mint a fresh one (Step 7) and give it to the rep. The old one keeps working until you revoke it, so revoke it in the same sitting — `revokeRep('rep-…')`.
 - **Rep lost their phone (or replaced it):** run **`reissueRepToken('rep-…')`** for that same rep and give them the new token. Their rows, their tab and a restore stay theirs; the old token stops working at once. Then on the new phone, **Restore from the league report** (Android Settings → League Reporting; iPhone/iPad the gear on the Sessions tab) brings back every session that phone last uploaded, with its awards and patch lines — only what was **last synced**, so patches logged after that tap are gone with the phone, and player names, photos and prices (never uploaded) are the rep's to redo. It also brings back which repeat patches were paid (the sheet's `feePaid` column), so an awarded repeat is still awarded after a restore and an unpaid one can still be settled — a report written before this was added counts every repeat as paid. It only **adds**: a session already on the phone is left alone, running it twice adds nothing, and a session the rep deleted comes back (the delete was local; your Report still counts it). It fills their name, number and divisions only into the fields they have not typed on the new phone.
 - **Rep changed phone voluntarily:** the same `reissueRepToken` plus a restore, if they want the old history back on the new phone; revoke the old token either way.
-- **Two reps were given one token:** their uploads are already mixed under one `reporterId` and cannot be separated after the fact. Mint a separate token for each (Step 6), and from then on they are separate. This is the reason for the one-token-per-rep rule.
+- **Two reps were given one token:** their uploads are already mixed under one `reporterId` and cannot be separated after the fact. Mint a separate token for each (Step 7), and from then on they are separate. This is the reason for the one-token-per-rep rule.
 
-## Step 13 — Troubleshooting
+## Step 14 — Troubleshooting
 
 | Symptom | What it means | What to do |
 | --- | --- | --- |
 | Test page blank or "not found" | The deployment URL changed (a **new** deployment gets a new URL) | Re-copy it from **Deploy → Manage deployments**, and update every phone |
 | A `Code.gs` change had no effect | Editing the script doesn't update the live web app | **Deploy → Manage deployments → Edit → Version: New version → Deploy** (same URL) |
 | Phone says `unknown_token` | Wrong, missing or revoked token | Re-send the rep their token; if it was revoked, mint a new one |
-| Phone says `invalid_reporter_name` / `invalid_player_number` / `invalid_division` | The identity block on the phone is wrong — the whole upload is rejected | Fix that field in **League Reporting**; the session screen shows it in red and blocks Sync until it is fixed |
-| Phone says `payload_too_large` or `busy` | The upload is over 200 KB or two uploads collided | `busy` is safe to retry — tap **Sync now** again. `payload_too_large` should be impossible from the app; tell me if you see it |
+| Phone says `invalid_reporter_name` / `invalid_player_number` / `invalid_division` / `too_many_divisions` | The identity block on the phone is wrong — the whole upload is rejected | Fix that field in **League Reporting**; the session screen shows it in red and blocks Sync until it is fixed |
+| Phone says `payload_too_large` or `busy` | The upload is over 200 KB, or two uploads collided | `busy` is safe to retry — tap **Sync now** again. `payload_too_large` should be impossible from the app; tell me if you see it |
+| Phone says the report is older than this app | The deployment predates the pull/`action` field | **Deploy → Manage deployments → Edit → Version: New version → Deploy**, then pull again |
 | Report has blanks and a high `Unpriced` count | Those patches have no price | Fill in `Prices`, then **Patch Tracker → Refresh reports** |
 | Report numbers are stale | It only recomputes on upload or refresh | **Patch Tracker → Refresh reports** |
-| Phone says the report is older than this app | The deployment predates the pull/`action` field | **Deploy → Manage deployments → Edit → Version: New version → Deploy**, then pull again |
+| A division fix seems ignored | Its code is not 3 digits | Use the 3-digit code; the Report header counts the ignored fixes |
 | Restore says "nothing to restore" | The token is a **new** rep's (from `addRep`), so it has no rows, or that rep has never uploaded | Run `reissueRepToken('rep-…')` for that same rep and restore with the new token |
 | A rep's tab is missing | It is created on that rep's first upload, and removed on refresh when it has nothing left to show | Check their upload succeeded (`Devices.lastUploadAt`); if it did and the tab is gone, every line in it is voided or raffled |
 | Reps can see each other's tabs | You shared the whole spreadsheet — permissions are per file | Un-share the file; send them only their token and URL. Move the Report to a second spreadsheet if spend must stay private |
 | Re-ran `initSheet` and the sheet looks mixed up | It rewrites headers | Reset the sheet layout rather than mixing old and new; nothing was deleted |
 
-## Step 14 — Season checklist
+## Step 15 — Season checklist
 
 **Before the season**
-- [ ] Sheet created, `Code.gs` + manifest pasted, `initSheet` run, tabs verified.
+- [ ] Sheet created, `Code.gs` + manifest pasted, `initSheet` run, all nine tabs verified (including `DivisionFixes`).
 - [ ] Web app deployed as **Me** / **Anyone**, `/exec` URL copied and test upload passed twice (same result, no duplicates).
-- [ ] `Prices` filled in for every patch the league hands out.
+- [ ] `Prices` filled in for every patch the league hands out, `SessionMap` filled in if names vary.
 - [ ] Roster and teams imported (or ready to import).
 - [ ] One token per rep minted, each sent privately; app installed and League Reporting set on every phone.
 - [ ] Decide, deliberately, whether reps get access to the spreadsheet file — knowing it shows them every tab.
@@ -329,13 +387,14 @@ Other tabs you will rarely touch: `SessionMap` (`rawName` → `canonicalName`, s
 **After each night, or when something looks off**
 - [ ] Price anything new, then **Patch Tracker → Refresh reports**.
 - [ ] Look at `Duplicates`; void any real double entry by `rowKey`, then refresh again.
+- [ ] Fix any division-less or wrong-division line in `DivisionFixes`, then refresh.
 - [ ] Confirm the **Report** totals match what you expect to spend.
 
 **End of season**
 - [ ] Last session exported and synced, last report refreshed and (if needed) saved or printed.
 - [ ] Reps who have left revoked (`revokeRep`).
-- [ ] Keep the spreadsheet as the league's record; it holds the prices, voids and every rep's rows.
+- [ ] Keep the spreadsheet as the league's record; it holds the prices, voids, fixes and every rep's rows.
 
 ---
 
-Two things worth keeping in mind above all: **one token per rep** (it is the only thing that decides whose rows an upload is), and **the sheet is shared per file, not per tab** (a rep given access can read every tab, including the Report with its costs). Everything else in this guide follows from those two.
+Two things worth keeping in mind above all: **one token per rep** (it is the only thing that decides whose rows an upload is), and **the sheet is shared per file, not per tab** (a rep given access can read every tab, including the Report with its costs). Everything else in this guide follows from those two. Money lives on the sheet only — the phone tracks the patches and never a price.
