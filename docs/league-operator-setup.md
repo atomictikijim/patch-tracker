@@ -253,6 +253,7 @@ No Google account is needed on the phone, and no sign-in inside the app: the tok
 
 - **Five tabs along the bottom** — **Patches**, **Players**, **Teams**, **Patch Types** and **Sessions**. Each screen has a **?** button in the top bar that opens that screen's help, and an **ⓘ** button with the app's name, version and a one-line description.
 - **Patch Types** comes pre-loaded with the real APA patch catalog (33 patches), shown as pictures of the physical patches; a patch with no picture yet shows a coloured icon with its badge, and a photo the rep captures replaces either. The standard patches keep their names — renaming one would make the original name come back as a duplicate on the next launch — while a custom patch the rep adds is theirs to name and photograph with the phone's camera.
+- **Adding and editing patch types.** The **+** opens **Add Patch Type** (a name, plus a photo the rep can take there); the pencil on a row (Android labels it **Rename**, iPhone/iPad **Edit patch type**) opens **Edit Patch Type**, where a standard patch's name is fixed and only its photo can change. **Only Android deletes one:** the row's red **trash** asks **"Delete patch type?"**, warning that it also deletes every patch record using that patch — **iPhone/iPad has no delete for a patch type at all**. Deleting a *standard* patch only lasts until the next launch, when the catalog refills itself (picture and icon come back); its deleted award records do not. A custom patch's deletion is permanent.
 - **No prices anywhere.** The app never asks for a price and never shows money; the league's `Prices` tab on the sheet is the only place a patch is priced. A phone that has never been set up to sync still tracks patches, but contributes no spend.
 
 ## Step 9 — Set up League Reporting on the rep's phone
@@ -261,6 +262,8 @@ On the rep's phone:
 
 - **Android:** **Patches** tab → **gear icon** (Settings) → **League Reporting** section.
 - **iPhone/iPad:** **Sessions** tab → **gear icon** at the top → the **League Reporting** sheet.
+
+Android's Settings dialog also has a **Patch Award Photos** switch above **League Reporting** — *Store new award photos on SD card*, greyed out when no SD card is detected. It only moves photos taken or edited **after** you flip it; existing award photos stay where they are. iPhone/iPad has no such switch.
 
 Fill in:
 
@@ -300,7 +303,8 @@ Give the rep **exactly this**, and nothing else is needed to report:
 
 This is what you show the rep once; everything after is habit.
 
-1. **Make sure the roster is in.** **Players** and **Teams** each have an upload icon for CSV import — players first, teams second (teams reference player numbers). For a whole league this is far faster than typing. The app's own **?** Help button on those screens has the columns.
+1. **Make sure the roster is in.** **Players** and **Teams** each have an upload icon for CSV import — players first, teams second (teams reference player numbers). For a whole league this is far faster than typing. The app's own **?** Help button on those screens has the columns. After the file is picked, a dialog reports what it did — **Added N players** / **Added N teams** — and lists any rows it **Skipped** (with the reason) and any **Warnings**, so a bad row can be fixed and the file imported again; a team already in that division is skipped rather than duplicated.
+   - **Or add them one at a time.** **+** on Players needs a name and a unique 5-digit number (phone and email optional); **+** on Teams needs a name, a 3-digit division and up to **8 players**, slot 1 being the captain. A player can be on only one team in a division, so the slot pickers hide the ones already rostered there.
 2. **Start the session.** **Sessions** tab → **+** → name it (e.g. `Fall 2026`) → **Start**. The new session becomes the **current** session, and new awards default to it.
 3. **Log awards as they happen.** **Patches** tab → **+**: pick the player (type a couple of characters of the name or number and pick from the suggestions), the division, the date earned, and one or more patches — each patch its own **Awarded at the time**, **Still owed**, or **Opted for Mini Mania raffle** (instead of the patch). Mini Mania is an add-on: an awarded patch can also be ticked **Also entered Mini Mania raffle**, and every raffle entry takes a **Raffle $1 collected** tick before the entry can be saved. A player earning three patches in a night is one entry with three patches, not three entries. **+ Add Another Patch** adds more to the same player's entry.
    - **A repeat costs the player $1.** The first award of a patch type in a session and division is free; if the player earns that same patch again in that session and division, the repeat's $1 must be collected first. Tick **$1 collected** on that patch in the form (or tap **Collect $1** on the Patches list) before marking it **Awarded at the time** or **Fulfilled** — until then both are blocked with a red reason and the repeat saves as Owed, ready to settle later. A repeat the player takes the raffle instead of pays nothing; entering the raffle as well as taking the patch does not waive the repeat's $1. The mark is stored in the sheet's `Lines` `feePaid` column, so a restore brings back which repeats were paid.
@@ -314,6 +318,12 @@ This is what you show the rep once; everything after is habit.
    - The screen tells the rep how many patch lines went up, and names any patch the league has not priced yet — that is **your** to-do list on the sheet, not a problem on the phone.
    - **Safe to retry:** syncing the same session again replaces its rows instead of adding a second copy. If it fails, the reason is shown (no connection, wrong URL, or the report refusing it) and the upload stays waiting; nothing is lost. Nothing is ever uploaded on its own: it is always a tap.
 7. **What actually goes up:** player numbers, divisions, dates earned, patch names, each patch's status (awarded / owed / raffle instead of the patch), whether the patch also entered the raffle, each repeat patch's $1 mark (collected or not), and the rep's own name and divisions. **Never:** player names, phone numbers, emails, photos, or prices.
+
+**Fixing or deleting an award.** Tap an award row in **Patches** to reopen **Edit Patch Award** with everything filled in; **Save** corrects it, and **+ Add Another Patch** still adds a patch to the same entry. The trash (on the row, or on the form) asks **"Delete patch award?"** — *"This removes every patch in this award entry. This cannot be undone."* An edit or a delete counts as a change, so the next **Sync now** replaces that session's rows on the sheet without it. **Exporting locks the award**: once its session is exported it can no longer be saved or deleted, and the form stays only for reference — corrections then mean a `Voids` row on the sheet (Step 13).
+
+**Posting the night's awards.** This is a social post, not a report: on **Patches**, tap the **checklist** icon (**Select awards to share**) — a long-press also starts selecting — tick the entries, then the share icon (**Share selected awards**; on iPhone/iPad it is the **arrow-out-of-a-box** icon beside **Cancel**). **Edit Share Text** opens — a dialog on Android, a full-screen sheet with **Cancel** / **Share** on iPhone/iPad — with a ready-made summary: **Patch awards! 🎉**, then one line per entry as *player (team) — patches, with a ×N, repeat or raffle mark*. Edit it, then **Share** opens the phone's own share sheet, with the summary copied to the clipboard (a **Summary copied** note says so, and Android adds *paste it as your Facebook caption*) and any award photos attached as images.
+
+**On iPhone/iPad only, the summary is withheld from Facebook:** Facebook's own share extension crashes when it is handed text and images together, so picking Facebook shares the photos alone and you paste the copied summary as the caption. Every other target gets both, as it does on Android. It sends nothing to the league report and changes no data.
 
 One more piece of the loop, if the phone is ever replaced: **Restore from the league report** in Settings (Android) or under League Reporting (iPhone/iPad) pulls back every session that phone last sent. See Step 14.
 
@@ -378,6 +388,12 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 - **Rep changed phone voluntarily:** the same `reissueRepToken` plus a restore, if they want the old history back on the new phone; revoke the old token either way.
 - **Two reps were given one token:** their uploads are already mixed under one `reporterId` and cannot be separated after the fact. Mint a separate token for each (Step 7), and from then on they are separate. This is the reason for the one-token-per-rep rule.
 
+**Deleting on the phone is not how a rep is removed — and it is not harmless.** The three deletes are local and one-way:
+
+- **Delete a player** (on the player's screen) asks **"Delete player?"** and **also deletes every patch record for that player**. It deletes nothing from the sheet — `Sessions` and `Lines` keep whatever that rep uploaded — and only **Restore from the league report** brings awards back. Remove a rep by revoking their token, not by deleting them from the roster.
+- **Delete a team** (on its screen) asks **"Delete team?"** — *"This cannot be undone."* — and touches no player or award, only the roster entry.
+- **Delete a patch type** — **Android only**; iPhone/iPad can add and edit one but not delete it. The row's red **trash** asks **"Delete patch type?"** and also deletes **every patch record using that patch**. A *standard* one is back at the next launch, when the catalog refills itself (its picture and icon included); its deleted award records are not. A custom patch's deletion is permanent.
+
 ## Step 15 — Troubleshooting
 
 | Symptom | What it means | What to do |
@@ -395,6 +411,8 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 | A rep's tab is missing | It is created on that rep's first upload, and removed on refresh when it has nothing left to show | Check their upload succeeded (`Devices.lastUploadAt`); if it did and the tab is gone, every line in it is voided or raffled |
 | Reps can see each other's tabs | You shared the whole spreadsheet — permissions are per file | Un-share the file; send them only their token and URL. Move the Report to a second spreadsheet if spend must stay private |
 | Re-ran `initSheet` and the sheet looks mixed up | It rewrites headers | Reset the sheet layout rather than mixing old and new; nothing was deleted |
+| A patch award can't be edited or deleted | Its session was exported, and exporting locks its awards | Void the line with a `Voids` row on the sheet (Step 13); the phone's copy stays for reference |
+| A standard patch type I deleted is back | The catalog refills itself on every launch | Deleting a built-in is only temporary — its award records are not restored; a custom patch type's deletion is permanent |
 
 ## Step 16 — Season checklist
 
@@ -402,7 +420,7 @@ The sheet is the league report, the price book and the audit trail. Five habits:
 - [ ] Sheet created, `Code.gs` + manifest pasted, `initSheet` run, all nine tabs verified (including `DivisionFixes`).
 - [ ] Web app deployed as **Me** / **Anyone**, `/exec` URL copied and test upload passed twice (same result, no duplicates).
 - [ ] `Prices` filled in for every patch the league hands out, `SessionMap` filled in if names vary.
-- [ ] Roster and teams imported (or ready to import).
+- [ ] Roster and teams imported (or ready to import) — players first, up to **8 players** per team with slot 1 the captain, one team per division per player.
 - [ ] One token per rep minted, each sent privately; app installed and League Reporting set on every phone.
 - [ ] Decide, deliberately, whether reps get access to the spreadsheet file — knowing it shows them every tab.
 
