@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.17 · last updated 2026-12-05
+Version 0.1.17 · last updated 2026-12-06
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
@@ -290,12 +290,15 @@ The Sessions tab lets you:
 - **Start a new session** — the new one becomes the current session.
 - **Rename** a session.
 - **Set** a different session as current.
-- **Clear Patches for This Session** — bulk-remove all of that session's awards
-  once it's finished.
+- **Clear Patches for This Session** — bulk-remove all of that session's awards,
+  **including any patch still owed**, once it's finished. It cannot be undone: only
+  a `.zip` backup brings the awards back, and exporting first is what carries owed
+  patches forward into the current session.
 - **Export** a session to a self-contained backup **`.zip`** (all its data plus
   photos, and no prices) through the phone's file picker.
 - **Review a backup** — reopen a previously exported `.zip` read-only, without
-  touching the live data.
+  touching the live data. **Nothing can be restored or re-sent from a review** — it
+  is only a viewer.
 - **Sync now** — send a finalized session's patch lines to the league's online
   report, if the owner has set one up (see below).
 

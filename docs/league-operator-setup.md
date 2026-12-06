@@ -332,13 +332,17 @@ Two actions on the Sessions tab finish a session off on the phone side. They do 
 - **Still-owed patches go too.** Clearing deletes the session's award entries as a whole, not just the issued ones, so a patch still owed in that session goes with them. Exporting carries owed patches into the current session; clearing does not.
 - **It works whether or not the session is finalized.** Finalizing locks a session's awards from *editing*, and clearing is deliberately exempt from that lock: it is the sanctioned post-export cleanup. In practice an export already strips the session's awarded lines and carries owed ones forward, so reaching for clearing usually means you skipped the export.
 
-**Review a backup** — Android: the review action on the Sessions tab (your phone's file picker opens); iPhone/iPad: the same on the Sessions screen. Pick a `.zip` you exported earlier and it reopens **read-only**:
+**Review a backup** — it is an **icon in the Sessions screen's top bar** on both platforms, not a button on a session, and neither platform shows it as text on screen:
+
+- **Android:** in the Sessions tab's top bar, the **file-open** icon beside the **?** and **ⓘ** buttons. Its label (long-press or TalkBack) reads **Open backup for review**.
+- **iPhone/iPad:** in the Sessions list's top bar, the **arrow-into-tray** icon (`square.and.arrow.down`) next to **+**. Its accessibility label is also **Open backup for review**.
+
+Tapping it opens your phone's own file picker; pick a `.zip` you exported earlier and it reopens **read-only**:
 
 - **It never touches the live data.** Opening a backup writes nothing to the database, so it is safe at any time — mid-season, while rep phones are syncing, or on a phone that has never uploaded. Closing the review puts you back exactly where you were.
 - **It shows the backup as it was written:** its session name, the dates it was created and exported, and each award line with the patch's picture, its status (awarded / owed / raffle instead of the patch) and its repeat mark. A backup with nothing in it says **"This backup has no patch award entries."**
 - **It is a viewer, not an editor.** Nothing can be changed, restored or re-sent from a review — there is no button that puts a backup's rows back into the league data. It is how you check a session's totals, one rep's rows or a disputed line **without** touching the league report.
 - **The backup holds no money.** The `.zip` carries the session's data and photos but no prices, so a review shows the patches a session issued, not what they cost — the sheet's Report is still the only place cost is counted.
-
 
 ## Step 13 — What you do on the sheet
 
