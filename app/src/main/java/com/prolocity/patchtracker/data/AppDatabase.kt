@@ -65,36 +65,14 @@ abstract class AppDatabase : RoomDatabase() {
                 .addCallback(object : RoomDatabase.Callback() {
                     // Runs on every open (not just first creation) so the default catalog is
                     // restored after a destructive migration, using unique-name IGNORE inserts
-                    // so it never duplicates patches the league already has. Built-in renames
-                    // (DefaultPatchTypes.RENAMES) and icon-key fixes (ICON_FIXES) are
-                    // applied first, in place.
+                    // so it never duplicates patches the league already has. Its two halves are
+                    // applyCatalogFixes (in place) and seedCatalog (insert-if-absent), shared
+                    // with the instrumentation tests so they run this code rather than a copy.
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
-                        // Renames of built-in patches run first and synchronously, so the
-                        // insert-if-absent seeding below can never recreate a row under an old
-                        // name. OR IGNORE leaves a device that already holds the new name alone
-                        // instead of failing on the unique-name index.
-                        DefaultPatchTypes.RENAMES.forEach { (from, to) ->
-                            db.execSQL(
-                                "UPDATE OR IGNORE patch_types SET name = ? WHERE name = ?",
-                                arrayOf(to, from)
-                            )
-                        }
-                        // Icon-key fixes follow, in place for the same reason: the new key
-                        // only reaches a fresh install through the seed list, so without
-                        // this an upgraded device would keep the old shared icon.
-                        DefaultPatchTypes.ICON_FIXES.forEach { fix ->
-                            db.execSQL(
-                                "UPDATE patch_types SET iconKey = ? WHERE name = ? AND iconKey = ?",
-                                arrayOf(fix.to, fix.name, fix.from)
-                            )
-                        }
+                        applyCatalogFixes(db)
                         scope.launch(Dispatchers.IO) {
-                            INSTANCE?.patchTypeDao()?.insertAll(
-                                DefaultPatchTypes.SEEDS.map {
-                                    PatchType(name = it.name, iconKey = it.iconKey, badgeText = it.badgeText)
-                                }
-                            )
+                            INSTANCE?.let { seedCatalog(it.patchTypeDao()) }
                         }
                     }
                 })
@@ -107,5 +85,42 @@ abstract class AppDatabase : RoomDatabase() {
                 // instead of silently wiping the database. Every shipped version from 9 to 17
                 // has a real migration, and Room chains them for a device that skipped releases.
                 .build()
+
+        /**
+         * The in-place half of the on-open catalog step: built-in renames first, synchronously, then
+         * the icon-key fixes, both against that store. Renames run first so the insert-if-absent
+         * seeding that follows can never recreate a row under an old name, and `OR IGNORE` leaves a
+         * device that already holds the new name alone instead of failing on the unique-name index.
+         * Shared with `CatalogIconFixTest`, which used to replay this SQL by hand.
+         */
+        internal fun applyCatalogFixes(db: SupportSQLiteDatabase) {
+            DefaultPatchTypes.RENAMES.forEach { (from, to) ->
+                db.execSQL(
+                    "UPDATE OR IGNORE patch_types SET name = ? WHERE name = ?",
+                    arrayOf(to, from)
+                )
+            }
+            // Icon-key fixes follow, in place for the same reason: the new key only reaches a fresh
+            // install through the seed list, so without this an upgraded device keeps the old shared
+            // icon.
+            DefaultPatchTypes.ICON_FIXES.forEach { fix ->
+                db.execSQL(
+                    "UPDATE patch_types SET iconKey = ? WHERE name = ? AND iconKey = ?",
+                    arrayOf(fix.to, fix.name, fix.from)
+                )
+            }
+        }
+
+        /**
+         * The seeding half of the on-open catalog step, exactly as the callback runs it:
+         * insert-if-absent by unique name. Shared with the catalog tests, which used to rebuild this
+         * mapping by hand, so a change here reaches them instead of drifting from them. Suspending
+         * because the DAO's insert is.
+         */
+        internal suspend fun seedCatalog(dao: PatchTypeDao) {
+            dao.insertAll(DefaultPatchTypes.SEEDS.map {
+                PatchType(name = it.name, iconKey = it.iconKey, badgeText = it.badgeText)
+            })
+        }
     }
 }

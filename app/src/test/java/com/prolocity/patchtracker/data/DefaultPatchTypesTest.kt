@@ -2,6 +2,7 @@ package com.prolocity.patchtracker.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,65 @@ class DefaultPatchTypesTest {
         assertEquals("clean_sweep", fix.from)
         assertEquals("clean_sweep_9", fix.to)
         assertEquals(fix.to, DefaultPatchTypes.SEEDS.single { it.name == fix.name }.iconKey)
+    }
+
+    @Test
+    fun theCatalogMatchesTheSharedListBothPlatformsTest() {
+        // shared/default-patches.csv is the one list the Android and iOS unit tests both compare
+        // against, so a seed added, renamed or dropped on one platform alone fails right here. The
+        // iOS-only count could not see a one-platform rename, and nothing pinned Android's names.
+        val catalog = DefaultPatchTypes.SEEDS.associate {
+            it.name to it.iconKey + "|" + (it.badgeText ?: "")
+        }
+        assertEquals("the catalog must be the shared list", sharedCatalog(), catalog)
+    }
+
+    @Test
+    fun everyRenamePointsAtASeededNameAndTheOldNameIsGone() {
+        // The one rename has its own test; these are the rules a second one has to satisfy too, or
+        // the store would be left on a name the catalog never offers.
+        DefaultPatchTypes.RENAMES.forEach { (from, to) ->
+            assertNotEquals("a rename must change the name", from, to)
+            assertTrue(
+                from + " renames to " + to + ", which is not seeded",
+                DefaultPatchTypes.SEEDS.any { it.name == to }
+            )
+            assertFalse(
+                from + " is still seeded, so the rename would come back beside " + to,
+                DefaultPatchTypes.SEEDS.any { it.name == from }
+            )
+        }
+    }
+
+    @Test
+    fun everyIconFixPointsAtItsSeedAndChangesTheKey() {
+        // The same for a second icon fix: the fix only reaches a device already holding the old key,
+        // so its seed has to carry the new one and the two keys cannot match.
+        DefaultPatchTypes.ICON_FIXES.forEach { fix ->
+            assertNotEquals(fix.name + "'s fix must change the key", fix.from, fix.to)
+            assertEquals(
+                fix.name + "'s seed must already carry the fixed key",
+                fix.to,
+                DefaultPatchTypes.SEEDS.single { it.name == fix.name }.iconKey
+            )
+        }
+    }
+
+    /** The shared catalog from `shared/default-patches.csv`, name to "iconKey|badgeText". */
+    private fun sharedCatalog(): Map<String, String> {
+        val text = javaClass.getResourceAsStream("/default-patches.csv")
+            ?.bufferedReader()
+            ?.use { it.readText() }
+            ?: error("default-patches.csv is missing from the unit-test resources")
+        return text.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .drop(1) // the header: name,iconKey,badgeText
+            .associate { line ->
+                val cells = line.split(',')
+                require(cells.size == 3) { "a shared catalog row needs three cells: " + line }
+                cells[0] to cells[1] + "|" + cells[2]
+            }
     }
 
     @Test

@@ -102,16 +102,10 @@ class CatalogIconFixTest {
             assertEquals("the renamed row is 20-0", 1, reopened.countPatchTypesNamed("20-0"))
 
             // Seeding never runs against a buildForTest database (the callback looks the DAO up on
-            // INSTANCE, which buildForTest never sets), so replay its step here through the same
-            // production DAO and seed list. Because the rename already ran, the renamed row absorbs
-            // the seed on the unique name instead of gaining a second row.
-            runBlocking {
-                reopened.patchTypeDao().insertAll(
-                    DefaultPatchTypes.SEEDS.map {
-                        PatchType(name = it.name, iconKey = it.iconKey, badgeText = it.badgeText)
-                    }
-                )
-            }
+            // INSTANCE, which buildForTest never sets), so replay the callback's own seeding call.
+            // Because the rename already ran, the renamed row absorbs the seed on the unique name
+            // instead of gaining a second row.
+            runBlocking { AppDatabase.seedCatalog(reopened.patchTypeDao()) }
             assertEquals("the seed must not add a second 20-0 row", 1, reopened.countPatchTypesNamed("20-0"))
             assertEquals(
                 "and must not bring the old name back",

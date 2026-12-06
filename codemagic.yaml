@@ -82,10 +82,14 @@ workflows:
           - 'gradlew'
           - 'gradlew.bat'
     scripts:
-      # The only place app/src/androidTest actually runs: Migration13To14Test (the 13→14 schema
-      # upgrade) and ExampleInstrumentedTest. Codemagic's Linux machines ship an Android emulator
-      # and a single AVD named "emulator"; macOS machines cannot run one (no nested
-      # virtualization), so this workflow stays on Linux.
+      # The only place the whole app/src/androidTest source set runs on a fresh install: the
+      # migration replays, the sync-marks tests and every catalog test (the 23-seed catalog, the
+      # icon fix, the league row and the reseed no-op). CatalogSeededOnLaunchTest is the one that
+      # needs this emulator rather than the tablet: it skips a store that already holds any patch
+      # type, and AGP uninstalls the app after a connected run, so a local run only checks the
+      # launch when the app is installed and not yet launched once. Codemagic's Linux machines ship
+      # an Android emulator and a single AVD named "emulator"; macOS machines cannot run one (no
+      # nested virtualization), so this workflow stays on Linux.
       - name: Launch emulator
         script: |
           set -e

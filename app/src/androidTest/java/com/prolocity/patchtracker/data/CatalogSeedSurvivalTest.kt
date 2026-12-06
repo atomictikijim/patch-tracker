@@ -57,15 +57,9 @@ class CatalogSeedSurvivalTest {
                 reopened.countPatchTypesNamed(CUSTOM_NAME)
             )
 
-            // The seeding coroutine cannot run here, so replay its step through the same production DAO
-            // and seed list. The custom row must survive and the whole catalog must arrive beside it.
-            runBlocking {
-                reopened.patchTypeDao().insertAll(
-                    DefaultPatchTypes.SEEDS.map {
-                        PatchType(name = it.name, iconKey = it.iconKey, badgeText = it.badgeText)
-                    }
-                )
-            }
+            // The seeding coroutine cannot run here, so replay the callback's own seeding call. The
+            // custom row must survive and the whole catalog must arrive beside it.
+            runBlocking { AppDatabase.seedCatalog(reopened.patchTypeDao()) }
 
             assertEquals(
                 "the seed must not duplicate the league's row",

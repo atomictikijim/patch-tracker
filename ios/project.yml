@@ -55,6 +55,11 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: PatchTrackerTests
+      # The shared catalog both platforms' unit tests compare against, copied into this bundle the
+      # same way the app bundles ../FEATURES.md (see its entry above) rather than a checked-in copy.
+      - path: ../shared/default-patches.csv
+        name: default-patches.csv
+        buildPhase: resources
     dependencies:
       - target: PatchTracker
     settings:
@@ -71,6 +76,10 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: PatchTrackerUITests
+      # Same shared catalog: the UI test reads its names instead of keeping a second hand-typed list.
+      - path: ../shared/default-patches.csv
+        name: default-patches.csv
+        buildPhase: resources
     dependencies:
       - target: PatchTracker
     settings:

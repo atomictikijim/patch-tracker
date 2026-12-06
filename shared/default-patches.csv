@@ -1,0 +1,24 @@
+name,iconKey,badgeText
+Division Rep,division_rep,
+Team Captain,captain,
+Team Co-Captain,cocaptain,
+8-Ball on the Break,on_break_8,
+8-Ball Break and Run,break_run_8,
+8-Ball Mini Slam,mini_slam_8,
+8-Ball Clean Sweep,clean_sweep,
+Rackless,rackless,
+I Beat a 6 (8-Ball),beat_8,6
+I Beat a 7 (8-Ball),beat_8,7
+9-Ball on the Snap,on_break_9,
+9-Ball Break and Run,break_run_9,
+9-Ball Mini Slam,mini_slam_9,
+9-Ball Clean Sweep,clean_sweep_9,
+20-0,shutout_9,20-0
+I Beat a 7 (9-Ball),beat_9,7
+I Beat an 8 (9-Ball),beat_9,8
+I Beat a 9 (9-Ball),beat_9,9
+Grand Slam,grand_slam,
+I Won My First Match,first_win,
+Good Sportsmanship,sportsmanship,
+I Beat the League Operator,beat_operator,
+MVP,mvp,

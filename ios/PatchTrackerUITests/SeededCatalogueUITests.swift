@@ -10,44 +10,33 @@ import XCTest
 /// is the check this test exists for. Seeding only inserts what is absent, so the same assertions hold on
 /// every later launch in the run as well, which is why this can run in any order.
 ///
-/// A UI-test bundle runs in its own process and cannot import the app module, so the expected names are
-/// spelled out here; `DefaultPatchTypesTests.testSeedCountMatchesAndroidCatalog` keeps the count itself in
-/// step with the catalog. The list is sorted by name in the app, and the collection below walks the whole
-/// list, so this does not depend on the order.
+/// A UI-test bundle runs in its own process and cannot import the app module, so the expected names come
+/// from `shared/default-patches.csv` (bundled into this target by XcodeGen, the same file both
+/// platforms' unit tests compare every field against) instead of a second hand-typed list. The walks below
+/// collect labels and scroll, so they do not depend on the order.
 final class SeededCatalogueUITests: XCTestCase {
 
-    /// `DefaultPatchTypes.seeds`, all 23 of them.
-    private let seededNames = [
-        "20-0",
-        "8-Ball Break and Run",
-        "8-Ball Clean Sweep",
-        "8-Ball Mini Slam",
-        "8-Ball on the Break",
-        "9-Ball Break and Run",
-        "9-Ball Clean Sweep",
-        "9-Ball Mini Slam",
-        "9-Ball on the Snap",
-        "Division Rep",
-        "Good Sportsmanship",
-        "Grand Slam",
-        "I Beat a 6 (8-Ball)",
-        "I Beat a 7 (8-Ball)",
-        "I Beat a 7 (9-Ball)",
-        "I Beat a 9 (9-Ball)",
-        "I Beat an 8 (9-Ball)",
-        "I Beat the League Operator",
-        "I Won My First Match",
-        "MVP",
-        "Rackless",
-        "Team Captain",
-        "Team Co-Captain",
-    ]
+    /// The shared catalog's names (`shared/default-patches.csv`, bundled into this target by XcodeGen),
+    /// so a seed added or renamed on either platform fails here instead of living as a second list. Only
+    /// names: the unit tests on both platforms compare every field.
+    private var seededNames: [String] {
+        guard let url = Bundle(for: SeededCatalogueUITests.self)
+            .url(forResource: "default-patches", withExtension: "csv")
+        else {
+            XCTFail("default-patches.csv is missing from the UI-test bundle")
+            return []
+        }
+        let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        return text.components(separatedBy: .newlines).dropFirst()
+            .filter { !$0.isEmpty }
+            .map { $0.components(separatedBy: ",")[0] }
+    }
 
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    func testLaunchSeedsTheWholeCatalogueIntoTheStore() throws {
+    func testLaunchSeedsTheWholeCatalogueIntoTheStoreExactlyOnce() throws {
         let app = XCUIApplication()
         app.launch()
 
@@ -76,6 +65,37 @@ final class SeededCatalogueUITests: XCTestCase {
         XCTAssertTrue(
             missing.isEmpty,
             "The launch must seed the whole catalogue; missing from Patch Types: \(missing).\n\(app.debugDescription)"
+        )
+
+        // Present is not enough: seeding is insert-if-absent by unique name, so a duplicate row is the
+        // failure it exists to prevent. A row is either one combined cell or one plain label (never
+        // both), so a duplicated pair shows two of its own form wherever it is visible — and the
+        // duplicates sort next to each other, which is why one snapshot is enough to see both.
+        var counts: [String: Int] = [:]
+        var swipesWithoutNewRows = 0
+        for _ in 0..<14 {
+            let before = counts.count
+            for name in seededNames {
+                let exact = app.staticTexts.matching(NSPredicate(format: "label == %@", name)).count
+                let combined = app.cells.matching(NSPredicate(format: "label CONTAINS %@", name)).count
+                let visible = max(exact, combined)
+                if visible > 0 {
+                    counts[name] = max(counts[name] ?? 0, visible)
+                }
+            }
+            if counts.count == before {
+                swipesWithoutNewRows += 1
+                if swipesWithoutNewRows >= 3 { break }
+            } else {
+                swipesWithoutNewRows = 0
+            }
+            app.swipeUp()
+        }
+
+        let duplicated = seededNames.filter { (counts[$0] ?? 0) > 1 }
+        XCTAssertTrue(
+            duplicated.isEmpty,
+            "Each seeded patch must be listed once; listed more than once: \(duplicated).\n\(app.debugDescription)"
         )
     }
 }
