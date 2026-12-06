@@ -27,7 +27,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     companion object {
-        private const val DATABASE_NAME = "patch_tracker.db"
+        /**
+         * The app's own database file. Internal rather than private so
+         * `CatalogSeededOnLaunchTest` can count the store a device holds before the app next opens
+         * it, without `getInstance`, which would open and seed it first.
+         */
+        internal const val DATABASE_NAME = "patch_tracker.db"
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
