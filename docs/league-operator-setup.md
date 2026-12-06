@@ -321,9 +321,9 @@ One more piece of the loop, if the phone is ever replaced: **Restore from the le
 
 # Part C — Run the season
 
-## Step 12 — Clear a finished session's patches, or review a backup
+## Step 12 — Finish, rename or delete a session, or review a backup
 
-Two actions on the Sessions tab finish a session off on the phone side. They do different jobs, and both are safe to use after the night's upload.
+The session's own screen handles the rest of a session's life as well — renaming it, making it current and deleting it — and two of its actions finish it off. They do different jobs, and the finish-off pair is safe to use after the night's upload.
 
 **Clear Patches for This Session** — Android: open the session → **Clear Patches for This Session**; iPhone/iPad: the same button on the session's screen. It asks **"Clear this session's patches?"** and then **deletes every patch award entry in that session**, in one step.
 
@@ -331,6 +331,12 @@ Two actions on the Sessions tab finish a session off on the phone side. They do 
 - **It cannot be undone**, and there is no way back except a `.zip` backup — the dialog says exactly that. Export first if you might want that session's patches back (Step 11).
 - **Still-owed patches go too.** Clearing deletes the session's award entries as a whole, not just the issued ones, so a patch still owed in that session goes with them. Exporting carries owed patches into the current session; clearing does not.
 - **It works whether or not the session is finalized.** Finalizing locks a session's awards from *editing*, and clearing is deliberately exempt from that lock: it is the sanctioned post-export cleanup. In practice an export already strips the session's awarded lines and carries owed ones forward, so reaching for clearing usually means you skipped the export.
+
+**Rename, set current, delete** — these live on a session's own screen (open it from the Sessions tab), in its top bar or just under its dates:
+
+- **Rename** — Android: a **pencil** icon in the screen's top bar (label **Rename**); iPhone/iPad: the same pencil in the toolbar (label **Rename session**). It opens **Rename Session** with the current name filled in and **Save** / **Cancel**; a blank name is ignored. **It is gone once the session is exported** — the pencil is hidden then, because the `.zip` records the name it was exported under.
+- **Set as Current** — a **Set as Current** button on the session's screen (in the body on Android; in the list on iPhone/iPad, just above **Export Backup**). It appears **only on a session that is neither current nor exported**, and it has no confirmation: tapping it makes that session current and clears the flag from the one that was. Doing this before an export is also what gives an unfinalized session somewhere to carry its owed patches into (Step 11).
+- **Delete** — the **trash** icon in the screen's top bar. It does not just ask: on the current session you get **"Can't delete the current session"** ("Set a different session as current first, then delete this one."), and on a session that has not been exported you get **"Export this session first"** ("A session must be exported (finalizing it) before it can be deleted."). Only on an exported session that is not current does it ask **"Delete session?"** — "This deletes the session and any remaining patch award entries in it. This cannot be undone." — with **Delete** / **Cancel**. Confirming removes the session and also clears its pending-upload and last-sync records, so it is not offered for upload again, and takes you back to the Sessions list.
 
 **Review a backup** — it is an **icon in the Sessions screen's top bar** on both platforms, not a button on a session, and neither platform shows it as text on screen:
 
