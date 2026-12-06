@@ -71,6 +71,8 @@ workflows:
         GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dorg.gradle.parallel=true -Dorg.gradle.daemon=true"
     # Changeset filtering skips the whole build (no emulator boot, no Gradle run) when nothing
     # Android-related moved; codemagic.yaml is always watched, so edits to this workflow still run.
+    # shared/ is the catalog both platforms' unit tests compare against, so a catalog-only edit
+    # must run this too.
     when:
       changeset:
         includes:
@@ -81,6 +83,7 @@ workflows:
           - 'settings.gradle.kts'
           - 'gradlew'
           - 'gradlew.bat'
+          - 'shared/'
     scripts:
       # The only place the whole app/src/androidTest source set runs on a fresh install: the
       # migration replays, the sync-marks tests and every catalog test (the 23-seed catalog, the
@@ -154,6 +157,9 @@ workflows:
         includes:
           - 'ios/'
           - 'FEATURES.md'
+          # shared/default-patches.csv is the catalog both iOS test targets bundle, so a
+          # catalog-only edit must run this too.
+          - 'shared/'
     environment:
       xcode: latest
       vars:
