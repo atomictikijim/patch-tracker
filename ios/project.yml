@@ -34,8 +34,8 @@ targets:
         # one version number for "the app," bumped on both platforms together and covered by a
         # single git tag (e.g. v1.1), not an iOS-specific tag/version sequence. See NOTES.md
         # 2026-07-22 for why iOS had drifted to 0.1.0 while Android moved on to 1.0.
-        MARKETING_VERSION: "0.1.17"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "0.1.18"
+        CURRENT_PROJECT_VERSION: "11"
         # Universal: 1 = iPhone, 2 = iPad
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES

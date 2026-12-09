@@ -29,8 +29,8 @@ android {
         // targetSdk/compileSdk track Android 14, the OS this app is built for.
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.1.17"
+        versionCode = 11
+        versionName = "0.1.18"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

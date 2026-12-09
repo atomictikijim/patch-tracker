@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.17 · last updated 2026-12-06
+Version 0.1.18 · last updated 2026-12-09
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
