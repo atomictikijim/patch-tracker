@@ -12,6 +12,9 @@ struct TeamListView: View {
     @State private var showingAdd = false
     @State private var showingImporter = false
     @State private var importSummary: ImportSummary?
+    // Set only when the file changes the roster of a team already in the app. Nothing is written
+    // until the alert's Replace button is tapped.
+    @State private var pendingPreview: TeamImportPreview?
 
     private var divisionOptions: [FilterOption<String>] {
         var divs = teams.map { $0.division }
@@ -93,7 +96,29 @@ struct TeamListView: View {
             guard url.startAccessingSecurityScopedResource() else { return }
             defer { url.stopAccessingSecurityScopedResource() }
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
-            importSummary = CsvImporter.importTeams(text, context: context)
+            let store = SwiftDataCsvImportStore(context: context)
+            let preview = CsvImporter.previewTeams(text, store: store)
+            if preview.changes.isEmpty {
+                importSummary = CsvImporter.applyTeams(preview, store: store)
+            } else {
+                pendingPreview = preview
+            }
+        }
+        .alert(
+            "Replace Team Rosters?",
+            isPresented: Binding(get: { pendingPreview != nil }, set: { if !$0 { pendingPreview = nil } }),
+            presenting: pendingPreview
+        ) { preview in
+            Button("Cancel", role: .cancel) { pendingPreview = nil }
+            Button("Replace", role: .destructive) {
+                pendingPreview = nil
+                importSummary = CsvImporter.applyTeams(
+                    preview,
+                    store: SwiftDataCsvImportStore(context: context)
+                )
+            }
+        } message: { preview in
+            Text(replaceRosterMessage(preview))
         }
         .sheet(
             isPresented: Binding(get: { importSummary != nil }, set: { if !$0 { importSummary = nil } })
@@ -103,4 +128,25 @@ struct TeamListView: View {
             }
         }
     }
+}
+
+/// Text for the "replace rosters" alert: one line per existing team whose roster differs, then what
+/// the buttons do. Long lists are cut off because an alert body does not scroll.
+private func replaceRosterMessage(_ preview: TeamImportPreview) -> String {
+    let count = preview.changes.count
+    let head = count == 1
+        ? "1 team in this file is already in the app with a different roster:"
+        : "\(count) teams in this file are already in the app with a different roster:"
+    let shown = preview.changes.prefix(12).map {
+        "• Division \($0.division) · \($0.name): \($0.currentCount) → \($0.memberNumbers.count) players"
+    }
+    var lines = [head] + shown
+    if count > shown.count { lines.append("…and \(count - shown.count) more.") }
+    lines.append("")
+    lines.append("Replace overwrites each roster above with the file's list.")
+    if !preview.newTeams.isEmpty {
+        lines.append("\(preview.newTeams.count) new \(preview.newTeams.count == 1 ? "team" : "teams") will also be added.")
+    }
+    lines.append("Cancel changes nothing.")
+    return lines.joined(separator: "\n")
 }

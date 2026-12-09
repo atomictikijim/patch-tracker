@@ -31,5 +31,8 @@ exist. Rules enforced (matching the in-app Team editor):
 - A player already on another team **in the same division** is skipped (a player can only be on one
   team per division).
 - At most 8 players per team.
-- A team whose name + division already exists is skipped, so re-importing the same file won't create
-  duplicates.
+- A team whose name + division already exists is not duplicated. If its roster in the file matches
+  the app, the row is skipped. If the roster differs, the app lists those teams first and asks
+  before it replaces the existing roster with the file's list; **Cancel** changes nothing.
+- A row whose players are all rejected (for example an empty roster for an existing team) leaves
+  that team's roster unchanged.

@@ -5,6 +5,11 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.util.UUID
 
+// A team's identity for the CSV import: the name is compared without case or padding, because the
+// league file and the app can differ on spacing and capitals for the same team.
+private fun teamKey(name: String, division: String): Pair<String, String> =
+    name.trim().lowercase() to division
+
 class PatchRepository(
     // Only for withTransaction: a restore inserts a session, its events and its lines (and the
     // players and patch types they need) as one unit, so a failure never leaves half a session.
@@ -144,41 +149,54 @@ class PatchRepository(
         teamDao.setMembers(team.id, slotPlayerIds.take(MAX_TEAM_PLAYERS))
     }
 
+
     suspend fun deleteTeam(team: Team) = teamDao.delete(team)
 
-    // Bulk-import teams from CSV text. Requires 'name' and 'division' columns plus player1..player8
-    // columns (captain = player1) holding player numbers of players already in the app. Enforces the
-    // same rules as the Team edit screen: division exactly 3 digits, at most 8 players, and one team
-    // per division per player. A team whose (name, division) already exists is skipped to keep
-    // re-imports from duplicating; unresolvable/conflicting player numbers are dropped with a warning
-    // but the team is still created (roster compacted so the first valid player is captain).
-    suspend fun importTeamsCsv(text: String): ImportSummary {
+    // First pass of the team import from CSV text. It writes nothing: it reads the file and returns
+    // the rows that would be created, plus every existing team (same name and division) whose roster
+    // in the file differs from the app's copy. The caller asks before those rosters are replaced, so
+    // applyTeamsCsv does the writing. Rules match the Team edit screen: division exactly 3 digits, at
+    // most 8 players, one team per division per player. Invalid rows are skipped with a reason;
+    // unresolvable/conflicting player numbers are dropped with a warning but the team row still
+    // counts (its roster compacted, so the first valid player is captain).
+    suspend fun previewTeamsCsv(text: String): TeamImportPreview {
         val rows = parseCsv(text)
-        if (rows.isEmpty()) return ImportSummary(0, listOf("The file has no rows."))
+        if (rows.isEmpty()) {
+            return TeamImportPreview(emptyList(), emptyList(), listOf("The file has no rows."), emptyList())
+        }
         val header = CsvHeader(rows.first())
         val nameIdx = header.index("name", "teamname")
         val divIdx = header.index("division", "div")
         if (nameIdx == null || divIdx == null) {
-            return ImportSummary(0, listOf("Missing required column(s): a 'name' and a 'division' column are required."))
+            return TeamImportPreview(
+                emptyList(), emptyList(),
+                listOf("Missing required column(s): a 'name' and a 'division' column are required."),
+                emptyList()
+            )
         }
         val playerCols = (1..MAX_TEAM_PLAYERS).map { n ->
             if (n == 1) header.index("player1", "captain") else header.index("player$n")
         }
 
         val playersByNumber = playerDao.getAllList().associateBy { it.playerNumber }
+        val playersById = playersByNumber.values.associateBy { it.id }
         val existingTeams = teamDao.getAllList()
-        val teamsById = existingTeams.associateBy { it.id }
-        val existingTeamKeys = existingTeams.mapTo(mutableSetOf()) { it.name.trim().lowercase() to it.division }
-        // division -> playerIds already rostered in it (existing DB rows + rows added earlier in this import).
+        val teamsByKey = existingTeams.associateBy { teamKey(it.name, it.division) }
+        // team id -> player ids in slot order, so a row can be compared with the stored roster.
+        val rosters = teamDao.getAllMembers().groupBy { it.teamId }
+            .mapValues { (_, members) -> members.sortedBy { it.position }.map { it.playerId } }
+        // division -> playerIds already rostered in it (existing DB rows, plus teams added or
+        // replaced earlier in this same file).
         val occupancy = mutableMapOf<String, MutableSet<Long>>()
-        teamDao.getAllMembers().forEach { m ->
-            val div = teamsById[m.teamId]?.division ?: return@forEach
-            occupancy.getOrPut(div) { mutableSetOf() }.add(m.playerId)
+        existingTeams.forEach { team ->
+            occupancy.getOrPut(team.division) { mutableSetOf() }.addAll(rosters[team.id].orEmpty())
         }
 
+        val newTeams = mutableListOf<NewTeamRoster>()
+        val changes = mutableListOf<TeamRosterChange>()
         val skipped = mutableListOf<String>()
         val warnings = mutableListOf<String>()
-        var added = 0
+        val plannedKeys = mutableSetOf<Pair<String, String>>()
         rows.drop(1).forEachIndexed { i, row ->
             val lineNo = i + 2
             val name = row.cell(nameIdx)
@@ -188,11 +206,19 @@ class PatchRepository(
                 division.length != DIVISION_LENGTH || !division.all(Char::isDigit) -> {
                     skipped.add("Row $lineNo ($name): division must be exactly $DIVISION_LENGTH digits."); return@forEachIndexed
                 }
-                (name.trim().lowercase() to division) in existingTeamKeys -> {
-                    skipped.add("Row $lineNo ($name): a team named \"$name\" already exists in division $division."); return@forEachIndexed
-                }
             }
+            val key = teamKey(name, division)
+            if (key in plannedKeys) {
+                skipped.add("Row $lineNo ($name): the same team appears earlier in this file.")
+                return@forEachIndexed
+            }
+            plannedKeys.add(key)
+            val existing = teamsByKey[key]
             val divOccupancy = occupancy.getOrPut(division) { mutableSetOf() }
+            // A team being replaced holds none of the division's slots while its own row is read, or
+            // its current players would block themselves.
+            val ownIds = existing?.let { rosters[it.id].orEmpty() }.orEmpty()
+            divOccupancy.removeAll(ownIds.toSet())
             val slotIds = mutableListOf<Long>()
             playerCols.forEach { col ->
                 if (slotIds.size >= MAX_TEAM_PLAYERS) return@forEach
@@ -207,13 +233,59 @@ class PatchRepository(
                     else -> slotIds.add(player.id)
                 }
             }
-            val id = teamDao.insert(Team(name = name, division = division))
-            teamDao.setMembers(id, slotIds)
-            divOccupancy.addAll(slotIds)
-            existingTeamKeys.add(name.trim().lowercase() to division)
-            added++
+            when {
+                existing == null -> {
+                    newTeams.add(NewTeamRoster(name, division, slotIds))
+                    divOccupancy.addAll(slotIds)
+                }
+                slotIds == ownIds -> {
+                    skipped.add("Row $lineNo ($name): a team named \"$name\" already exists in division $division with the same roster.")
+                    divOccupancy.addAll(ownIds)
+                }
+                slotIds.isEmpty() -> {
+                    skipped.add("Row $lineNo ($name): no valid players in this row, so the existing roster was left unchanged.")
+                    divOccupancy.addAll(ownIds)
+                }
+                else -> {
+                    changes.add(
+                        TeamRosterChange(
+                            teamId = existing.id,
+                            name = name,
+                            division = division,
+                            currentCount = ownIds.size,
+                            addedNumbers = slotIds.filter { it !in ownIds }.mapNotNull { playersById[it]?.playerNumber },
+                            removedNumbers = ownIds.filter { it !in slotIds }.mapNotNull { playersById[it]?.playerNumber },
+                            memberIds = slotIds
+                        )
+                    )
+                    divOccupancy.addAll(slotIds)
+                }
+            }
         }
-        return ImportSummary(added, skipped, warnings)
+        return TeamImportPreview(newTeams, changes, skipped, warnings)
+    }
+
+    // Second pass: writes what previewTeamsCsv found. New teams are inserted; each confirmed change
+    // replaces that team's roster with the file's list (same clear-and-reinsert as the Team editor).
+    // One warning per replaced team says which player numbers went in or out.
+    suspend fun applyTeamsCsv(preview: TeamImportPreview): ImportSummary {
+        preview.newTeams.forEach { newTeam ->
+            val id = teamDao.insert(Team(name = newTeam.name, division = newTeam.division))
+            teamDao.setMembers(id, newTeam.memberIds)
+        }
+        val warnings = preview.warnings.toMutableList()
+        preview.changes.forEach { change ->
+            teamDao.setMembers(change.teamId, change.memberIds)
+            val parts = buildList {
+                if (change.addedNumbers.isNotEmpty()) add("added ${change.addedNumbers.joinToString(", ")}")
+                if (change.removedNumbers.isNotEmpty()) add("removed ${change.removedNumbers.joinToString(", ")}")
+            }
+            warnings.add(
+                "Division ${change.division} · ${change.name}: roster replaced, " +
+                    (parts.joinToString("; ").ifEmpty { "same players in a new order" }) + "."
+            )
+        }
+        return ImportSummary(preview.newTeams.size, preview.skipped, warnings, preview.changes.size)
     }
 
     suspend fun getSession(id: Long): Session? = sessionDao.getById(id)

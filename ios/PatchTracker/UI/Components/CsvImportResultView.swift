@@ -17,6 +17,12 @@ struct CsvImportResultView: View {
                     Text("Added \(summary.added) \(summary.added == 1 ? noun : "\(noun)s").")
                         .fontWeight(.bold)
                         .foregroundStyle(summary.added > 0 ? Color.accentColor : .primary)
+                    // Team import only: existing teams whose roster the import replaced.
+                    if summary.replaced > 0 {
+                        Text("Replaced \(summary.replaced) team \(summary.replaced == 1 ? "roster" : "rosters").")
+                            .fontWeight(.bold)
+                            .foregroundStyle(Color.accentColor)
+                    }
                 }
                 if !summary.warnings.isEmpty {
                     Section("Warnings (\(summary.warnings.count))") {

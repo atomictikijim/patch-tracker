@@ -7,10 +7,42 @@ package com.prolocity.patchtracker.data
 // Outcome of an import, surfaced to the user in a summary dialog. `added` counts rows that were
 // inserted; `skipped` holds one human-readable reason per row that was rejected outright; `warnings`
 // holds non-fatal notes (e.g. a team was created but one of its listed players couldn't be added).
+// `replaced` counts existing teams whose roster the import replaced with the file's list.
 data class ImportSummary(
     val added: Int,
     val skipped: List<String>,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    val replaced: Int = 0
+)
+
+// A team row in a team file that will be created by the import.
+data class NewTeamRoster(
+    val name: String,
+    val division: String,
+    // Player ids in slot order; slot 0 is the captain.
+    val memberIds: List<Long>
+)
+
+// An existing team (same name and division) whose roster in the file differs from the app's copy.
+// Nothing is written until the user confirms the replacement.
+data class TeamRosterChange(
+    val teamId: Long,
+    val name: String,
+    val division: String,
+    val currentCount: Int,
+    // Player numbers for the summary, e.g. added ["01234"].
+    val addedNumbers: List<String>,
+    val removedNumbers: List<String>,
+    val memberIds: List<Long>
+)
+
+// A parsed team file, before anything is written. `changes` is empty when no existing team's roster
+// differs, so the caller can import straight away; otherwise it asks before replacing rosters.
+data class TeamImportPreview(
+    val newTeams: List<NewTeamRoster>,
+    val changes: List<TeamRosterChange>,
+    val skipped: List<String>,
+    val warnings: List<String>
 )
 
 // A minimal RFC-4180-style parser: comma-separated, double-quoted fields (with "" as an escaped

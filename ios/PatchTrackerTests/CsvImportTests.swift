@@ -13,7 +13,7 @@ private final class FakeCsvImportStore: CsvImportStore {
     struct FakeTeam {
         let name: String
         let division: String
-        let memberNumbers: [String]
+        var memberNumbers: [String]
     }
 
     private(set) var players: [FakePlayer]
@@ -47,6 +47,21 @@ private final class FakeCsvImportStore: CsvImportStore {
 
     func insertTeam(name: String, division: String, memberPlayerNumbers: [String]) {
         teams.append(FakeTeam(name: name, division: division, memberNumbers: memberPlayerNumbers))
+    }
+
+    private func index(of key: TeamKey) -> Int? {
+        teams.firstIndex {
+            $0.name.trimmingCharacters(in: .whitespaces).lowercased() == key.name && $0.division == key.division
+        }
+    }
+
+    func rosterNumbers(for key: TeamKey) -> [String] {
+        index(of: key).map { teams[$0].memberNumbers } ?? []
+    }
+
+    func replaceRoster(for key: TeamKey, memberPlayerNumbers: [String]) {
+        guard let index = index(of: key) else { return }
+        teams[index].memberNumbers = memberPlayerNumbers
     }
 
     func save() { saveCallCount += 1 }
@@ -164,7 +179,7 @@ final class CsvImportTests: XCTestCase {
         let store = FakeCsvImportStore(teams: [.init(name: "Sharks", division: "101", memberNumbers: [])])
         let summary = CsvImporter.importTeams("name,division\nSharks,101\n", store: store)
         XCTAssertEqual(summary.added, 0)
-        XCTAssertEqual(summary.skipped, ["Row 2 (Sharks): a team named \"Sharks\" already exists in division 101."])
+        XCTAssertEqual(summary.skipped, ["Row 2 (Sharks): a team named \"Sharks\" already exists in division 101 with the same roster."])
     }
 
     func testImportTeamsWarnsOnUnknownPlayerNumber() {
@@ -211,6 +226,42 @@ final class CsvImportTests: XCTestCase {
         let summary = CsvImporter.importTeams("name,division,captain\nSharks,101,11111\n", store: store)
         XCTAssertEqual(summary.added, 1)
         XCTAssertEqual(store.teams.first?.memberNumbers.first, "11111")
+    }
+
+    // MARK: - importTeams preview (roster replacement)
+
+    func testPreviewTeamsReportsRosterChangeWithoutWriting() {
+        let store = FakeCsvImportStore(
+            players: [.init(name: "Alice", playerNumber: "11111"), .init(name: "Bob", playerNumber: "22222")],
+            teams: [.init(name: "Sharks", division: "101", memberNumbers: ["11111"])]
+        )
+        let preview = CsvImporter.previewTeams("name,division,player1,player2\nSharks,101,11111,22222\n", store: store)
+
+        XCTAssertFalse(preview.changes.isEmpty)
+        XCTAssertEqual(preview.changes.count, 1)
+        XCTAssertEqual(preview.changes.first?.addedNumbers, ["22222"])
+        XCTAssertEqual(preview.changes.first?.removedNumbers, [])
+        // Nothing is written until applyTeams runs.
+        XCTAssertEqual(store.teams.first?.memberNumbers, ["11111"])
+
+        let summary = CsvImporter.applyTeams(preview, store: store)
+        XCTAssertEqual(summary.replaced, 1)
+        XCTAssertEqual(summary.added, 0)
+        XCTAssertEqual(store.teams.first?.memberNumbers, ["11111", "22222"])
+        XCTAssertEqual(summary.warnings, ["Division 101 · Sharks: roster replaced, added 22222."])
+    }
+
+    func testPreviewTeamsLeavesRosterAloneWhenRowHasNoValidPlayers() {
+        let store = FakeCsvImportStore(
+            players: [.init(name: "Alice", playerNumber: "11111")],
+            teams: [.init(name: "Sharks", division: "101", memberNumbers: ["11111"])]
+        )
+        let preview = CsvImporter.previewTeams("name,division,player1\nSharks,101,99999\n", store: store)
+
+        XCTAssertTrue(preview.changes.isEmpty)
+        XCTAssertEqual(preview.skipped, ["Row 2 (Sharks): no valid players in this row, so the existing roster was left unchanged."])
+        _ = CsvImporter.applyTeams(preview, store: store)
+        XCTAssertEqual(store.teams.first?.memberNumbers, ["11111"])
     }
 
     func testImportTeamsReportsMissingColumns() {

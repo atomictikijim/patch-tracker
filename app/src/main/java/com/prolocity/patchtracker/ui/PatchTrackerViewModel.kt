@@ -11,6 +11,7 @@ import com.prolocity.patchtracker.data.ImportSummary
 import com.prolocity.patchtracker.data.PatchType
 import com.prolocity.patchtracker.data.Player
 import com.prolocity.patchtracker.data.Session
+import com.prolocity.patchtracker.data.TeamImportPreview
 import com.prolocity.patchtracker.data.Team
 import com.prolocity.patchtracker.data.TeamWithMembers
 import com.prolocity.patchtracker.data.SessionBackupData
@@ -77,8 +78,14 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
         onResult(repository.importPlayersCsv(text))
     }
 
-    fun importTeamsCsv(text: String, onResult: (ImportSummary) -> Unit) = viewModelScope.launch {
-        onResult(repository.importTeamsCsv(text))
+    // Reads a team file without writing anything, so the screen can ask before replacing the roster
+    // of a team that is already in the app.
+    fun previewTeamsCsv(text: String, onReady: (TeamImportPreview) -> Unit) = viewModelScope.launch {
+        onReady(repository.previewTeamsCsv(text))
+    }
+
+    fun applyTeamsCsv(preview: TeamImportPreview, onResult: (ImportSummary) -> Unit) = viewModelScope.launch {
+        onResult(repository.applyTeamsCsv(preview))
     }
 
     fun addPatchType(

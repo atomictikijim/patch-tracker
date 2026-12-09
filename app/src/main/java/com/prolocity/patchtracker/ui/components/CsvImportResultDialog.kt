@@ -51,6 +51,15 @@ fun CsvImportResultDialog(
                             else MaterialTheme.colorScheme.onSurface
                 )
 
+                // Team import only: existing teams whose roster the import replaced.
+                if (summary.replaced > 0) {
+                    Text(
+                        text = "Replaced ${summary.replaced} team ${if (summary.replaced == 1) "roster" else "rosters"}.",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
                 if (summary.warnings.isNotEmpty()) {
                     Text(
                         "Warnings (${summary.warnings.size})",

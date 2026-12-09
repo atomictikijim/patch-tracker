@@ -242,12 +242,17 @@ first** — teams reference players by number, so the players must already exist
 
 - Columns: **name**, **division** (3 digits), and **player1**…**player8** holding
   the 5-digit **player numbers** of team members (player1 is the captain).
-- A team is skipped if its name is missing, its division isn't 3 digits, or a team
-  with the same name already exists in that division (so re-importing the same
-  file won't create duplicates).
+- A team is skipped if its name is missing or its division isn't 3 digits. A team
+  with the same name in the same division is never duplicated: if its roster in the
+  file matches the app, the row is skipped.
+- If the file gives a different roster for a team already in the app, the app lists
+  those teams and asks before it changes anything. **Replace** overwrites each
+  roster with the file's list and the summary says **Replaced N team rosters**,
+  with the player numbers added or removed. **Cancel** changes nothing.
 - Individual players are dropped with a warning (the team is still created) when a
   number isn't found in the app, or the player is already on another team in that
-  division. Teams are capped at 8 players.
+  division. Teams are capped at 8 players. A row with no valid players leaves an
+  existing team's roster unchanged.
 
 ---
 

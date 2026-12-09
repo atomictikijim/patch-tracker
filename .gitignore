@@ -24,6 +24,10 @@ app/release/
 # Kept locally for the on-device reload workflow; never publish. See testdata/README.md.
 /testdata/
 
+# League roster pulls (players.csv, teams.csv, divisions.csv) — real league members' names and
+# numbers. import/pull-roster.js rebuilds them; the script and its README are tracked, the data is not.
+/import/**/*.csv
+
 # Demo screen recordings: large binaries, not part of source. Host externally if needed.
 /docs/demos/
 

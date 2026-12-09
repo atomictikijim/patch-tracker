@@ -42,9 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prolocity.patchtracker.data.ImportSummary
 import com.prolocity.patchtracker.data.MAX_TEAM_PLAYERS
+import com.prolocity.patchtracker.data.TeamImportPreview
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.AboutAction
 import com.prolocity.patchtracker.ui.components.BrandTopAppBar
+import com.prolocity.patchtracker.ui.components.ConfirmDialog
 import com.prolocity.patchtracker.ui.components.CsvImportResultDialog
 import com.prolocity.patchtracker.ui.components.CSV_MIME_TYPES
 import com.prolocity.patchtracker.ui.components.HelpAction
@@ -63,12 +65,22 @@ fun TeamListScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var importResult by remember { mutableStateOf<ImportSummary?>(null) }
+    // Set only when the file changes the roster of a team that is already in the app. Nothing is
+    // written until the dialog's Replace button is tapped.
+    var importPreview by remember { mutableStateOf<TeamImportPreview?>(null) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
-            if (text != null) viewModel.importTeamsCsv(text) { importResult = it }
+            if (text == null) return@launch
+            viewModel.previewTeamsCsv(text) { preview ->
+                if (preview.changes.isEmpty()) {
+                    viewModel.applyTeamsCsv(preview) { importResult = it }
+                } else {
+                    importPreview = preview
+                }
+            }
         }
     }
 
@@ -148,6 +160,19 @@ fun TeamListScreen(
         }
     }
 
+    importPreview?.let { preview ->
+        ConfirmDialog(
+            title = "Replace Team Rosters?",
+            text = replaceRosterDialogText(preview),
+            confirmLabel = "Replace",
+            onConfirm = {
+                importPreview = null
+                viewModel.applyTeamsCsv(preview) { importResult = it }
+            },
+            onDismiss = { importPreview = null }
+        )
+    }
+
     importResult?.let { summary ->
         CsvImportResultDialog(
             title = "Team Import",
@@ -156,6 +181,29 @@ fun TeamListScreen(
             onDismiss = { importResult = null }
         )
     }
+}
+
+// Text for the "replace rosters" dialog: one line per existing team whose roster differs, then what
+// the buttons do. Long lists are cut off because the alert body does not scroll.
+private fun replaceRosterDialogText(preview: TeamImportPreview): String {
+    val count = preview.changes.size
+    val head = if (count == 1) {
+        "1 team in this file is already in the app with a different roster:"
+    } else {
+        "$count teams in this file are already in the app with a different roster:"
+    }
+    val shown = preview.changes.take(12).map { change ->
+        "• Division ${change.division} · ${change.name}: ${change.currentCount} → ${change.memberIds.size} players"
+    }
+    val more = if (count > shown.size) listOf("…and ${count - shown.size} more.") else emptyList()
+    val tail = buildList {
+        add("Replace overwrites each roster above with the file's list.")
+        if (preview.newTeams.isNotEmpty()) {
+            add("${preview.newTeams.size} new ${if (preview.newTeams.size == 1) "team" else "teams"} will also be added.")
+        }
+        add("Cancel changes nothing.")
+    }
+    return (listOf(head) + shown + more + listOf("") + tail).joinToString("\n")
 }
 
 // "Filter by division or all" dropdown for the Teams list. [options] are (value, displayLabel)
