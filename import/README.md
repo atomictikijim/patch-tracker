@@ -3,24 +3,29 @@
 Two things: the CSV files to upload into Patch Tracker, and `pull-roster.js`, the script that makes
 them again.
 
+Each file is named after the session that produced it, which is what the script writes. A new
+session adds its own set of files instead of overwriting an older one.
+
 | File | What it is |
 | --- | --- |
 | [pull-roster.js](pull-roster.js) | The pull script. Paste it into the browser console after you log in. |
-| [players.csv](players.csv) | 730 players: name, player number, empty phone and email |
-| [teams.csv](teams.csv) | 213 teams: name, division number, up to 8 player numbers |
-| [divisions.csv](divisions.csv) | 30 divisions: number, name, team count, player count (reference, not importable) |
+| [fall-2026-players.csv](fall-2026-players.csv) | 730 players: name, player number, empty phone and email |
+| [fall-2026-teams.csv](fall-2026-teams.csv) | 213 teams: name, division number, up to 8 player numbers |
+| [fall-2026-divisions.csv](fall-2026-divisions.csv) | 30 divisions: number, name, team count, player count (reference, not importable) |
+| [spring-2027-players.csv](spring-2027-players.csv) | 152 players |
+| [spring-2027-teams.csv](spring-2027-teams.csv) | 71 teams |
+| [spring-2027-divisions.csv](spring-2027-divisions.csv) | 9 divisions (reference, not importable) |
 
-The script names each file after the session it pulled, so a new session writes new files and does
-not overwrite these: `spring-2027-players.csv`, `spring-2027-teams.csv` and
-`spring-2027-divisions.csv`.
+**Fall 2026** (pulled 2026-12-09): 30 divisions, 230 roster slots, 17 of them **Bye** (skipped) →
+213 teams, 1,664 roster entries, 730 distinct players.
 
-Last pull: Fall 2026 session, 2026-12-09. 30 divisions, 230 roster slots, 17 of them **Bye**
-(skipped) → 213 teams, 1,664 roster entries, 730 distinct players.
+**Spring 2027**: 9 divisions, 71 teams, 217 roster entries, 152 players. The Spring files did not
+replace the Fall ones. Both pass the app's import: on an empty app they add 152 players and 71
+teams. On top of the Fall data they add 31 players and skip 121 that already exist, then add all 71
+teams.
 
-The files in `spring-2027/` are the same three files pulled from the **Spring 2027** session: 9
-divisions, 71 teams, 217 roster entries, 152 players. They did not replace the Fall 2026 files.
-Both pass the app's import: on an empty app they add 152 players and 71 teams. On top of the Fall
-2026 data they add 31 players and skip 121 that already exist, then add all 71 teams.
+`fall-2026-teams-changed.csv` is not a pull. It is a copy of the Fall teams file with one roster
+changed (team `MAI KAI`, division 014, 8 players → 7), kept to check the Replace dialog.
 
 ## Run the script again
 
@@ -59,7 +64,8 @@ The import adds players and teams only. It does not change or create a session.
 
 It calls the site's own GraphQL endpoint with your token: the league, then its sessions, then the
 divisions, then each division's rosters, five divisions at a time. It skips Bye teams and writes the
-same three files every time, so a re-run replaces the old ones.
+three files named after the session, so a re-run of the same session replaces its own files and a
+different session adds a set of its own.
 
 ## Player numbers: why 5 digits
 
@@ -78,16 +84,17 @@ names are kept as the site shows them, including `T1&2`-style markers and `"Stee
 
 The script was run here against a logged-in session and its output matched the page: number format,
 unique numbers, 3-digit divisions, rosters of at most 8, every team member present in
-`players.csv`, and no player on two teams in one division. The site's API also returned one player
-that the roster page hides, so `players.csv` has 730 rows.
+`fall-2026-players.csv`, and no player on two teams in one division. The site's API also returned
+one player that the roster page hides, so that file has 730 rows.
 
-Both files were also run through the app's own import code (`importPlayersCsv` and `importTeamsCsv`
-in `PatchRepository.kt`, compiled with stand-in Room annotations and in-memory DAOs):
+Both Fall files were also run through the app's own import code (`importPlayersCsv` and
+`importTeamsCsv` in `PatchRepository.kt`, compiled with stand-in Room annotations and in-memory
+DAOs):
 
 | File | Added | Skipped | Warnings |
 | --- | --- | --- | --- |
-| players.csv | 730 | 0 | 0 |
-| teams.csv | 213 | 0 | 0 |
+| fall-2026-players.csv | 730 | 0 | 0 |
+| fall-2026-teams.csv | 213 | 0 | 0 |
 
 That leaves 730 players, 213 teams, 1,664 team slots and 30 divisions (6 to 8 players per team).
 Running both files a second time adds nothing: every player number already exists and every team
