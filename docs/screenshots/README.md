@@ -16,13 +16,27 @@ Some things are redacted on purpose: the `initSheet` device token (`11`), the de
 | `08-authorization-required.png` | First-run consent box | Step 3 | **Authorization required**, *"This app might not work as expected without providing all requested permissions."*, **Cancel** / **Review permissions** |
 | `11-execution-log-token.png` | Execution log after `initSheet` | Step 3 | `Execution started`, `New rep "Rep One" (rep-…)`, the token line (token redacted here), `Execution completed` |
 | `12-tabs-after-init.png` | The tab bar, with **All Sheets** open | Step 3 | Sheet1, Devices, Sessions, Lines, Prices, SessionMap, Voids, Duplicates, Report — **older than the current sheet**: it predates the `DivisionFixes` tab, which `initSheet` now creates too |
-| `13-devices-tab.png` | The **Devices** tab | Step 3 | Header row `tokenHash | reporterId | reporterName | createdAt | lastUploadAt | revoked` and the `Rep One` row — **older than the current sheet**: the header now ends with `playerNumber` and `divisions` (added on demand to an older sheet) |
+| `13-devices-tab.png` | The **Devices** tab | Step 3 | Header row `tokenHash | reporterId | reporterName | createdAt | lastUploadAt | revoked | playerNumber | divisions`, the `Rep One` row, and a second rep row that carries its own player number and division list |
 | `14-deploy-menu.png` | The **Deploy** menu | Step 4 | **New deployment**, **Manage deployments**, **Test deployments** |
 | `15-deployment-fields.png` | **New deployment** dialog | Step 4 | **Select type → Web app** (gear: *Enable deployment types*), **Description**, **Execute as: Me**, **Who has access: Anyone** |
 | `17-web-app-url.png` | Deployment success | Step 4 | *Deployment successfully updated.*, **Web app URL** ending `/exec`, **Copy**, **Done** |
 | `18-manage-deployments.png` | **Manage deployments** | Step 4 update | **Active → League report v1**, the **pencil (Edit)**, **Archive deployment**, Version/Description greyed until Edit |
 | `19-new-version.png` | Edit deployment | Step 4 update | **Version → New version**, the same URL, **Deploy** |
 | `20-test-page.png` | The `/exec` test page | Step 5 | The Google banner *"This application was created by a Google Apps Script user"*, the editable JSON body with `"token": "PASTE-YOUR-TOKEN-HERE"`, **Send test upload** |
+
+## To replace a stale screenshot
+
+Use this when a file is marked *older than the current sheet* in the table above. Sign in to the league's Google account, use a **scratch** spreadsheet (never the league's own sheet), and delete that sheet when you are done.
+
+1. Open a blank sheet at `sheets.new`. Do not use the league's own file.
+2. **Extensions → Apps Script**, paste `Code.gs` and `appsscript.json` (Steps 1–2), then run `initSheet` and approve it (Step 3).
+3. Go back to the spreadsheet and refresh (F5 / Cmd+R). The tabs appear along the bottom.
+4. Open Chrome DevTools (F12), click the phone/tablet icon (Ctrl+Shift+M), and set the size to **1280 × 900**, or the size of the screenshots already in this folder.
+5. For `12-tabs-after-init.png`: click **All Sheets** (bottom-left) so the tab list is open, then screenshot with DevTools **⋮ → Capture screenshot**. The list is longer than the screen, so scroll it until `DivisionFixes`, `Duplicates` and `Report` all show. Ten tabs exist: Sheet1, Devices, Sessions, Lines, Prices, SessionMap, Voids, DivisionFixes, Duplicates, Report.
+6. For `13-devices-tab.png`: close **All Sheets**, click **Devices**, and capture the same way. The shot must show the header row `tokenHash | reporterId | reporterName | createdAt | lastUploadAt | revoked | playerNumber | divisions` and the `Rep One` row.
+7. Redact nothing in these two files: the sheet holds only the token's hash, never the token, and the token itself is only on screen in the Execution log (`11`, already redacted). If your scratch sheet picked up a real name, replace it with a placeholder like `Rep One` before the shot.
+8. Save each shot as a PNG with the exact name from the table (`12-tabs-after-init.png`, `13-devices-tab.png`) in this folder. Do not resize or pad it.
+9. Delete the scratch spreadsheet. Then tell me the files are in place: I remove the *older than the current sheet* notes from this table and from the guide's intro note.
 
 ## Not captured — described in words only
 
