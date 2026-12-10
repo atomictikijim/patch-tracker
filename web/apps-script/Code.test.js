@@ -986,6 +986,20 @@ test('a date cell is shown as a date, never with a time', () => {
     'a Date cell and a timestamp both read as the day'
   );
   assert.deepStrictEqual(repeatList(rows).map((r) => r[4]), ['Date earned', '2026-06-09']);
+
+  // A rep's own tab reads the same lines, so it gets the same day and never a time.
+  const tab = repTab(fresh.env, 'Test Rep', '012');
+  assert.deepStrictEqual(section(tab, 'Owed patches').map((r) => r[3]), ['2026-06-02', '2026-06-09']);
+  assert.deepStrictEqual(section(tab, 'Repeat patches').map((r) => r[4]), ['2026-06-09']);
+  tab.forEach((row, i) => {
+    if (i === 1) return; // the "Refreshed …" line carries the time on purpose
+    row.forEach((cell) => {
+      assert.ok(
+        !/\d{1,2}:\d{2}/.test(String(cell)),
+        'row ' + (i + 1) + ' carries a time: ' + JSON.stringify(row)
+      );
+    });
+  });
 });
 
 test('the Report says so when nothing has come back yet', () => {
