@@ -252,7 +252,7 @@ Rewritten automatically after each upload, and on demand via **Patch Tracker →
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
 That one menu item rewrites the Report, the Duplicates tab and every per-rep tab.
 
-It has four blocks:
+It has five blocks:
 
 ```
 Session      Patch type            Issued  Unit cost  Cost     Unpriced
@@ -271,13 +271,19 @@ no division    1
 Total owed     4
 
 Repeat patches by division
-Division  Patch type            Repeats
-012       8-Ball on the Break   2
+Division  Patch type            Repeats  Unpaid  Not given
+012       8-Ball on the Break   2        1       1
 012       9-Ball on the Break   1
-012       Division total        3
+012       Division total        3        1       1
 013       Mini Slam             1
 013       Division total        1
-Total repeats                    4
+Total repeats                    4        1       1
+
+Raffle opt-ins by session
+Session      Player  Opt-ins
+summer 2026  12345   2
+summer 2026  67890   1
+Total opt-ins        3
 ```
 
 **What is counted:** patches actually issued — awarded at the time, or a still-owed patch that has
@@ -295,6 +301,17 @@ had in the same session and division, the same rule the rep tabs and the app use
 the league-wide version of each tab's **Repeat patches** block. Voided lines are not counted, and a
 raffle taken instead of the patch is not a repeat — but it keeps its place in the order, so the
 patch that follows it still counts. Like the owed block, this is a count, never money.
+
+Two of its columns track the repeats that are still open: **Unpaid** counts the repeats whose $1
+has not been collected, and **Not given** counts the repeats not handed over yet, whether that is
+because the $1 is missing (the app refuses to mark such a repeat awarded) or because nobody has
+ticked it off. A blank cell means zero. A `feePaid` cell that is blank — a line written before that
+column existed — counts as paid, the same way the phones read it.
+
+The fifth block is the raffle: **Raffle opt-ins by session**, one row per player and session with
+their player number and how many times they opted in, then `Total opt-ins` for the league. Every
+opt-in counts, whether the player took the patch as well or took the raffle instead of it, because
+that is the entry the raffle is drawn from. Voided lines are not counted.
 
 **What is excluded, deliberately:**
 

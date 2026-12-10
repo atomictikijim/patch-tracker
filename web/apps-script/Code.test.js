@@ -804,6 +804,108 @@ test('the Report says so when nothing has come back yet', () => {
   );
 });
 
+test('the repeat block counts the repeats still unpaid and not given', () => {
+  const fresh = freshEnv();
+  const line = (feePaid, awardedAtTime) => ({
+    name: '8-Ball on the Break', awardedAtTime: awardedAtTime, fulfilledDate: null,
+    optedForRaffle: false, feePaid: feePaid
+  });
+  const award = (dateEarned, patch) => ({
+    playerNumber: '12345', division: '012', dateEarned: dateEarned, patches: [patch]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    // First award is settled; the repeat is still owed and its $1 not collected.
+    awards: [award('2026-06-02', line(true, true)), award('2026-06-09', line(false, false))]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(repeatBlock(rows)[1].slice(0, 5), [
+    '012', '8-Ball on the Break', 1, 1, 1
+  ], 'one repeat, unpaid, and not handed over');
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total repeats').slice(0, 5),
+    ['Total repeats', '', 1, 1, 1]
+  );
+});
+
+// The Report's raffle block: the rows from its header to the row before 'Total opt-ins'.
+function raffleBlock(rows) {
+  const start = rows.findIndex((r) => String(r[0]) === 'Raffle opt-ins by session');
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < rows.length; i++) {
+    if (/^Total opt-ins/.test(String(rows[i][0]))) break;
+    if (String(rows[i][0]) === 'No raffle opt-ins yet.') continue;
+    out.push(rows[i]);
+  }
+  return out;
+}
+
+test('the Report counts each player\'s raffle opt-ins per session', () => {
+  const fresh = freshEnv();
+  const raffle = (name, awardedAtTime) => ({
+    name: name, awardedAtTime: awardedAtTime, fulfilledDate: null, optedForRaffle: true
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      {
+        playerNumber: '12345', division: '012', dateEarned: '2026-06-02',
+        patches: [raffle('Mini Slam', false), raffle('Rackless', true)] // instead of, and as well as
+      },
+      {
+        playerNumber: '67890', division: '012', dateEarned: '2026-06-09',
+        patches: [raffle('Mini Slam', false)]
+      }
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  // A second session, so the block is shown to group by session and not just add up.
+  const next = fixture(fresh.env, {
+    token: fresh.token,
+    syncId: '22222222-2222-4222-8222-222222222222',
+    session: { name: 'Fall 2026', createdDate: '2026-08-01', exportedAt: '2026-09-01' },
+    awards: [
+      {
+        playerNumber: '12345', division: '012', dateEarned: '2026-08-08',
+        patches: [raffle('Mini Slam', false)]
+      }
+    ]
+  });
+  assert.strictEqual(post(fresh.env, next).ok, true);
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(raffleBlock(rows).map((r) => r.slice(0, 3)), [
+    ['Session', 'Player', 'Opt-ins'],
+    ['fall 2026', '12345', 1],
+    ['summer 2026', '12345', 2],
+    ['summer 2026', '67890', 1]
+  ]);
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total opt-ins').slice(0, 3),
+    ['Total opt-ins', '', 4]
+  );
+});
+
+test('a voided raffle line is not counted', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token })); // Rackless is the raffle line
+
+  const line = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === 'Rackless');
+  voidRow(fresh.env, String(line[12]));
+  fresh.env.refreshReport();
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(raffleBlock(rows).map((r) => r.slice(0, 3)), [['Session', 'Player', 'Opt-ins']]);
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total opt-ins').slice(0, 3),
+    ['Total opt-ins', '', 0]
+  );
+});
+
 test('drops a generated tab once it has nothing left to show', () => {
   const fresh = freshEnv();
   const payload = fixture(fresh.env, { token: fresh.token });
