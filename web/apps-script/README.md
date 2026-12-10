@@ -324,11 +324,14 @@ the league-wide version of each tab's **Repeat patches** block. Voided lines are
 raffle taken instead of the patch is not a repeat — but it keeps its place in the order, so the
 patch that follows it still counts. Like the owed block, this is a count, never money.
 
-Two of its columns track the repeats that are still open: **Unpaid** counts the repeats whose $1
-has not been collected, and **Not given** counts the repeats that have **not been awarded at all** —
-neither handed over at the time (`awardedAtTime`) nor given a `fulfilledDate` since. A repeat that
-was handed over without its $1 is counted in **Unpaid** only, never in **Not given**. A blank cell
-means zero. A `feePaid` cell that is blank — a line written before that
+Two of its columns track the repeats that are still open: **Unpaid** counts the repeats the phone
+records as unpaid that have **not been handed over yet** — the ones a rep can settle now with
+**Collect $1** — and **Not given** counts the repeats that have **not been awarded at all**, neither
+handed over at the time (`awardedAtTime`) nor given a `fulfilledDate` since. A repeat that was
+handed over with **no fee mark at all** was recorded before the $1 gate existed (2026-12-04), because
+the phones have refused to hand one over without the mark since then: it counts as **paid**, the same
+reading a restore makes of a missing mark, and so does a blank cell. An unpaid repeat that is still
+owed keeps its **Unpaid** count until it is settled. A blank cell in a count means zero. A `feePaid` cell that is blank — a line written before that
 column existed — counts as paid, the same way the phones read it.
 
 Under those counts, the sixth block, **Repeat patches**, lists every repeat: `Division | Player | Patch type
@@ -337,8 +340,8 @@ is the player's first repeat of that patch in that session, 3 the one after it, 
 numbers that player's team rep sees on their own tab's **Repeat patches** block. Both the counts and
 this list come from one sorted list, so they cannot disagree. A line voided in `Voids` leaves both,
 and a `no division` line is listed last here as well. Its **Unpaid** column says `unpaid` on every
-repeat whose $1 has not been collected, so the row names the player who owes it; a blank cell means
-paid. The column after it, **Not given**, says `not given` on every repeat that has **not been
+repeat the phone records as unpaid that has not been handed over, so the row names the player who
+owes it; a blank cell means paid. The column after it, **Not given**, says `not given` on every repeat that has **not been
 awarded at all** — the same test the **Not given** count above uses — so the list and that count
 agree row for row.
 

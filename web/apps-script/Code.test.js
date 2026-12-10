@@ -1066,7 +1066,7 @@ test('the repeat block counts the repeats still unpaid and not given', () => {
   );
 });
 
-test('Not given counts only the repeats that were never awarded', () => {
+test('a handed-over repeat with no fee mark counts as paid, and Not given counts only the never-awarded', () => {
   const fresh = freshEnv();
   const line = (awardedAtTime, fulfilledDate, feePaid) => ({
     name: 'Mini Slam', awardedAtTime: awardedAtTime, fulfilledDate: fulfilledDate,
@@ -1089,18 +1089,88 @@ test('Not given counts only the repeats that were never awarded', () => {
   const rows = rowsOf(fresh.env, 'Report');
   assert.deepStrictEqual(
     repeatBlock(rows)[1].slice(0, 5),
-    ['012', 'Mini Slam', 3, 1, 1],
-    'three repeats, one unpaid, and only one never awarded'
+    ['012', 'Mini Slam', 3, '', 1],
+    'three repeats, none unpaid, and only one never awarded'
   );
   assert.deepStrictEqual(
     repeatList(rows).map((r) => r.slice(0, 7)),
     [
       ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid', 'Not given'],
-      ['012', '12345', 'Mini Slam', 2, '2026-06-02', 'unpaid', ''],
+      // Handed over with no fee mark: recorded before the $1 gate existed, so it counts as paid.
+      ['012', '12345', 'Mini Slam', 2, '2026-06-02', '', ''],
       ['012', '12345', 'Mini Slam', 3, '2026-06-09', '', ''],
       ['012', '12345', 'Mini Slam', 4, '2026-06-16', '', 'not given']
+    ]
+  );
+});
+
+test('a repeat recorded before the $1 mark still owed keeps its unpaid marker', () => {
+  const fresh = freshEnv();
+  const award = (dateEarned, awardedAtTime, fulfilledDate, feePaid) => ({
+    playerNumber: '12345',
+    division: '012',
+    dateEarned: dateEarned,
+    patches: [{ name: 'Rackless', awardedAtTime, fulfilledDate, optedForRaffle: false, feePaid }]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      award('2026-10-01', true, null, true), // the first award
+      award('2026-10-08', false, null, false), // repeat 2: still owed, $1 not collected
+      award('2026-10-15', false, '2026-10-22', false) // repeat 3: handed over, no mark on record
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    repeatList(rows).map((r) => r.slice(3, 7)),
+    [
+      ['Repeat no.', 'Date earned', 'Unpaid', 'Not given'],
+      [2, '2026-10-08', 'unpaid', 'not given'],
+      [3, '2026-10-15', '', '']
     ],
-    'a fulfilled repeat is awarded, only the unpaid one is marked unpaid, and only the never-awarded one is marked not given'
+    'the owed repeat stays unpaid; the one handed over without a mark reads paid'
+  );
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total repeats').slice(2, 5),
+    [2, 1, 1],
+    'two repeats, one unpaid, one never awarded'
+  );
+});
+
+test('a blank fee cell counts as paid, and an explicit no counts as unpaid', () => {
+  const fresh = freshEnv();
+  const award = (dateEarned, awardedAtTime, feePaid) => ({
+    playerNumber: '12345',
+    division: '012',
+    dateEarned: dateEarned,
+    patches: [{ name: 'Mini Slam', awardedAtTime, fulfilledDate: null, optedForRaffle: false, feePaid }]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      award('2026-06-02', true, true), // the first award
+      award('2026-06-09', false, false) // repeat 2: owed, and the phone says unpaid
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  // A sheet written before the column existed: blank the repeat's fee cell.
+  const line = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === 'Mini Slam' && String(r[5]) === '2026-06-09');
+  line[10] = '';
+  fresh.env.refreshReport();
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    repeatList(rows).map((r) => r.slice(4, 7)),
+    [['Date earned', 'Unpaid', 'Not given'], ['2026-06-09', '', 'not given']],
+    'no fee record is not the same as an unpaid one'
+  );
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total repeats').slice(2, 5),
+    [1, '', 1],
+    'and the count says the same'
   );
 });
 

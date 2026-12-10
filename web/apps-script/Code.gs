@@ -829,9 +829,16 @@ function refreshReport() {
     var issuedLine = truthy_(row[col.awardedAtTime]) ||
       String(row[col.fulfilledDate] || '').trim() !== '';
     // A blank fee cell is a line written before the column existed: those repeats carry no fee
-    // decision, and a restored or older phone counts one as paid, so the Report must too.
+    // decision, and a restored phone reads a missing mark as paid (RestorePlan), so the Report does
+    // too: an absent record is not an unpaid one.
     var feeCell = String(row[col.feePaid] == null ? '' : row[col.feePaid]).trim();
-    var feePaid = feeCell !== '' && truthy_(row[col.feePaid]);
+    var feePaid = feeCell === '' || truthy_(row[col.feePaid]);
+    // The handsets have refused to mark a repeat awarded until its $1 is recorded since 2026-12-04
+    // (the fee mark's release). So a repeat that was handed over without any mark can only have been
+    // recorded before that gate existed, and it counts as paid — the same reading a restore makes of a
+    // missing mark. A repeat that is still owed keeps its unpaid mark, because that one can be
+    // settled now.
+    if (!feePaid && issuedLine) feePaid = true;
 
     // A raffle opt-in is counted whether it came with a patch or instead of one: the player still
     // entered, and the entry is what the raffle block reports.
