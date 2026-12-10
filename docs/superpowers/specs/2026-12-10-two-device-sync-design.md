@@ -1,7 +1,12 @@
-# Two-device sync for one rep — design
+# Two-device sync for one rep — design (fallback)
+
+**Parked plan:** `docs/superpowers/plans/2026-12-10-two-device-sync-per-line-merge.md`.
 
 **Date:** 2026-12-10
-**Status:** proposed, waiting for approval
+**Status:** parked fallback — **not scheduled.** The stale-upload guard
+(`2026-12-10-stale-upload-guard-design.md`) is what gets built now, because one device per league
+night makes a merge unnecessary. Reach for this design only if a rep really does add lines to one
+session on both devices before a sync.
 **Problem owner:** the league rep who brings the tablet some nights and the phone on others.
 
 ## Intent
