@@ -32,9 +32,13 @@ sessions, players and awards. Later builds install the same way.
 ## iPhone or iPad
 
 The iPhone build is **unsigned**. It will not open until you sign it with an Apple
-ID. You need three things:
+ID. Download it here:
 
-- the `.ipa` file from the league owner, named like `PatchTracker-0.1.18-b11.ipa`
+<https://github.com/atomictikijim/patch-tracker/releases/download/v0.1.18/PatchTracker-0.1.18-b11.ipa>
+
+The file is `PatchTracker-0.1.18-b11.ipa`. It needs **iOS 17 or later**. You also
+need:
+
 - a Windows or Mac computer
 - a cable that carries data, not a charge-only cable
 
