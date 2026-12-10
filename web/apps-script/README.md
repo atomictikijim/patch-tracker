@@ -252,7 +252,7 @@ Rewritten automatically after each upload, and on demand via **Patch Tracker →
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
 That one menu item rewrites the Report, the Duplicates tab and every per-rep tab.
 
-It has three blocks:
+It has four blocks:
 
 ```
 Session      Patch type            Issued  Unit cost  Cost     Unpriced
@@ -269,16 +269,32 @@ Division       Owed patches
 013            1
 no division    1
 Total owed     4
+
+Repeat patches by division
+Division  Patch type            Repeats
+012       8-Ball on the Break   2
+012       9-Ball on the Break   1
+012       Division total        3
+013       Mini Slam             1
+013       Division total        1
+Total repeats                    4
 ```
 
 **What is counted:** patches actually issued — awarded at the time, or a still-owed patch that has
 since been given a `fulfilledDate`.
 
-The last block is the league-wide owed list: how many patches each **division** still owes, so the
+The third block is the league-wide owed list: how many patches each **division** still owes, so the
 owner does not have to open every rep tab to add it up. It is a count of the same lines each rep
 tab's **Owed patches** block lists, minus anything voided, and a line with no division is counted in
 its own `no division` row, after the numbered ones. It is **owed, not spend**, so it never enters
 the cost totals above.
+
+The fourth block is the repeat list: **which patches came back**, one row per patch and division,
+then that division's `Division total`, then `Total repeats`. A repeat is a patch a player already
+had in the same session and division, the same rule the rep tabs and the app use, so these rows are
+the league-wide version of each tab's **Repeat patches** block. Voided lines are not counted, and a
+raffle taken instead of the patch is not a repeat — but it keeps its place in the order, so the
+patch that follows it still counts. Like the owed block, this is a count, never money.
 
 **What is excluded, deliberately:**
 

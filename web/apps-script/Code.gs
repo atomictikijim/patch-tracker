@@ -963,15 +963,24 @@ function refreshReport() {
     owedByDivision[division] = (owedByDivision[division] || 0) + 1;
   });
 
+  // Which patches came back, per division: division -> patch name -> repeat count. The Report shows
+  // this league-wide so the owner can see what is coming round again without opening every tab.
+  var repeatsByDivision = {};
+  repeatLines.forEach(function (line) {
+    var division = line.division || 'no division';
+    var byPatch = repeatsByDivision[division] || (repeatsByDivision[division] = {});
+    byPatch[line.patchName] = (byPatch[line.patchName] || 0) + 1;
+  });
+
   var names = reporterNames_();
   var numbers = reporterNumbers_();
   var fixes = readDivisionFixes_();
-  writeReport_(detail, flagged.length, fixes.ignored, owedByDivision);
+  writeReport_(detail, flagged.length, fixes.ignored, owedByDivision, repeatsByDivision);
   writeDuplicates_(duplicateLines, names, numbers);
   writeRepTabs_(cells, owedLines, repeatLines, names, numbers);
 }
 
-function writeReport_(detail, duplicateCount, fixIgnored, owedByDivision) {
+function writeReport_(detail, duplicateCount, fixIgnored, owedByDivision, repeatsByDivision) {
   var sh = sheet_(SHEETS.report);
   var width = 6;
   var out = [
@@ -1053,12 +1062,41 @@ function writeReport_(detail, duplicateCount, fixIgnored, owedByDivision) {
   });
   out.push(['Total owed', owedTotal, '', '', '', '']);
 
+  // Repeats by division: one row per patch that came back, then that division's total, then the
+  // league total. Like the owed block, this is a count, never money.
+  var repeatDivisions = Object.keys(repeatsByDivision || {}).sort(function (a, b) {
+    if (a === 'no division') return 1;
+    if (b === 'no division') return -1;
+    return compare_(a, b);
+  });
+  var repeatTotal = 0;
+
+  out.push(['', '', '', '', '', '']);
+  var repeatTitleRow = out.length + 1;
+  out.push(['Repeat patches by division', '', '', '', '', '']);
+  var repeatHeaderRow = out.length + 1;
+  out.push(['Division', 'Patch type', 'Repeats', '', '', '']);
+  if (!repeatDivisions.length) out.push(['No repeats.', '', '', '', '', '']);
+  repeatDivisions.forEach(function (division) {
+    var byPatch = repeatsByDivision[division];
+    var divisionTotal = 0;
+    Object.keys(byPatch).sort(compare_).forEach(function (patchName) {
+      out.push([division, patchName, byPatch[patchName], '', '', '']);
+      divisionTotal += byPatch[patchName];
+    });
+    repeatTotal += divisionTotal;
+    out.push([division, 'Division total', divisionTotal, '', '', '']);
+  });
+  out.push(['Total repeats', '', repeatTotal, '', '', '']);
+
   sh.clearContents();
   sh.getRange(1, 1, out.length, width).setValues(out);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   sh.getRange(4, 1, 1, width).setFontWeight('bold');
   sh.getRange(owedTitleRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(owedHeaderRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(repeatTitleRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(repeatHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.setFrozenRows(1);
 
   if (detailCount > 0) {

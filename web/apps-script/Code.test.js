@@ -741,6 +741,69 @@ test('a division-less owed line is listed last, and a void takes it out of the R
   assert.deepStrictEqual(rows.find((r) => String(r[0]) === 'Total owed').slice(0, 2), ['Total owed', 1]);
 });
 
+// The Report's repeat block: the rows from its header to the row before 'Total repeats'.
+function repeatBlock(rows) {
+  const start = rows.findIndex((r) => String(r[0]) === 'Repeat patches by division');
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < rows.length; i++) {
+    if (/^Total repeats/.test(String(rows[i][0]))) break;
+    // "No repeats." sits alone in column A, so it is not a data row.
+    if (String(rows[i][0]) === 'No repeats.') continue;
+    out.push(rows[i]);
+  }
+  return out;
+}
+
+test('the Report totals the repeat patches, and which patch came back, per division', () => {
+  const fresh = freshEnv();
+  const award = (division, name) => ({
+    playerNumber: '12345',
+    division: division,
+    dateEarned: '2026-06-02',
+    patches: [{ name: name, awardedAtTime: true, fulfilledDate: null, optedForRaffle: false }]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      award('012', '8-Ball on the Break'),
+      award('012', '8-Ball on the Break'), // the repeat
+      award('013', 'Mini Slam'),
+      award('013', 'Mini Slam') // the repeat
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  assert.deepStrictEqual(repeatBlock(rowsOf(fresh.env, 'Report')).map((r) => r.slice(0, 3)), [
+    ['Division', 'Patch type', 'Repeats'],
+    ['012', '8-Ball on the Break', 1],
+    ['012', 'Division total', 1],
+    ['013', 'Mini Slam', 1],
+    ['013', 'Division total', 1]
+  ]);
+  assert.deepStrictEqual(
+    rowsOf(fresh.env, 'Report').find((r) => String(r[0]) === 'Total repeats').slice(0, 3),
+    ['Total repeats', '', 2],
+    'one division total each, and a league total'
+  );
+});
+
+test('the Report says so when nothing has come back yet', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    repeatBlock(rows).map((r) => r.slice(0, 3)),
+    [['Division', 'Patch type', 'Repeats']]
+  );
+  assert.ok(rows.some((r) => String(r[0]) === 'No repeats.'), 'the empty block is labelled');
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total repeats').slice(0, 3),
+    ['Total repeats', '', 0]
+  );
+});
+
 test('drops a generated tab once it has nothing left to show', () => {
   const fresh = freshEnv();
   const payload = fixture(fresh.env, { token: fresh.token });
