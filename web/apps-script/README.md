@@ -346,8 +346,9 @@ did not finish.
 
 **The header line** (row 2) carries the things you check first, so none of them needs a scroll to
 the bottom blocks: when the report was refreshed, how many duplicate groups are waiting, how many
-division fixes were ignored, and how many patches the league still owes — `… · 4 patch(es) still
-owed — see Owed patches by division`, or `nothing still owed` when there are none.
+division fixes were ignored, how many patches the league still owes and how many repeats came back
+— `… · 4 patch(es) still owed — see Owed patches by division · 2 repeat patch(es) — see Repeat
+patches by division`, or `nothing still owed` and `no repeat patches` when there are none.
 
 **What is excluded, deliberately:**
 

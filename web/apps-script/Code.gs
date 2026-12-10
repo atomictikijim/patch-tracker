@@ -1028,6 +1028,33 @@ function writeReport_(
     owedTotal += owedByDivision[division];
   });
 
+  // Which patches came back, per division: a count per patch and division, then every one of those
+  // repeats listed with the player, the repeat number and the date. Both come from this one sorted
+  // list, so the count and the rows under it cannot disagree — and it is built before the header
+  // line, which carries the repeat total beside the owed and duplicate counts.
+  var repeatRows = (repeatLines || []).slice().sort(function (a, b) {
+    var aDivision = a.division || 'no division';
+    var bDivision = b.division || 'no division';
+    if (aDivision === 'no division' && bDivision !== 'no division') return 1;
+    if (bDivision === 'no division' && aDivision !== 'no division') return -1;
+    return compare_(aDivision, bDivision) ||
+      compare_(a.patchName, b.patchName) ||
+      compare_(a.playerNumber, b.playerNumber) ||
+      (a.repeatNumber - b.repeatNumber) ||
+      compare_(a.dateEarned, b.dateEarned);
+  });
+  var repeatTotal = repeatRows.length;
+  var repeatsByDivision = {};
+  repeatRows.forEach(function (line) {
+    var division = line.division || 'no division';
+    var byPatch = repeatsByDivision[division] || (repeatsByDivision[division] = {});
+    var cell = byPatch[line.patchName] ||
+      (byPatch[line.patchName] = { repeats: 0, unpaid: 0, notGiven: 0 });
+    cell.repeats++;
+    if (!line.feePaid) cell.unpaid++;
+    if (!line.issued) cell.notGiven++;
+  });
+
   var out = [
     ['Patch Tracker — report', '', '', '', '', ''],
     [
@@ -1041,7 +1068,10 @@ function writeReport_(
           : '') +
         (owedTotal
           ? ' · ' + owedTotal + ' patch(es) still owed — see Owed patches by division'
-          : ' · nothing still owed'),
+          : ' · nothing still owed') +
+        (repeatTotal
+          ? ' · ' + repeatTotal + ' repeat patch(es) — see Repeat patches by division'
+          : ' · no repeat patches'),
       '', '', '', '', ''
     ],
     ['', '', '', '', '', ''],
@@ -1119,31 +1149,6 @@ function writeReport_(
     ]);
   });
 
-  // Which patches came back, per division: a count per patch and division, then every one of those
-  // repeats listed with the player, the repeat number and the date. Both come from this one sorted
-  // list, so the count and the rows under it cannot disagree.
-  var repeatRows = (repeatLines || []).slice().sort(function (a, b) {
-    var aDivision = a.division || 'no division';
-    var bDivision = b.division || 'no division';
-    if (aDivision === 'no division' && bDivision !== 'no division') return 1;
-    if (bDivision === 'no division' && aDivision !== 'no division') return -1;
-    return compare_(aDivision, bDivision) ||
-      compare_(a.patchName, b.patchName) ||
-      compare_(a.playerNumber, b.playerNumber) ||
-      (a.repeatNumber - b.repeatNumber) ||
-      compare_(a.dateEarned, b.dateEarned);
-  });
-  var repeatsByDivision = {};
-  repeatRows.forEach(function (line) {
-    var division = line.division || 'no division';
-    var byPatch = repeatsByDivision[division] || (repeatsByDivision[division] = {});
-    var cell = byPatch[line.patchName] ||
-      (byPatch[line.patchName] = { repeats: 0, unpaid: 0, notGiven: 0 });
-    cell.repeats++;
-    if (!line.feePaid) cell.unpaid++;
-    if (!line.issued) cell.notGiven++;
-  });
-
   // Repeats by division: one row per patch that came back, then that division's total, then the
   // league total. Like the owed block, this is a count, never money.
   var repeatDivisions = Object.keys(repeatsByDivision || {}).sort(function (a, b) {
@@ -1151,7 +1156,6 @@ function writeReport_(
     if (b === 'no division') return -1;
     return compare_(a, b);
   });
-  var repeatTotal = 0;
   var repeatUnpaid = 0;
   var repeatNotGiven = 0;
 
@@ -1175,7 +1179,6 @@ function writeReport_(
       divisionUnpaid += cell.unpaid;
       divisionNotGiven += cell.notGiven;
     });
-    repeatTotal += divisionTotal;
     repeatUnpaid += divisionUnpaid;
     repeatNotGiven += divisionNotGiven;
     out.push([

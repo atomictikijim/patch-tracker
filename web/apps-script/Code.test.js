@@ -913,6 +913,13 @@ test('the Report totals the repeat patches, and which patch came back, per divis
     ],
     'each repeat is listed with its division, player, patch and repeat number'
   );
+
+  const header = String(rowsOf(fresh.env, 'Report')[1][0]);
+  assert.ok(header.includes('2 repeat patch(es)'), 'the header line carries the count: ' + header);
+  assert.ok(
+    header.indexOf('repeat patch(es)') > header.indexOf('duplicate'),
+    'it sits beside the owed and duplicate counts: ' + header
+  );
 });
 
 test('the repeat list numbers each repeat of one player, per patch and division', () => {
@@ -959,6 +966,10 @@ test('the Report says so when nothing has come back yet', () => {
     [['Division', 'Patch type', 'Repeats']]
   );
   assert.ok(rows.some((r) => String(r[0]) === 'No repeats.'), 'the empty block is labelled');
+  assert.ok(
+    String(rows[1][0]).includes('no repeat patches'),
+    'the header line says so too: ' + String(rows[1][0])
+  );
   assert.deepStrictEqual(
     repeatList(rows).map((r) => r.slice(0, 2)),
     [['Division', 'Player']],
