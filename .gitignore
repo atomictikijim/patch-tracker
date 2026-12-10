@@ -32,3 +32,6 @@ app/release/
 /keystore/
 .kotlin/
 .superpowers/
+
+# Codemagic writes the new-rep guide screenshots here; they are build artifacts, not sources.
+ios/Screenshots/
