@@ -1155,6 +1155,26 @@ copied into `docs/screenshots/`, and pictures 13 and 14 are the same session scr
 `ios/scripts/rename-screenshot-attachments.py`, `codemagic.yaml`,
 `docs/screenshots/README.md`, `docs/getting-started.md`. No version bump (0.1.18).
 
+### 2026-12-10 — The guide is also a PDF manual
+
+**Type:** Feature (docs)
+**What happened:** A rep asked for a printable copy. `docs/getting-started.md` is Markdown with 25
+pictures, and this machine has no pandoc, no Python-Markdown and no WeasyPrint — only Chrome.
+**Resolution / decision:** `docs/build-manual.py` converts the Markdown itself (headings, lists,
+tables, blockquotes, inline code, links, pictures), writes a styled A4 page, and prints it with the
+Chrome that is installed, so nothing has to be installed and the Markdown stays the only source.
+Pictures are grouped into one row per step: Android left, iPhone right, with the alt text as a
+caption, so a step and both phones stay on one page. `git` keeps the PDF and ignores the generated
+HTML. Rebuild with `python docs/build-manual.py` after a guide or picture change.
+**Rejected:** adding a Markdown library to the machine (a dependency for one file), and a
+hand-written Python PDF (re-typesetting by hand, and the tables and lists would drift from the
+Markdown).
+**Known gap:** the PDF has no page numbers — Chrome's print-to-PDF takes either no header/footer or
+its own file-path header, and page numbers would need a PDF library. The contents page still links
+to each part.
+**Related metadata:** `docs/build-manual.py`, `docs/getting-started.pdf`, `.gitignore`,
+`docs/getting-started.md`. No version bump (0.1.18).
+
 ### 2026-12-10 — Build 154's iPhone pictures: ten kept, five rejected
 
 **Type:** Bug (test) + partial result

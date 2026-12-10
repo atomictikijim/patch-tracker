@@ -38,3 +38,6 @@ ios/Screenshots/
 
 # Downloaded Codemagic artifact bundles (the pictures they hold are copied in by hand)
 docs/screenshots/*_artifacts.zip
+
+# Generated when the PDF manual is built (docs/getting-started.pdf is kept)
+docs/getting-started.manual.html

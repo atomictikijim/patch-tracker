@@ -373,3 +373,8 @@ The pictures live in [`screenshots/`](screenshots/). Each one is named for the
 phone it came from, `app-android-NN-…` or `app-ios-NN-…`, so the two versions can
 sit side by side. The list of pictures still to take, and what each must show, is
 in [`screenshots/README.md`](screenshots/README.md).
+
+**A printed copy:** [`getting-started.pdf`](getting-started.pdf) is this guide as
+an A4 manual, with each step's Android and iPhone pictures side by side. After a
+change to this file or to a picture, rebuild it with
+`python docs/build-manual.py`.
