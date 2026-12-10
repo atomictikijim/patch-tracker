@@ -33,6 +33,9 @@ struct PlayerLookupField: View {
             HStack {
                 TextField(label, text: $query, prompt: Text(players.isEmpty ? "No players available" : "Type a name to search"))
                     .focused($focused)
+                    // Named so the new-rep screenshot test can find this field without guessing
+                    // which text field it is on the award form.
+                    .accessibilityIdentifier("playerLookupField")
                     .onChange(of: query) { _, new in
                         if let currentSelection = selected, new != display(currentSelection) { selected = nil }
                     }

@@ -1155,6 +1155,32 @@ copied into `docs/screenshots/`, and pictures 13 and 14 are the same session scr
 `ios/scripts/rename-screenshot-attachments.py`, `codemagic.yaml`,
 `docs/screenshots/README.md`, `docs/getting-started.md`. No version bump (0.1.18).
 
+### 2026-12-10 — The iPhone screenshot test stops guessing
+
+**Type:** Change
+**What happened:** `NewRepGuideScreenshots` had never compiled, let alone run, and it was written
+from guesses: it looked for `app.textFields.firstMatch` on the award form (a form with several text
+fields), tapped a bare `Dana` when the suggestion row reads `Dana (#11111)`, hunted the patch picker
+by placeholder text, and leaned on `sleep` for every transition. One moved control would have cost
+the whole run, on a machine nobody watches.
+**Resolution / decision:** Four accessibility identifiers in the app, no behaviour change:
+`playerLookupField`, `patchPicker`, `reportURLField`, `reportTokenField` (the settings page already
+had `restoreButton` and `syncNowButton`, which the test now uses too). The test waits for the
+control it is about to tap (15 s, 60 s for the first tab) instead of sleeping, clears a field before
+typing so no remembered value reaches a picture, closes the keyboard by Return then by key label,
+scrolls up to four times to reach the lower controls, pins the language with `-AppleLanguages (en)`,
+and keeps a visible-label fallback for every identifier. Each step stays guarded, so a screen that
+moves costs one picture, not the run.
+**Rejected:** fixing the test after the first CI log (a macOS run per guess), and driving the app
+through the seed only (the pictures have to match the screen a rep actually sees).
+**Not checked:** no Swift toolchain on this Windows machine, so neither the app nor the test has been
+compiled since; the first `ios-ci` run on a commit under `ios/` is what proves them. Only the
+bracket balance and the fifteen picture names were checked locally.
+**Related metadata:** `ios/PatchTrackerUITests/NewRepGuideScreenshots.swift`,
+`ios/PatchTracker/UI/Components/PlayerLookupField.swift`,
+`ios/PatchTracker/UI/Patches/PatchEditView.swift`,
+`ios/PatchTracker/UI/Components/SyncSettingsView.swift`. No version bump (0.1.18).
+
 ### 2026-12-10 — Three Android guide pictures are drawn, not photographed
 
 **Type:** Decision

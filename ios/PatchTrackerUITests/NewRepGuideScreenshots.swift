@@ -14,9 +14,19 @@ import XCTest
 /// owed. The simulator's store is thrown away after the run.
 ///
 /// Picture 01 (the app icon on the home screen) is taken by a shell step, because an app cannot
-/// screenshot its own icon. Every step here is guarded, so one screen that moved does not cost the
-/// other pictures: `continueAfterFailure` is on and each query is checked before it is tapped.
+/// screenshot its own icon.
+///
+/// **Built to survive a moved button.** The test runs on a macOS machine nobody is watching, so it
+/// keeps going after a failed step (`continueAfterFailure`), waits for the thing it is about to tap
+/// instead of sleeping a fixed time, and finds controls by the identifiers the app sets
+/// (`playerLookupField`, `patchPicker`, `reportURLField`, `reportTokenField`) with the visible label
+/// only as a fallback. A step that cannot find its control still attaches the picture it has, so one
+/// rearranged screen costs one picture, not the run.
 final class NewRepGuideScreenshots: XCTestCase {
+
+    /// How long to wait for a control before giving up on a step. Generous: a cold simulator on CI
+    /// can take several seconds to draw a list.
+    private let patience: TimeInterval = 15
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -27,110 +37,129 @@ final class NewRepGuideScreenshots: XCTestCase {
         app.launchArguments = [
             "-league_report_url", "",
             "-league_report_token", "",
+            // Pin the language, so the labels below match even if the simulator's default differs.
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
             "--uitest-reset-guide-reporting",
             "--uitest-seed-guide-data",
         ]
         app.launch()
 
+        // The seeded store has to load before the first tab appears, and a cold simulator is slow.
+        XCTAssertTrue(
+            app.buttons["Players"].waitForExistence(timeout: 60),
+            "The app never showed its tab bar, so no picture after this one means anything."
+        )
+        settle()
+
         // 02 — the five tabs, on the Patches screen.
-        waitForTabs(app)
-        sleep(2)
+        openTab("Patches", in: app)
         shot("app-ios-02-five-tabs", app)
 
         // 03 — the Players list.
         openTab("Players", in: app)
-        sleep(1)
+        waitForAny([app.staticTexts["Dana"], app.buttons["Add player"]], app)
         shot("app-ios-03-players", app)
 
         // 04 — the Add Player form, filled in with a fourth placeholder player.
-        if tap(app.buttons["Add player"]) {
-            typeInto(app.textFields["Player Name"], "Riley")
-            typeInto(app.textFields["Player Number"], "44444")
+        if tap(app.buttons["Add player"], app) {
+            type("Riley", into: app.textFields["Player Name"], app: app)
+            type("44444", into: app.textFields["Player Number"], app: app)
             dismissKeyboard(app)
-            sleep(1)
             shot("app-ios-04-add-player", app)
-            _ = tap(app.buttons["Cancel"])
+            _ = tap(app.buttons["Cancel"], app)
         }
 
         // 05 — one saved team, with its division and its captain.
         openTab("Teams", in: app)
-        sleep(1)
-        if tap(app.staticTexts["Sharks"].firstMatch) {
-            sleep(2)
-            shot("app-ios-05-team", app)
-            goBack(app)
+        if waitForAny([app.staticTexts["Sharks"], app.buttons["Sharks"]], app) {
+            if tap(app.staticTexts["Sharks"], app) || tap(app.buttons["Sharks"], app) {
+                waitForAny([app.staticTexts["012"], app.navigationBars.buttons["BackButton"]], app)
+                shot("app-ios-05-team", app)
+                goBack(app)
+            } else {
+                shot("app-ios-05-team", app)
+            }
         } else {
             shot("app-ios-05-team", app)
         }
 
         // 06 — the Sessions tab, with the current session.
         openTab("Sessions", in: app)
-        sleep(1)
+        waitForAny([app.staticTexts["Fall 2026"]], app)
         shot("app-ios-06-sessions", app)
 
-        // 08 — the Patches list with one owed row.
+        // 08 — the Patches list with one owed row, taken before the row is fulfilled.
         openTab("Patches", in: app)
-        sleep(1)
+        waitForAny([app.buttons["Add patch award"]], app)
         shot("app-ios-08-owed-row", app)
 
         // 09 — the same list after Mark Fulfilled, which needs no confirmation.
-        if tap(app.buttons["Mark Fulfilled"].firstMatch) {
-            sleep(2)
+        if tap(app.buttons["Mark Fulfilled"], app) {
+            // The row's badge changes from Owed to Awarded; wait for that rather than a fixed time.
+            waitForAny([app.buttons["Mark Fulfilled"]], app, expectDisappearance: true)
         }
         shot("app-ios-09-fulfill", app)
 
-        // 07 — the Add Patch Award form with a player picked.
-        if tap(app.buttons["Add patch award"]) {
-            sleep(2)
-            let playerField = app.textFields.firstMatch
-            if playerField.waitForExistence(timeout: 5) {
-                typeInto(playerField, "Dana")
-                // The suggestion list appears under the field; the first row is the player.
-                if tap(app.staticTexts["Dana"].firstMatch) || tap(app.buttons["Dana"].firstMatch) {
+        // 07 — the Add Patch Award form with a player and a patch picked.
+        if tap(app.buttons["Add patch award"], app) {
+            _ = waitForAny([app.navigationBars["Add Patch Award"]], app)
+            let playerField = app.textFields["playerLookupField"].exists
+                ? app.textFields["playerLookupField"]
+                : app.textFields["Player"]
+            if type("Dana", into: playerField, app: app) {
+                // The suggestion row reads "Dana (#11111)"; match its start, not the bare name.
+                let suggestion = app.buttons.matching(
+                    NSPredicate(format: "label BEGINSWITH %@", "Dana (")
+                ).firstMatch
+                if tap(suggestion, app) {
                     dismissKeyboard(app)
-                    sleep(2)
                 }
             }
-            pickFirstPatchIfPossible(app)
+            pickPatch("8-Ball on the Break", in: app)
             shot("app-ios-07-add-award", app)
-            _ = tap(app.buttons["Cancel"])
+            _ = tap(app.buttons["Cancel"], app)
         }
 
         // 10 — the Sessions tab's top bar, where the gear lives on iPhone and iPad.
         openTab("Sessions", in: app)
-        sleep(1)
+        waitForAny([app.buttons["League reporting settings"]], app)
         shot("app-ios-10-gear", app)
 
         // 11 — League Reporting, blank.
-        if tap(app.buttons["League reporting settings"]) {
-            sleep(2)
+        if tap(app.buttons["League reporting settings"], app) {
+            _ = waitForAny([app.navigationBars["League Reporting"]], app)
             shot("app-ios-11-reporting-empty", app)
 
             // 12 — the same page with a clearly fake link and token typed in.
-            if app.textFields.firstMatch.waitForExistence(timeout: 5) {
-                typeInto(app.textFields.firstMatch, "https://script.google.com/macros/s/FAKE-not-a-real-id/exec")
-                typeInto(app.secureTextFields.firstMatch, "not-a-real-token")
+            let urlField = app.textFields["reportURLField"].exists
+                ? app.textFields["reportURLField"]
+                : app.textFields.firstMatch
+            let tokenField = app.secureTextFields["reportTokenField"].exists
+                ? app.secureTextFields["reportTokenField"]
+                : app.secureTextFields.firstMatch
+            if type("https://script.google.com/macros/s/FAKE-not-a-real-id/exec", into: urlField, app: app)
+                && type("not-a-real-token", into: tokenField, app: app) {
                 dismissKeyboard(app)
-                sleep(1)
                 shot("app-ios-12-reporting-filled", app)
             }
-            _ = tap(app.buttons["Done"])
+            _ = tap(app.buttons["Done"], app)
 
             // 15 — the Restore button, further down the same page.
-            if tap(app.buttons["League reporting settings"]) {
-                sleep(2)
-                app.swipeUp()
-                sleep(1)
+            if tap(app.buttons["League reporting settings"], app) {
+                let restore = app.buttons["restoreButton"].exists
+                    ? app.buttons["restoreButton"]
+                    : app.buttons["Restore from the league report"]
+                scroll(app, until: restore)
                 shot("app-ios-15-restore", app)
-                _ = tap(app.buttons["Done"])
+                _ = tap(app.buttons["Done"], app)
             }
         }
 
         // 13 and 14 — a session's screen: Sync now, then Export Backup.
         openTab("Sessions", in: app)
-        sleep(1)
-        if tap(app.staticTexts["Fall 2026"].firstMatch) {
-            sleep(2)
+        if tap(app.staticTexts["Fall 2026"], app) || tap(app.buttons["Fall 2026"], app) {
+            waitForAny([app.buttons["syncNowButton"], app.buttons["Export Backup"]], app)
             shot("app-ios-13-sync", app)
             shot("app-ios-14-export", app)
         }
@@ -146,63 +175,113 @@ final class NewRepGuideScreenshots: XCTestCase {
         add(attachment)
     }
 
+    /// A short pause for a push animation or a list settling. Used only where no element can be
+    /// waited on, because a fixed sleep is what makes a test this long flaky.
+    private func settle(_ seconds: TimeInterval = 0.8) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    /// Waits for the first of `elements` to exist, and returns whether one did.
     @discardableResult
-    private func tap(_ element: XCUIElement) -> Bool {
-        guard element.waitForExistence(timeout: 5) else { return false }
+    private func waitForAny(
+        _ elements: [XCUIElement],
+        _ app: XCUIApplication,  // kept in the call for symmetry with the other helpers
+        expectDisappearance: Bool = false
+    ) -> Bool {
+        let deadline = Date().addingTimeInterval(patience)
+        repeat {
+            for element in elements {
+                if expectDisappearance {
+                    if !element.exists { return true }
+                } else if element.exists && element.isHittable {
+                    return true
+                }
+            }
+            settle(0.3)
+        } while Date() < deadline
+        return false
+    }
+
+    @discardableResult
+    private func tap(_ element: XCUIElement, _ app: XCUIApplication) -> Bool {
+        guard element.waitForExistence(timeout: patience) else { return false }
+        if !element.isHittable { scroll(app, until: element) }
+        guard element.isHittable else { return false }
         element.tap()
+        settle(0.4)
         return true
     }
 
-    private func typeInto(_ element: XCUIElement, _ text: String) {
-        guard element.waitForExistence(timeout: 5) else { return }
+    /// Replaces whatever the field holds: a seeded or remembered value would make the picture wrong.
+    @discardableResult
+    private func type(_ text: String, into element: XCUIElement, app: XCUIApplication) -> Bool {
+        guard element.waitForExistence(timeout: patience) else { return false }
+        if !element.isHittable { scroll(app, until: element) }
+        guard element.isHittable else { return false }
         element.tap()
-        element.typeText(text)
-    }
-
-    private func dismissKeyboard(_ app: XCUIApplication) {
-        if app.keyboards.buttons["return"].exists {
-            app.keyboards.buttons["return"].tap()
-        } else if app.keyboards.buttons["Done"].exists {
-            app.keyboards.buttons["Done"].tap()
+        settle(0.3)
+        if let existing = element.value as? String, !existing.isEmpty, existing != element.placeholderValue {
+            element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count + 5))
         }
+        element.typeText(text)
+        return true
     }
 
-    private func waitForTabs(_ app: XCUIApplication) {
-        _ = app.tabBars.firstMatch.waitForExistence(timeout: 30)
+    /// Return closes a one-line field's keyboard; the keyboard's own key is the fallback, because a
+    /// form's Return key can be labelled "done", "next" or "Search".
+    private func dismissKeyboard(_ app: XCUIApplication) {
+        guard app.keyboards.count > 0 else { return }
+        let key = app.keyboards.buttons["return"].exists
+            ? app.keyboards.buttons["return"]
+            : app.keyboards.buttons["Done"]
+        if key.exists {
+            key.tap()
+        } else if app.keyboards.count > 0 {
+            app.typeText("\n")
+        }
+        settle(0.3)
     }
 
-    /// iOS draws the tab bar as its own floating control, so a tab may be a plain button.
+    /// iOS draws the tab bar as its own floating control, so a tab may be a plain button, and on
+    /// iOS 26 it may sit outside `tabBars`. Waits for the tab's screen before returning.
     private func openTab(_ title: String, in app: XCUIApplication) {
-        let inTabBar = app.tabBars.buttons[title]
-        if inTabBar.exists {
-            inTabBar.tap()
+        if app.tabBars.buttons[title].waitForExistence(timeout: 3) {
+            app.tabBars.buttons[title].tap()
+        } else if tap(app.buttons[title], app) {
+            // tapped
+        } else {
             return
         }
-        _ = tap(app.buttons[title])
+        _ = waitForAny([app.navigationBars[title]], app)
+        settle()
     }
 
     private func goBack(_ app: XCUIApplication) {
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        if back.exists { back.tap() }
+        let back = app.navigationBars.buttons["BackButton"].exists
+            ? app.navigationBars.buttons["BackButton"]
+            : app.navigationBars.buttons.element(boundBy: 0)
+        if back.exists && back.isHittable { back.tap() }
+        settle()
     }
 
-    /// Best effort: the patch picker's own label is not pinned, so this tries the likely ones and
-    /// takes the first 8-Ball patch it finds. A picture without a patch picked is still usable.
-    private func pickFirstPatchIfPossible(_ app: XCUIApplication) {
-        for label in ["Select a patch", "Patch", "Choose a patch"] {
-            let picker = app.buttons[label].firstMatch
-            if picker.waitForExistence(timeout: 2) {
-                picker.tap()
-                sleep(1)
-                let choice = app.buttons.matching(
-                    NSPredicate(format: "label CONTAINS[c] %@", "8-Ball")
-                ).firstMatch
-                if choice.waitForExistence(timeout: 3) {
-                    choice.tap()
-                    sleep(1)
-                }
-                return
-            }
+    /// Swipes up until `element` is on screen, at most four times, so a longer page still shows its
+    /// lower controls.
+    private func scroll(_ app: XCUIApplication, until element: XCUIElement) {
+        for _ in 0..<4 where !(element.exists && element.isHittable) {
+            app.swipeUp()
+            settle(0.5)
         }
+    }
+
+    /// Opens the patch picker by identifier, with the placeholder label as the fallback, then picks
+    /// `name`. A picture without a patch picked is still usable, so a miss is not a failure.
+    private func pickPatch(_ name: String, in app: XCUIApplication) {
+        let picker = app.buttons["patchPicker"].exists
+            ? app.buttons["patchPicker"]
+            : app.buttons["Select a patch"]
+        guard tap(picker, app) else { return }
+        if tap(app.buttons[name], app) { return }
+        // The menu may show the patch types as plain text on some iOS versions.
+        _ = tap(app.staticTexts[name], app)
     }
 }

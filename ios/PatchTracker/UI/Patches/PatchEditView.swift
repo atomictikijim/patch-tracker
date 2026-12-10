@@ -299,6 +299,9 @@ struct PatchEditView: View {
                         Spacer()
                         Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary)
                     }
+                    // Named so the new-rep screenshot test can open this picker by identifier
+                    // rather than by the placeholder text, which changes once a patch is picked.
+                    .accessibilityIdentifier("patchPicker")
                 }
                 if lines.count > 1 {
                     Button(role: .destructive) {

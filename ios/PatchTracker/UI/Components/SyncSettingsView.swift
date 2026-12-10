@@ -41,9 +41,11 @@ struct SyncSettingsView: View {
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .accessibilityIdentifier("reportURLField")
                     SecureField("This device's token", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .accessibilityIdentifier("reportTokenField")
                 } header: {
                     Text("League Reporting")
                 } footer: {
