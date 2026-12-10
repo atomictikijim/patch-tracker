@@ -17,8 +17,10 @@ iPad version. Both work the same way. Where they differ, this guide says so.
   Part 7 shows where to type them. If the owner has not given you them, you can
   still use the app. Nothing will be sent anywhere.
 
-**About the pictures:** the Android pictures are real screenshots of the app. The
-iPhone pictures are not in place yet, so a short note stands in for them; a
+**About the pictures:** the Android pictures are screenshots of the app. Three of
+them (11, 12 and 15) come from the real Settings screen with the rep's own link,
+token and name painted out and made-up values written in, so no real key is shown.
+The iPhone pictures are not in place yet, so a short note stands in for them; a
 Codemagic build can produce them without a Mac, as
 [`screenshots/README.md`](screenshots/README.md) explains. Every picture is listed
 there, with what it must show.
@@ -238,11 +240,12 @@ you.
    `012, 034`.
 7. Tap the **X** at the top left to close. The app saves as you type.
 
-> **Android picture not taken yet:** `app-android-11-reporting-empty.png` — the
-> League Reporting box, empty, so a rep sees where to paste.
+![Android: the League Reporting boxes, empty](screenshots/app-android-11-reporting-empty.png)
 
-> **Android picture not taken yet:** `app-android-12-reporting-filled.png` — the
-> same box with a made-up link and token in it.
+![Android: the same boxes with a made-up link and token](screenshots/app-android-12-reporting-filled.png)
+
+The second picture uses a made-up link and a made-up token. Your real ones look
+longer.
 
 **On an iPhone or iPad**
 
@@ -331,8 +334,9 @@ sessions back.
 4. Tap **Restore from the league report** and wait.
 5. The app adds the sessions the report holds. The newest one becomes current.
 
-> **Picture not taken yet:** Android `app-android-15-restore.png` and iPhone
-> `app-ios-15-restore.png` — the Restore button.
+![Android: Restore from the league report](screenshots/app-android-15-restore.png)
+
+> **iPhone picture not taken yet:** `app-ios-15-restore.png` — the Restore button.
 
 Restore only **adds** sessions you do not already have. It never deletes
 anything. Photos do not come back, because photos never leave the old phone.

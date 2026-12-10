@@ -1154,3 +1154,29 @@ copied into `docs/screenshots/`, and pictures 13 and 14 are the same session scr
 `ios/PatchTracker/Data/Seeder.swift`, `ios/PatchTracker/App/PatchTrackerApp.swift`,
 `ios/scripts/rename-screenshot-attachments.py`, `codemagic.yaml`,
 `docs/screenshots/README.md`, `docs/getting-started.md`. No version bump (0.1.18).
+
+### 2026-12-10 — Three Android guide pictures are drawn, not photographed
+
+**Type:** Decision
+**What happened:** Twelve of the fifteen Android pictures in `docs/getting-started.md` were
+screenshots from the owner's tablet. The other three are the League Reporting page (11 empty, 12
+filled in) and the page with the Restore button (15), and that page on this tablet shows the owner's
+real report link, name, player number and divisions. A screenshot of it cannot go in a public repo,
+and typing a made-up token to photograph the filled-in state would overwrite the real one — which
+cannot be recovered, because the sheet keeps only its SHA-256 hash.
+**Resolution / decision:** Draw the three from the real screen instead of photographing them, on the
+owner's own suggestion. `docs/screenshots/render-android-settings.py` keeps the real screen's layout
+and colours, paints each field's interior with that field's own fill colour, and writes the values
+back: 11 the app's own hint (`https://script.google.com/macros/s/…/exec`) and an empty token box, 12
+a clearly fake link (`…/FAKE-not-a-real-id/exec`) and a masked token, 15 the hint texts `12345`,
+`Dana` and `012, 034` with the **Restore from the league report** button. The guide and
+`docs/screenshots/README.md` both say those three carry made-up values, so nobody mistakes them for
+a device's own screen. The script is committed, takes the source screenshot and output folder as
+arguments, and was checked to reproduce the three files byte for byte from the source it was made
+from. Rejected: leaving the three as placeholders (a rep reading the setup section has nothing to
+match the screen against), and generating them from scratch (the font and spacing would not match
+the other twelve pictures). Replace them with real screenshots when a device with blank League
+Reporting settings is free.
+**Related metadata:** `docs/screenshots/render-android-settings.py`,
+`docs/screenshots/app-android-{11,12,15}-*.png`, `docs/getting-started.md`,
+`docs/screenshots/README.md`. No version bump (0.1.18).

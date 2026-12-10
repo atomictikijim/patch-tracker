@@ -30,18 +30,21 @@ Some things are redacted on purpose: the `initSheet` device token (`11`), the de
 `app-android-NN-<step>.png` and `app-ios-NN-<step>.png`. The guide points at these exact names, so a
 file dropped in this folder appears in it with no edit.
 
-**Taken, Android (2026-12-10, Samsung SM-P613 tablet, 1200×2000):** 01, 02, 03, 04, 05, 06, 07,
-08, 09, 10, 13, 14. They use three made-up players (Dana #11111, Sam #22222, Jamie #33333), one team
-(Sharks, division 012) and one session (Fall 2026). All of that test data was deleted afterwards. 13
-and 14 are cropped to stop above the session screen's `Reporting as …` line, which names the real rep.
+**Taken, Android (2026-12-10, Samsung SM-P613 tablet, 1200×2000):** all fifteen. 01–10, 13 and 14
+are plain screenshots, using three made-up players (Dana #11111, Sam #22222, Jamie #33333), one team
+(Sharks, division 012) and one session (Fall 2026); that test data was deleted afterwards. 13 and 14
+are cropped to stop above the session screen's `Reporting as …` line, which names the real rep.
+
+**Drawn, not photographed: Android 11, 12 and 15.** The Settings page on that tablet shows the
+owner's own link, token, name, player number and divisions, and typing a made-up token there would
+overwrite the real one, which cannot be recovered (the sheet holds only its hash). So those three
+pictures keep the real screen's layout and colours and replace the text inside the boxes: 11 shows
+the empty page with the app's own hints, 12 a made-up link (`…/FAKE-not-a-real-id/exec`) and a
+made-up token, and 15 the blank identity boxes with the **Restore from the league report** button.
+No real value is in any of them. Replace them with real screenshots when a phone or tablet with
+blank League Reporting settings is free.
 
 **Still to take:**
-
-- **Android 11, 12, 15 — cannot be taken on a configured tablet.** The Settings page shows the
-  owner's real report link, name, player number and divisions, and pasting a made-up link or token to
-  photograph the filled-in state would overwrite the real token, which cannot be recovered (only its
-  hash is on the sheet). Take these three on a phone or tablet **with blank League Reporting
-  settings**, or on a scratch install. A real token must never appear in this folder.
 - **All 15 iPhone/iPad pictures — `ios-ci` produces them.** `NewRepGuideScreenshots`
   (`ios/PatchTrackerUITests`) drives the app on the simulator with `--uitest-seed-guide-data`
   (made-up players, one team, one session) and blank League Reporting settings, and attaches one
