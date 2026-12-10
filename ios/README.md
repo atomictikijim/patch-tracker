@@ -103,7 +103,7 @@ PatchTracker/
   player-number and division checks that gate a send.
 - **Test builds** — `native-ios-unsigned` packages an unsigned device `.ipa` when an
   `ios-unsigned-*` tag is pushed, for testers to sign with Sideloadly; the steps and the
-  7-day re-sign rule are in [`../docs/tester-install-v0.1.18.md`](../docs/tester-install-v0.1.18.md).
+  7-day re-sign rule are in [`../docs/tester-install.md`](../docs/tester-install.md).
 
 Still pending: the signed `ios-testflight` workflow (needs Apple Developer Program
 enrollment). See [`../IOS_PORT_PLAN.md`](../IOS_PORT_PLAN.md).

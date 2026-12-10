@@ -1,10 +1,11 @@
-# Patch Tracker v0.1.18 — tester install guide
+# Patch Tracker — tester install guide
 
 Patch Tracker records the patches APA pool-league players earn: who earned what,
 in which session, and whether the patch was handed over or is still owed.
 
-This page has the install steps for the test build of **v0.1.18** (Android
-`versionCode` 11, iPhone build 11). Thanks for trying it.
+This page has the install steps for the current test build, which is **v0.1.18**
+(Android `versionCode` 11, iPhone build 11). It is rewritten for each new build, so
+the link stays the same and keeps working. Thanks for trying it.
 
 ---
 
