@@ -252,7 +252,7 @@ Rewritten automatically after each upload, and on demand via **Patch Tracker →
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
 That one menu item rewrites the Report, the Duplicates tab and every per-rep tab.
 
-It has five blocks:
+It has six blocks:
 
 ```
 Session      Patch type            Issued  Unit cost  Cost     Unpriced
@@ -269,6 +269,12 @@ Division       Owed patches
 013            1
 no division    1
 Total owed     4
+
+Owed patches
+Division       Player  Patch type            Session      Date earned
+012            12345   Mini Slam             summer 2026  2026-06-02
+012            12345   Rackless              summer 2026  2026-06-02
+013            67890   9-Ball on the Break   summer 2026  2026-06-09
 
 Repeat patches by division
 Division  Patch type            Repeats  Unpaid  Not given
@@ -295,7 +301,14 @@ tab's **Owed patches** block lists, minus anything voided, and a line with no di
 its own `no division` row, after the numbered ones. It is **owed, not spend**, so it never enters
 the cost totals above.
 
-The fourth block is the repeat list: **which patches came back**, one row per patch and division,
+Under those counts, the **Owed patches** block lists every one of them: `Division | Player | Patch
+type | Session | Date earned`, sorted by division and then player number, so the Report alone names
+the player number, the patch and the division for each patch still to hand over. It reads the same
+lines as the counts above, in the same order, so a voided line leaves both and the two can never
+disagree. The `no division` lines come last here too, because those are the ones the owner has to
+sort out first.
+
+The fifth block is the repeat list: **which patches came back**, one row per patch and division,
 then that division's `Division total`, then `Total repeats`. A repeat is a patch a player already
 had in the same session and division, the same rule the rep tabs and the app use, so these rows are
 the league-wide version of each tab's **Repeat patches** block. Voided lines are not counted, and a
@@ -308,7 +321,7 @@ because the $1 is missing (the app refuses to mark such a repeat awarded) or bec
 ticked it off. A blank cell means zero. A `feePaid` cell that is blank — a line written before that
 column existed — counts as paid, the same way the phones read it.
 
-The fifth block is the raffle: **Raffle opt-ins by session**, one row per player and session with
+The sixth block is the raffle: **Raffle opt-ins by session**, one row per player and session with
 their player number and how many times they opted in, then `Total opt-ins` for the league. Every
 opt-in counts, whether the player took the patch as well or took the raffle instead of it, because
 that is the entry the raffle is drawn from. Voided lines are not counted.

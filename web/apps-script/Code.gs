@@ -973,14 +973,6 @@ function refreshReport() {
       compare_(a.reporterId, b.reporterId);
   });
 
-  // What the whole league still owes, split by division, so the owner does not have to open every
-  // rep tab to add it up. A line with no division lands in its own "no division" row.
-  var owedByDivision = {};
-  owedLines.forEach(function (line) {
-    var division = line.division || 'no division';
-    owedByDivision[division] = (owedByDivision[division] || 0) + 1;
-  });
-
   // Which patches came back, per division: division -> patch name -> count, plus how many of those
   // repeats are still unpaid and how many were not handed over yet. The Report shows this
   // league-wide so the owner can see what is coming round again without opening every tab.
@@ -1006,17 +998,37 @@ function refreshReport() {
   var numbers = reporterNumbers_();
   var fixes = readDivisionFixes_();
   writeReport_(
-    detail, flagged.length, fixes.ignored, owedByDivision, repeatsByDivision, raffleBySession
+    detail, flagged.length, fixes.ignored, owedLines, repeatsByDivision, raffleBySession
   );
   writeDuplicates_(duplicateLines, names, numbers);
   writeRepTabs_(cells, owedLines, repeatLines, names, numbers);
 }
 
 function writeReport_(
-  detail, duplicateCount, fixIgnored, owedByDivision, repeatsByDivision, raffleBySession
+  detail, duplicateCount, fixIgnored, owedLines, repeatsByDivision, raffleBySession
 ) {
   var sh = sheet_(SHEETS.report);
   var width = 6;
+
+  // What the whole league still owes, in one place: a count per division, and then every line with
+  // the player number, patch name and division the owner needs to fill the order. Sorting both from
+  // the same list means the count and the rows below it cannot disagree.
+  var owedRows = (owedLines || []).slice().sort(function (a, b) {
+    var aDivision = a.division || 'no division';
+    var bDivision = b.division || 'no division';
+    if (aDivision === 'no division' && bDivision !== 'no division') return 1;
+    if (bDivision === 'no division' && aDivision !== 'no division') return -1;
+    return compare_(aDivision, bDivision) ||
+      compare_(a.playerNumber, b.playerNumber) ||
+      compare_(a.patchName, b.patchName) ||
+      compare_(a.sessionKey, b.sessionKey) ||
+      compare_(a.dateEarned, b.dateEarned);
+  });
+  var owedByDivision = {};
+  owedRows.forEach(function (line) {
+    var division = line.division || 'no division';
+    owedByDivision[division] = (owedByDivision[division] || 0) + 1;
+  });
 
   // The league's owed count is summed before the header line is built, so it can sit in that line
   // beside the duplicate and fix counts instead of only in the block at the bottom.
@@ -1102,6 +1114,25 @@ function writeReport_(
   });
   out.push(['Total owed', owedTotal, '', '', '', '']);
 
+  // Who is owed what: every line of that count, with the player number, patch name and division, so
+  // the Report alone is enough to fill the order without opening a rep tab. Counts only, never money.
+  out.push(['', '', '', '', '', '']);
+  var owedRowsTitleRow = out.length + 1;
+  out.push(['Owed patches', '', '', '', '', '']);
+  var owedRowsHeaderRow = out.length + 1;
+  out.push(['Division', 'Player', 'Patch type', 'Session', 'Date earned', '']);
+  if (!owedRows.length) out.push(['Nothing owed.', '', '', '', '', '']);
+  owedRows.forEach(function (line) {
+    out.push([
+      line.division || 'no division',
+      line.playerNumber,
+      line.patchName,
+      line.sessionKey,
+      line.dateEarned,
+      ''
+    ]);
+  });
+
   // Repeats by division: one row per patch that came back, then that division's total, then the
   // league total. Like the owed block, this is a count, never money.
   var repeatDivisions = Object.keys(repeatsByDivision || {}).sort(function (a, b) {
@@ -1168,6 +1199,8 @@ function writeReport_(
   sh.getRange(4, 1, 1, width).setFontWeight('bold');
   sh.getRange(owedTitleRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(owedHeaderRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(owedRowsTitleRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(owedRowsHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(repeatTitleRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(repeatHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(raffleTitleRow, 1, 1, width).setFontWeight('bold');

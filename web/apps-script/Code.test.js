@@ -675,6 +675,19 @@ test('a voided line leaves both the owed and the repeat list', () => {
   assert.strictEqual(totalOn(rows, 'Total owed'), 0);
 });
 
+// The Report's owed list: the rows under the plain 'Owed patches' title (not '... by division').
+function owedList(rows) {
+  const start = rows.findIndex((r) => String(r[0]) === 'Owed patches');
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === 'Repeat patches by division') break;
+    if (String(rows[i][0]) === '') continue; // the blank rows between blocks
+    out.push(rows[i]);
+  }
+  return out;
+}
+
 // The Report's owed block: the rows from its title to the row before 'Total owed'.
 function owedBlock(rows) {
   const start = rows.findIndex((r) => String(r[0]) === 'Owed patches by division');
@@ -706,6 +719,16 @@ test('the Report totals the patches the league still owes, by division', () => {
     rows.find((r) => String(r[0]) === 'Total owed').slice(0, 2),
     ['Total owed', 3],
     'one row per division, and a league total'
+  );
+  assert.deepStrictEqual(
+    owedList(rows).map((r) => r.slice(0, 5)),
+    [
+      ['Division', 'Player', 'Patch type', 'Session', 'Date earned'],
+      ['012', '12345', 'Mini Slam', 'summer 2026', '2026-06-02'],
+      ['012', '12345', 'Rackless', 'summer 2026', '2026-06-02'],
+      ['013', '67890', '9-Ball on the Break', 'summer 2026', '2026-06-09']
+    ],
+    'each owed patch names the player, the patch and the division'
   );
 
   const header = String(rows[1][0]);
@@ -747,6 +770,15 @@ test('a division-less owed line is listed last, and a void takes it out of the R
     [['Division', 'Owed patches'], ['034', 1], ['no division', 1]],
     'the line the owner still has to sort out goes last'
   );
+  assert.deepStrictEqual(
+    owedList(rowsOf(fresh.env, 'Report')).map((r) => r.slice(0, 3)),
+    [
+      ['Division', 'Player', 'Patch type'],
+      ['034', '12345', 'Mini Slam'],
+      ['no division', '12345', 'Rackless']
+    ],
+    'the list keeps the same order, and never guesses a division'
+  );
 
   const line = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === 'Rackless');
   voidRow(fresh.env, String(line[12]));
@@ -758,6 +790,11 @@ test('a division-less owed line is listed last, and a void takes it out of the R
     [['Division', 'Owed patches'], ['034', 1]]
   );
   assert.deepStrictEqual(rows.find((r) => String(r[0]) === 'Total owed').slice(0, 2), ['Total owed', 1]);
+  assert.deepStrictEqual(
+    owedList(rows).map((r) => r.slice(0, 3)),
+    [['Division', 'Player', 'Patch type'], ['034', '12345', 'Mini Slam']],
+    'the voided line leaves the list too'
+  );
 });
 
 // The Report's repeat block: the rows from its header to the row before 'Total repeats'.
