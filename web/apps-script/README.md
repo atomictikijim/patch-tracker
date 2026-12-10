@@ -313,7 +313,9 @@ type | Session | Date earned`, sorted by division and then player number, so the
 the player number, the patch and the division for each patch still to hand over. It reads the same
 lines as the counts above, in the same order, so a voided line leaves both and the two can never
 disagree. The `no division` lines come last here too, because those are the ones the owner has to
-sort out first.
+sort out first. **Date earned is the day only**, `YYYY-MM-DD`: a cell that Sheets has turned into a
+real date, or a hand-edited one that carries a time, is read as its day, never as
+`Tue Jun 02 2026 00:00:00 GMT+0100`.
 
 The fifth block is the repeat list: **which patches came back**, one row per patch and division,
 then that division's `Division total`, then `Total repeats`. A repeat is a patch a player already

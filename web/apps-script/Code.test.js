@@ -956,6 +956,38 @@ test('the repeat list numbers each repeat of one player, per patch and division'
   );
 });
 
+test('a date cell is shown as a date, never with a time', () => {
+  const fresh = freshEnv();
+  const award = (dateEarned, name) => ({
+    playerNumber: '12345',
+    division: '012',
+    dateEarned: dateEarned,
+    patches: [{ name: name, awardedAtTime: false, fulfilledDate: null, optedForRaffle: false }]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    // A repeat so the repeat list has a row too.
+    awards: [award('2026-06-02', 'Rackless'), award('2026-06-09', 'Rackless')]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  // Sheets turns a date it recognises into a real Date, and a hand-edited cell can carry a
+  // timestamp; the report has to read both as the day.
+  rowsOf(fresh.env, 'Lines').forEach((r) => {
+    if (String(r[6]) !== 'Rackless') return;
+    r[5] = String(r[5]).slice(0, 10) === '2026-06-02' ? new Date(2026, 5, 2) : '2026-06-09T00:00:00.000Z';
+  });
+  fresh.env.refreshReport();
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    owedList(rows).map((r) => r[4]),
+    ['Date earned', '2026-06-02', '2026-06-09'],
+    'a Date cell and a timestamp both read as the day'
+  );
+  assert.deepStrictEqual(repeatList(rows).map((r) => r[4]), ['Date earned', '2026-06-09']);
+});
+
 test('the Report says so when nothing has come back yet', () => {
   const fresh = freshEnv();
   post(fresh.env, fixture(fresh.env, { token: fresh.token }));

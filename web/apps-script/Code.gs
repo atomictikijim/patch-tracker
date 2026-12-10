@@ -818,7 +818,7 @@ function refreshReport() {
     var patchName = String(row[col.patchName]);
     var division = String(row[col.division]);
     var playerNumber = String(row[col.playerNumber]);
-    var dateEarned = String(row[col.dateEarned]);
+    var dateEarned = dateText_(row[col.dateEarned]);
 
     // Raffle instead of the patch: nothing handed over, so no cost and not a duplicate. A raffle
     // entry alongside a taken patch is issued, and is counted (and duplicate-checked) below.
@@ -862,14 +862,14 @@ function refreshReport() {
     // lists the candidates for the owner to void.
     var dupKey = JSON.stringify([
       sessionKey, patchName, String(row[col.playerNumber]),
-      String(row[col.division]), String(row[col.dateEarned])
+      String(row[col.division]), dateEarned
     ]);
     (duplicateGroups[dupKey] = duplicateGroups[dupKey] || []).push({
       sessionKey: sessionKey,
       patchName: patchName,
       playerNumber: String(row[col.playerNumber]),
       division: String(row[col.division]),
-      dateEarned: String(row[col.dateEarned]),
+      dateEarned: dateEarned,
       reporterId: String(row[col.reporterId]),
       rowKey: rowKey
     });
@@ -914,7 +914,7 @@ function refreshReport() {
 
     group.issued++;
     rep.issued++;
-    var unit = priceFor_(prices, patchName, String(row[col.dateEarned]));
+    var unit = priceFor_(prices, patchName, dateEarned);
     if (unit === null) {
       group.unpriced++;
     } else {
@@ -1320,6 +1320,24 @@ function reporterNames_() {
 
 function compare_(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * A date as YYYY-MM-DD, whatever the cell holds. Sheets turns a date it recognises into a Date, and
+ * an upload can carry a timestamp, but every report column only needs the day — never the time, and
+ * never the "Tue Jun 02 2026 00:00:00 GMT+0100" text a Date turns into.
+ */
+function dateText_(value) {
+  if (value == null || value === '') return '';
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    var month = value.getMonth() + 1;
+    var day = value.getDate();
+    return value.getFullYear() + '-' +
+      (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+  }
+  var text = String(value).trim();
+  var match = text.match(/^\d{4}-\d{2}-\d{2}/); // an ISO timestamp, or a date with a time after it
+  return match ? match[0] : text;
 }
 
 /**
