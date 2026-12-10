@@ -944,6 +944,8 @@ function refreshReport() {
         patchName: group[i].patchName,
         dateEarned: group[i].dateEarned,
         feePaid: group[i].feePaid,
+        // Handed over: at the time, or fulfilled since. "Not given" is the count of the repeats
+        // where this is false, i.e. not awarded at all yet.
         issued: group[i].issued,
         repeatNumber: i + 1
       });
@@ -1193,7 +1195,7 @@ function writeReport_(
   var repeatRowsTitleRow = out.length + 1;
   out.push(['Repeat patches', '', '', '', '', '']);
   var repeatRowsHeaderRow = out.length + 1;
-  out.push(['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', '']);
+  out.push(['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid']);
   if (!repeatRows.length) out.push(['No repeats.', '', '', '', '', '']);
   repeatRows.forEach(function (line) {
     out.push([
@@ -1202,7 +1204,9 @@ function writeReport_(
       line.patchName,
       line.repeatNumber,
       line.dateEarned,
-      ''
+      // Which player still owes the $1: a repeat handed over without it is the case the Unpaid
+      // count above cannot name, so the row says it. A blank fee cell counts as paid.
+      line.feePaid ? '' : 'unpaid'
     ]);
   });
 

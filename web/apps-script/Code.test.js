@@ -1045,6 +1045,49 @@ test('the repeat block counts the repeats still unpaid and not given', () => {
     ],
     'the repeat that is still open is listed like the settled ones'
   );
+  assert.deepStrictEqual(
+    repeatList(rows).map((r) => r[5]),
+    ['Unpaid', 'unpaid'],
+    'the row says which player still owes the $1'
+  );
+});
+
+test('Not given counts only the repeats that were never awarded', () => {
+  const fresh = freshEnv();
+  const line = (awardedAtTime, fulfilledDate, feePaid) => ({
+    name: 'Mini Slam', awardedAtTime: awardedAtTime, fulfilledDate: fulfilledDate,
+    optedForRaffle: false, feePaid: feePaid
+  });
+  const award = (dateEarned, patch) => ({
+    playerNumber: '12345', division: '012', dateEarned: dateEarned, patches: [patch]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      award('2026-05-26', line(true, null, true)), // the first award, not a repeat
+      award('2026-06-02', line(true, null, false)), // repeat 2: awarded, $1 not paid
+      award('2026-06-09', line(false, '2026-06-20', true)), // repeat 3: awarded later
+      award('2026-06-16', line(false, null, true)) // repeat 4: never awarded
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    repeatBlock(rows)[1].slice(0, 5),
+    ['012', 'Mini Slam', 3, 1, 1],
+    'three repeats, one unpaid, and only one never awarded'
+  );
+  assert.deepStrictEqual(
+    repeatList(rows).map((r) => r.slice(0, 6)),
+    [
+      ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid'],
+      ['012', '12345', 'Mini Slam', 2, '2026-06-02', 'unpaid'],
+      ['012', '12345', 'Mini Slam', 3, '2026-06-09', ''],
+      ['012', '12345', 'Mini Slam', 4, '2026-06-16', '']
+    ],
+    'a fulfilled repeat is awarded, and only the unpaid one is marked'
+  );
 });
 
 // The Report's raffle block: the rows from its header to the row before 'Total opt-ins'.

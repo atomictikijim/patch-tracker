@@ -286,9 +286,9 @@ Division  Patch type            Repeats  Unpaid  Not given
 Total repeats                    4        1       1
 
 Repeat patches
-Division       Player  Patch type            Repeat no.  Date earned
+Division       Player  Patch type            Repeat no.  Date earned  Unpaid
 012            12345   8-Ball on the Break   2           2026-06-09
-012            12345   8-Ball on the Break   3           2026-06-23
+012            12345   8-Ball on the Break   3           2026-06-23   unpaid
 012            67890   9-Ball on the Break   2           2026-06-09
 013            12345   Mini Slam             2           2026-06-16
 
@@ -325,9 +325,10 @@ raffle taken instead of the patch is not a repeat — but it keeps its place in 
 patch that follows it still counts. Like the owed block, this is a count, never money.
 
 Two of its columns track the repeats that are still open: **Unpaid** counts the repeats whose $1
-has not been collected, and **Not given** counts the repeats not handed over yet, whether that is
-because the $1 is missing (the app refuses to mark such a repeat awarded) or because nobody has
-ticked it off. A blank cell means zero. A `feePaid` cell that is blank — a line written before that
+has not been collected, and **Not given** counts the repeats that have **not been awarded at all** —
+neither handed over at the time (`awardedAtTime`) nor given a `fulfilledDate` since. A repeat that
+was handed over without its $1 is counted in **Unpaid** only, never in **Not given**. A blank cell
+means zero. A `feePaid` cell that is blank — a line written before that
 column existed — counts as paid, the same way the phones read it.
 
 Under those counts, the sixth block, **Repeat patches**, lists every repeat: `Division | Player | Patch type
@@ -335,7 +336,9 @@ Under those counts, the sixth block, **Repeat patches**, lists every repeat: `Di
 is the player's first repeat of that patch in that session, 3 the one after it, and so on — the same
 numbers that player's team rep sees on their own tab's **Repeat patches** block. Both the counts and
 this list come from one sorted list, so they cannot disagree. A line voided in `Voids` leaves both,
-and a `no division` line is listed last here as well.
+and a `no division` line is listed last here as well. Its last column, **Unpaid**, says `unpaid` on
+every repeat whose $1 has not been collected, so the row names the player who owes it; a blank cell
+means paid.
 
 The seventh block is the raffle: **Raffle opt-ins by session**, one row per player and session with
 their player number and how many times they opted in, then `Total opt-ins` for the league. Every
