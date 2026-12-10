@@ -51,7 +51,14 @@ class FakeRange {
     return this.setValues([[value]]);
   }
 
-  setFontWeight() {
+  // Recorded per row, and deliberately not cleared by clearContents, because Sheets does not clear
+  // formatting there either — that is what a stale bold title does on a shorter refresh.
+  setFontWeight(weight) {
+    const bold = String(weight).toLowerCase() === 'bold';
+    for (let r = 0; r < this.numRows; r++) {
+      if (bold) this.sheet.boldRows.add(this.row + r);
+      else this.sheet.boldRows.delete(this.row + r);
+    }
     return this;
   }
 
@@ -64,10 +71,16 @@ class FakeSheet {
   constructor(name) {
     this.name = name;
     this.rows = [];
+    this.boldRows = new Set();
   }
 
   getLastRow() {
     return this.rows.length;
+  }
+
+  /** A new spreadsheet has 1000 rows, and a refresh can only reset the grid it can see. */
+  getMaxRows() {
+    return Math.max(this.rows.length, 1000);
   }
 
   getDataRange() {
@@ -250,6 +263,11 @@ function voidRow(env, rowKey) {
   env.sheets.get('Voids').appendRow([rowKey, '2026-07-21', 'owner', 'duplicate']);
 }
 
+/** The 1-based rows a tab has in bold, sorted — the sheet keeps bold on a row clearContents emptied. */
+function boldRows(env, name) {
+  return Array.from(env.sheets.get(name).boldRows).sort((a, b) => a - b);
+}
+
 module.exports = {
   makeSandbox,
   freshEnv,
@@ -260,5 +278,6 @@ module.exports = {
   totalRow,
   repTab,
   priceRow,
-  voidRow
+  voidRow,
+  boldRows
 };

@@ -326,6 +326,10 @@ their player number and how many times they opted in, then `Total opt-ins` for t
 opt-in counts, whether the player took the patch as well or took the raffle instead of it, because
 that is the entry the raffle is drawn from. Voided lines are not counted.
 
+Each block's **title** and its **column header** are in bold, and nothing else is. A refresh resets
+that first and then bolds only the rows it wrote, so a bold row holding data would mean the rewrite
+did not finish.
+
 **The header line** (row 2) carries the things you check first, so none of them needs a scroll to
 the bottom blocks: when the report was refreshed, how many duplicate groups are waiting, how many
 division fixes were ignored, and how many patches the league still owes — `… · 4 patch(es) still

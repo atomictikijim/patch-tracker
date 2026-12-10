@@ -14,7 +14,8 @@
 const assert = require('assert');
 const crypto = require('crypto');
 const {
-  makeSandbox, freshEnv, fixture, post, rowsOf, reportRow, totalRow, repTab, priceRow, voidRow
+  makeSandbox, freshEnv, fixture, post, rowsOf, reportRow, totalRow, repTab, priceRow, voidRow,
+  boldRows
 } = require('./harness');
 
 // --- Tests -----------------------------------------------------------------------------------
@@ -673,6 +674,51 @@ test('a voided line leaves both the owed and the repeat list', () => {
   const rows = repTab(fresh.env, 'Test Rep', '012');
   assert.deepStrictEqual(section(rows, 'Owed patches'), [], 'the reviewed line is not owed');
   assert.strictEqual(totalOn(rows, 'Total owed'), 0);
+});
+
+// Rows 1 and 4, plus each block's title and column header: the only rows the Report bolds.
+function expectedBoldReportRows(rows) {
+  const out = [1, 4];
+  ['Owed patches by division', 'Owed patches', 'Repeat patches by division', 'Raffle opt-ins by session']
+    .forEach((title) => {
+      const i = rows.findIndex((r) => String(r[0]) === title);
+      assert.ok(i >= 0, 'missing block ' + title);
+      out.push(i + 1, i + 2);
+    });
+  return out.sort((a, b) => a - b);
+}
+
+test('the Report bolds only its titles and headers, however much shorter it gets', () => {
+  const fresh = freshEnv();
+  const owedLine = (division, name) => ({
+    playerNumber: '12345',
+    division: division,
+    dateEarned: '2026-06-02',
+    patches: [{ name: name, awardedAtTime: false, fulfilledDate: null, optedForRaffle: false }]
+  });
+  const first = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [owedLine('012', 'Mini Slam'), owedLine('013', 'Rackless'), owedLine('034', '9-Ball on the Break')]
+  });
+  assert.strictEqual(post(fresh.env, first).ok, true);
+  assert.strictEqual(
+    boldRows(fresh.env, 'Report').length,
+    expectedBoldReportRows(rowsOf(fresh.env, 'Report')).length,
+    'the first report bolds its own titles only'
+  );
+
+  // Void everything, so the report is shorter than the one drawn a moment ago.
+  rowsOf(fresh.env, 'Lines').forEach((r) => {
+    if (String(r[0]) && String(r[0]) !== 'syncId') voidRow(fresh.env, String(r[12]));
+  });
+  fresh.env.refreshReport();
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    boldRows(fresh.env, 'Report'),
+    expectedBoldReportRows(rows),
+    'no bold stays behind on a row the shorter report gave to data'
+  );
 });
 
 // The Report's owed list: the rows under the plain 'Owed patches' title (not '... by division').

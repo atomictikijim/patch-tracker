@@ -1194,6 +1194,10 @@ function writeReport_(
   out.push(['Total opt-ins', '', raffleTotal, '', '', '']);
 
   sh.clearContents();
+  // clearContents leaves the formatting behind, and the report is a different length after every
+  // refresh, so last refresh's bold title would stay bold on a row that now holds data. Reset the
+  // whole grid, then bold only the rows this refresh wrote.
+  sh.getRange(1, 1, sh.getMaxRows(), width).setFontWeight('normal');
   sh.getRange(1, 1, out.length, width).setValues(out);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   sh.getRange(4, 1, 1, width).setFontWeight('bold');
@@ -1428,6 +1432,8 @@ function writeRepTab_(sh, bucket, names, numbers) {
   out.push(['Total repeats', '', repeats.length, '', '']);
 
   sh.clearContents();
+  // Same as the Report: the tab changes length, so reset the bold before writing this run's rows.
+  sh.getRange(1, 1, sh.getMaxRows(), width).setFontWeight('normal');
   sh.getRange(1, 1, out.length, width).setValues(out);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   headerRows.forEach(function (row) {
