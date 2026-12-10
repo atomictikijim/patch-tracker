@@ -252,7 +252,7 @@ Rewritten automatically after each upload, and on demand via **Patch Tracker →
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
 That one menu item rewrites the Report, the Duplicates tab and every per-rep tab.
 
-It has six blocks:
+It has seven blocks:
 
 ```
 Session      Patch type            Issued  Unit cost  Cost     Unpriced
@@ -285,6 +285,13 @@ Division  Patch type            Repeats  Unpaid  Not given
 013       Division total        1
 Total repeats                    4        1       1
 
+Repeat patches
+Division       Player  Patch type            Repeat no.  Date earned
+012            12345   8-Ball on the Break   2           2026-06-09
+012            12345   8-Ball on the Break   3           2026-06-23
+012            67890   9-Ball on the Break   2           2026-06-09
+013            12345   Mini Slam             2           2026-06-16
+
 Raffle opt-ins by session
 Session      Player  Opt-ins
 summer 2026  12345   2
@@ -301,7 +308,7 @@ tab's **Owed patches** block lists, minus anything voided, and a line with no di
 its own `no division` row, after the numbered ones. It is **owed, not spend**, so it never enters
 the cost totals above.
 
-Under those counts, the **Owed patches** block lists every one of them: `Division | Player | Patch
+Under those counts, the fourth block, **Owed patches**, lists every one of them: `Division | Player | Patch
 type | Session | Date earned`, sorted by division and then player number, so the Report alone names
 the player number, the patch and the division for each patch still to hand over. It reads the same
 lines as the counts above, in the same order, so a voided line leaves both and the two can never
@@ -321,7 +328,14 @@ because the $1 is missing (the app refuses to mark such a repeat awarded) or bec
 ticked it off. A blank cell means zero. A `feePaid` cell that is blank — a line written before that
 column existed — counts as paid, the same way the phones read it.
 
-The sixth block is the raffle: **Raffle opt-ins by session**, one row per player and session with
+Under those counts, the sixth block, **Repeat patches**, lists every repeat: `Division | Player | Patch type
+| Repeat no. | Date earned`, sorted by division, then patch type, then player number. Repeat no. 2
+is the player's first repeat of that patch in that session, 3 the one after it, and so on — the same
+numbers that player's team rep sees on their own tab's **Repeat patches** block. Both the counts and
+this list come from one sorted list, so they cannot disagree. A line voided in `Voids` leaves both,
+and a `no division` line is listed last here as well.
+
+The seventh block is the raffle: **Raffle opt-ins by session**, one row per player and session with
 their player number and how many times they opted in, then `Total opt-ins` for the league. Every
 opt-in counts, whether the player took the patch as well or took the raffle instead of it, because
 that is the entry the raffle is drawn from. Voided lines are not counted.

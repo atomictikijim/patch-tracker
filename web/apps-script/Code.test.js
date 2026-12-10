@@ -679,7 +679,10 @@ test('a voided line leaves both the owed and the repeat list', () => {
 // Rows 1 and 4, plus each block's title and column header: the only rows the Report bolds.
 function expectedBoldReportRows(rows) {
   const out = [1, 4];
-  ['Owed patches by division', 'Owed patches', 'Repeat patches by division', 'Raffle opt-ins by session']
+  [
+    'Owed patches by division', 'Owed patches', 'Repeat patches by division', 'Repeat patches',
+    'Raffle opt-ins by session'
+  ]
     .forEach((title) => {
       const i = rows.findIndex((r) => String(r[0]) === title);
       assert.ok(i >= 0, 'missing block ' + title);
@@ -857,6 +860,19 @@ function repeatBlock(rows) {
   return out;
 }
 
+// The Report's repeat list: the rows under the plain 'Repeat patches' title.
+function repeatList(rows) {
+  const start = rows.findIndex((r) => String(r[0]) === 'Repeat patches');
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === 'Raffle opt-ins by session') break;
+    if (String(rows[i][0]) === '' || String(rows[i][0]) === 'No repeats.') continue;
+    out.push(rows[i]);
+  }
+  return out;
+}
+
 test('the Report totals the repeat patches, and which patch came back, per division', () => {
   const fresh = freshEnv();
   const award = (division, name) => ({
@@ -888,6 +904,49 @@ test('the Report totals the repeat patches, and which patch came back, per divis
     ['Total repeats', '', 2],
     'one division total each, and a league total'
   );
+  assert.deepStrictEqual(
+    repeatList(rowsOf(fresh.env, 'Report')).map((r) => r.slice(0, 5)),
+    [
+      ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned'],
+      ['012', '12345', '8-Ball on the Break', 2, '2026-06-02'],
+      ['013', '12345', 'Mini Slam', 2, '2026-06-02']
+    ],
+    'each repeat is listed with its division, player, patch and repeat number'
+  );
+});
+
+test('the repeat list numbers each repeat of one player, per patch and division', () => {
+  const fresh = freshEnv();
+  const award = (playerNumber, dateEarned) => ({
+    playerNumber: playerNumber,
+    division: '012',
+    dateEarned: dateEarned,
+    patches: [{ name: 'Rackless', awardedAtTime: true, fulfilledDate: null, optedForRaffle: false }]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      award('67890', '2026-05-26'), // another player: their first Rackless, so not a repeat
+      award('12345', '2026-06-02'),
+      award('12345', '2026-06-09'), // repeat no. 2
+      award('12345', '2026-06-16') // repeat no. 3
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  assert.deepStrictEqual(
+    repeatList(rowsOf(fresh.env, 'Report')).map((r) => r.slice(0, 5)),
+    [
+      ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned'],
+      ['012', '12345', 'Rackless', 2, '2026-06-09'],
+      ['012', '12345', 'Rackless', 3, '2026-06-16']
+    ]
+  );
+  assert.deepStrictEqual(
+    rowsOf(fresh.env, 'Report').find((r) => String(r[0]) === 'Total repeats').slice(0, 3),
+    ['Total repeats', '', 2],
+    'the count above and the list agree'
+  );
 });
 
 test('the Report says so when nothing has come back yet', () => {
@@ -900,6 +959,11 @@ test('the Report says so when nothing has come back yet', () => {
     [['Division', 'Patch type', 'Repeats']]
   );
   assert.ok(rows.some((r) => String(r[0]) === 'No repeats.'), 'the empty block is labelled');
+  assert.deepStrictEqual(
+    repeatList(rows).map((r) => r.slice(0, 2)),
+    [['Division', 'Player']],
+    'the list is empty too, and says nothing it cannot back up'
+  );
   assert.deepStrictEqual(
     rows.find((r) => String(r[0]) === 'Total repeats').slice(0, 3),
     ['Total repeats', '', 0]
@@ -929,6 +993,14 @@ test('the repeat block counts the repeats still unpaid and not given', () => {
   assert.deepStrictEqual(
     rows.find((r) => String(r[0]) === 'Total repeats').slice(0, 5),
     ['Total repeats', '', 1, 1, 1]
+  );
+  assert.deepStrictEqual(
+    repeatList(rows).map((r) => r.slice(0, 5)),
+    [
+      ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned'],
+      ['012', '12345', '8-Ball on the Break', 2, '2026-06-09']
+    ],
+    'the repeat that is still open is listed like the settled ones'
   );
 });
 

@@ -973,20 +973,6 @@ function refreshReport() {
       compare_(a.reporterId, b.reporterId);
   });
 
-  // Which patches came back, per division: division -> patch name -> count, plus how many of those
-  // repeats are still unpaid and how many were not handed over yet. The Report shows this
-  // league-wide so the owner can see what is coming round again without opening every tab.
-  var repeatsByDivision = {};
-  repeatLines.forEach(function (line) {
-    var division = line.division || 'no division';
-    var byPatch = repeatsByDivision[division] || (repeatsByDivision[division] = {});
-    var cell = byPatch[line.patchName] ||
-      (byPatch[line.patchName] = { repeats: 0, unpaid: 0, notGiven: 0 });
-    cell.repeats++;
-    if (!line.feePaid) cell.unpaid++;
-    if (!line.issued) cell.notGiven++;
-  });
-
   // Raffle opt-ins, per session and player: session -> player number -> how many times they entered.
   var raffleBySession = {};
   raffleLines.forEach(function (line) {
@@ -998,14 +984,14 @@ function refreshReport() {
   var numbers = reporterNumbers_();
   var fixes = readDivisionFixes_();
   writeReport_(
-    detail, flagged.length, fixes.ignored, owedLines, repeatsByDivision, raffleBySession
+    detail, flagged.length, fixes.ignored, owedLines, repeatLines, raffleBySession
   );
   writeDuplicates_(duplicateLines, names, numbers);
   writeRepTabs_(cells, owedLines, repeatLines, names, numbers);
 }
 
 function writeReport_(
-  detail, duplicateCount, fixIgnored, owedLines, repeatsByDivision, raffleBySession
+  detail, duplicateCount, fixIgnored, owedLines, repeatLines, raffleBySession
 ) {
   var sh = sheet_(SHEETS.report);
   var width = 6;
@@ -1133,6 +1119,31 @@ function writeReport_(
     ]);
   });
 
+  // Which patches came back, per division: a count per patch and division, then every one of those
+  // repeats listed with the player, the repeat number and the date. Both come from this one sorted
+  // list, so the count and the rows under it cannot disagree.
+  var repeatRows = (repeatLines || []).slice().sort(function (a, b) {
+    var aDivision = a.division || 'no division';
+    var bDivision = b.division || 'no division';
+    if (aDivision === 'no division' && bDivision !== 'no division') return 1;
+    if (bDivision === 'no division' && aDivision !== 'no division') return -1;
+    return compare_(aDivision, bDivision) ||
+      compare_(a.patchName, b.patchName) ||
+      compare_(a.playerNumber, b.playerNumber) ||
+      (a.repeatNumber - b.repeatNumber) ||
+      compare_(a.dateEarned, b.dateEarned);
+  });
+  var repeatsByDivision = {};
+  repeatRows.forEach(function (line) {
+    var division = line.division || 'no division';
+    var byPatch = repeatsByDivision[division] || (repeatsByDivision[division] = {});
+    var cell = byPatch[line.patchName] ||
+      (byPatch[line.patchName] = { repeats: 0, unpaid: 0, notGiven: 0 });
+    cell.repeats++;
+    if (!line.feePaid) cell.unpaid++;
+    if (!line.issued) cell.notGiven++;
+  });
+
   // Repeats by division: one row per patch that came back, then that division's total, then the
   // league total. Like the owed block, this is a count, never money.
   var repeatDivisions = Object.keys(repeatsByDivision || {}).sort(function (a, b) {
@@ -1173,6 +1184,25 @@ function writeReport_(
   });
   out.push(['Total repeats', '', repeatTotal, repeatUnpaid || '', repeatNotGiven || '', '']);
 
+  // Every repeat, not just the count: who took it, which patch, which repeat and when. The owner
+  // can chase the $1 or hand the patch over from the Report alone, as with the owed list above.
+  out.push(['', '', '', '', '', '']);
+  var repeatRowsTitleRow = out.length + 1;
+  out.push(['Repeat patches', '', '', '', '', '']);
+  var repeatRowsHeaderRow = out.length + 1;
+  out.push(['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', '']);
+  if (!repeatRows.length) out.push(['No repeats.', '', '', '', '', '']);
+  repeatRows.forEach(function (line) {
+    out.push([
+      line.division || 'no division',
+      line.playerNumber,
+      line.patchName,
+      line.repeatNumber,
+      line.dateEarned,
+      ''
+    ]);
+  });
+
   // Raffle opt-ins: which player entered, and how many times, per session. Every opt-in counts,
   // whether the player took the patch as well or took the raffle instead of it.
   var raffleSessions = Object.keys(raffleBySession || {}).sort(compare_);
@@ -1207,6 +1237,8 @@ function writeReport_(
   sh.getRange(owedRowsHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(repeatTitleRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(repeatHeaderRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(repeatRowsTitleRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(repeatRowsHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(raffleTitleRow, 1, 1, width).setFontWeight('bold');
   sh.getRange(raffleHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.setFrozenRows(1);
