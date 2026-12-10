@@ -81,7 +81,10 @@ PatchTracker/
 - **Compiled via Codemagic, not locally** — there is no Mac in this project's authoring
   environment at all, so the `ios-ci` workflow in `../codemagic.yaml` (macOS instance,
   `xcodegen generate` → build-for-simulator → `build-for-testing`/`test-without-building`)
-  is the *only* place this Swift ever gets compiler feedback. It runs on every push/PR.
+  is the *only* place this Swift ever gets compiler feedback. It runs when a push to `main`
+  or a `freebuff/**` branch changes `ios/`, `FEATURES.md` or `shared/`, and on demand from the
+  Codemagic dashboard. A tag push (`ios-unsigned-*`) starts the separate
+  `native-ios-unsigned` workflow instead.
   **First fully green run: 2026-07-18** — all of Phase 0–2's previously-uncompiled Swift
   builds clean and `PatchTrackerTests` (`DateOnlyTests`, `DefaultPatchTypesTests`) passes.
   Getting there took several rounds of Codemagic/XcodeGen-specific fixes, not Swift bugs
@@ -90,6 +93,17 @@ PatchTracker/
   `GENERATE_INFOPLIST_FILE` on the test target) — see `NOTES.md`'s 2026-07-18 entry for
   the full trail if `ios-ci` breaks again in a similar way.
 
-Pending: Phase 4's signed `ios-testflight` workflow (needs Apple Developer Program
-enrollment), Phase 5 (session backup), Phase 6 (help, polish, QA). See
-[`../IOS_PORT_PLAN.md`](../IOS_PORT_PLAN.md).
+- **Phase 5** — session backup (done): a session exports a self-contained `.zip`, and a
+  backup opens read-only for review.
+- **Phase 6** — help and About (done, polish continues): every tab's toolbar has
+  `HelpAction`, which renders that tab's part of the bundled `FEATURES.md` the same way the
+  Android help does, plus `AboutAction`.
+- **League report** — upload, sync and restore are ported from Android (`SyncPayload`,
+  `SyncClient`, `RestorePlan`, `SessionRestore`, `SyncSettingsView`), including the rep-name,
+  player-number and division checks that gate a send.
+- **Test builds** — `native-ios-unsigned` packages an unsigned device `.ipa` when an
+  `ios-unsigned-*` tag is pushed, for testers to sign with Sideloadly; the steps and the
+  7-day re-sign rule are in [`../docs/tester-install-v0.1.18.md`](../docs/tester-install-v0.1.18.md).
+
+Still pending: the signed `ios-testflight` workflow (needs Apple Developer Program
+enrollment). See [`../IOS_PORT_PLAN.md`](../IOS_PORT_PLAN.md).
