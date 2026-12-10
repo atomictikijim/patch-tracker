@@ -1,7 +1,9 @@
 # Stale-upload guard — design
 
 **Date:** 2026-12-10
-**Status:** approved direction; replaces the per-line merge for now
+**Status:** designed, planned and **on hold (2026-12-10)** — the owner chose to watch the multiple
+testers before any further update. This is the next step when that review ends; no code is written
+yet. It replaces the per-line merge for now.
 **Supersedes:** `2026-12-10-two-device-sync-design.md`, kept as the fallback for when a rep really
 does edit one session on both devices.
 

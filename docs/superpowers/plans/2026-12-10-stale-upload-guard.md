@@ -1,5 +1,9 @@
 # Stale-Upload Guard Implementation Plan
 
+> **Status: on hold (2026-12-10).** Reviewed and corrected, ready to run, but deliberately not
+> started: the owner wants to see how the app behaves with several testers first. Run this when
+> that review ends, sheet tasks first.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Stop one device from silently overwriting another device's rows for the same session, with a refusal and a choice instead of a merge.

@@ -1084,3 +1084,27 @@ This **supersedes** the earlier "not scraped/copied APA artwork" rule from the s
 **What happened:** Every repeat on the live Report read `unpaid`. All 16 predate the $1 mark (2026-12-04), so their lines carry the database default and iOS 0.1.18 sends that default honestly. The sheet stores only `TRUE`/`FALSE`, so it cannot tell "no fee decision was ever recorded" from "the rep recorded it unpaid" — and the old rule (`feeCell !== '' && truthy_`) also read a **blank** cell as unpaid, the opposite of what the README and the restore path (`RestorePlan`/`RestorePlan.swift`: a missing key means paid) say.
 **Resolution / decision:** Two readings were possible: count a pre-mark repeat unpaid until a rep confirms, or count it paid as a restore does. Chosen: **paid when there is no mark and the repeat was handed over** (`awardedAtTime` or a `fulfilledDate`). That combination is only reachable for a pre-mark line, because since 2026-12-04 both phones refuse to mark a repeat awarded — or fulfil one — until **$1 collected** is ticked, and an owed repeat can be saved without it. A blank fee cell now counts as paid too, matching the documented rule and the restore. A repeat the phone records as unpaid that is still owed keeps the unpaid marker, because that is the one a rep can still settle with **Collect $1**. Rejected: a date cutoff on `dateEarned` before 2026-12-04 (it would mark a genuinely unpaid repeat paid whenever an old award is entered now — exactly the 694/5180 line, earned 2026-10-08 and still owed), and adding a "no decision" value to the phones' payload (a schema change and a migration to fix numbers the sheet can already reason about).
 **Related metadata:** `web/apps-script/Code.gs` (`refreshReport`), `web/apps-script/Code.test.js`, `web/apps-script/README.md`, `docs/league-operator-setup.md`. No version bump (0.1.18).
+
+### 2026-12-10 — Two-device sync: designed, planned, deliberately not built
+
+**Type:** Decision
+**What happened:** The owner asked how one rep's tablet and phone could stay in step on one shared
+token. Today both devices upload to the same sheet and an upload **replaces** the whole session, so
+if the same session exists on both, the second upload erases the first one's lines. `Restore from
+the league report` only adds sessions the phone does not have, so it can never update one both hold.
+Two designs were worked up and each was reviewed against the code: a per-line merge (line ids, an
+edit stamp per line, sheet-side upsert, a `Deletions` tab, `schema: 2`, a migration on each phone)
+and a stale-upload guard (one install id per phone, two columns appended to `Sessions`, a refusal
+with a three-way choice on the phone).
+**Resolution / decision:** The guard is the chosen route because it costs far less — no Room
+migration, no SwiftData change, no schema bump — and it stops the only real data loss, while the
+per-line merge buys nothing extra unless one session is genuinely edited on both devices between
+syncs. Both documents are in the repo, reviewed and corrected: the guard's spec and plan
+(`docs/superpowers/specs/2026-12-10-stale-upload-guard-design.md`,
+`docs/superpowers/plans/2026-12-10-stale-upload-guard.md`) and the parked per-line design and plan
+(`…two-device-sync-design.md`, `…two-device-sync-per-line-merge.md`). **The owner then chose to hold
+off entirely and watch how the app behaves with several testers before any further updates**, so no
+code was written and no phone or sheet was touched. The guard is the documented next step; the
+per-line merge stays behind it as the fallback for a rep who does edit one session on both devices.
+**Related metadata:** `PROGRESS.md` (Next action), `web/apps-script/README.md` (Next steps),
+`docs/superpowers/specs/`, `docs/superpowers/plans/`. No version bump (0.1.18).

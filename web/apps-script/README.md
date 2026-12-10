@@ -476,3 +476,6 @@ they are the backwards-compatibility case — the block itself is exercised by m
 2. A per-player statement, once the league wants one.
 3. Deploy this pilot for real and run one export → **Sync now** from each phone. Everything above
    is verified offline; nothing has yet touched a live deployment.
+4. A stale-upload guard, so two devices on one token cannot overwrite each other's session. Designed
+   and planned, **not built** — on hold while several testers use the app
+   (`docs/superpowers/plans/2026-12-10-stale-upload-guard.md`).
