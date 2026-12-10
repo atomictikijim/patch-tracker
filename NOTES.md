@@ -1108,3 +1108,23 @@ code was written and no phone or sheet was touched. The guard is the documented 
 per-line merge stays behind it as the fallback for a rep who does edit one session on both devices.
 **Related metadata:** `PROGRESS.md` (Next action), `web/apps-script/README.md` (Next steps),
 `docs/superpowers/specs/`, `docs/superpowers/plans/`. No version bump (0.1.18).
+
+### 2026-12-10 — The new-rep guide ships without its pictures
+
+**Type:** Decision
+**What happened:** The owner asked for a step-by-step guide for new, non-technical reps, with
+screenshots of both the Android and iPhone apps. This workspace has **no connected phone or
+tablet** (`adb devices` is empty, no emulator image is installed) and **no Xcode, simulator or
+iPhone**, so no app screenshot can be taken here. The operator-guide pictures in
+`docs/screenshots/` are all browser shots of Google Sheets and Apps Script, not the app.
+**Resolution / decision:** Wrote the guide anyway (`docs/getting-started.md`), complete and plain
+enough to follow with no pictures, and put an image link at every step pointing at the exact file
+name it needs: `app-android-NN-<step>.png` beside `app-ios-NN-<step>.png`. `docs/screenshots/README.md`
+now lists all 30 files with what each must show, plus the rule that they use test players, a fake
+token and a scratch report link — a real token in a public repo is a real key to the league's sheet.
+A dropped-in file appears in the guide with no edit, so the pictures can land later without
+rewriting prose. Rejected: drawing mock screens as placeholders (they would mislead a first-time
+rep about what the app looks like) and leaving the steps without image slots (the file names are
+the capture checklist).
+**Related metadata:** `docs/getting-started.md`, `docs/screenshots/README.md`, `README.md`,
+`docs/tester-install.md`. No version bump (0.1.18).

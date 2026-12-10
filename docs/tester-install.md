@@ -3,6 +3,9 @@
 Patch Tracker records the patches APA pool-league players earn: who earned what,
 in which session, and whether the patch was handed over or is still owed.
 
+New to the app? Read [`getting-started.md`](getting-started.md) after you install.
+It walks through your first league night, step by step, with pictures.
+
 This page has the install steps for the current test build, which is **v0.1.18**
 (Android `versionCode` 11, iPhone build 11). It is rewritten for each new build, so
 the link stays the same and keeps working. Thanks for trying it.

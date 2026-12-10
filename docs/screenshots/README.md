@@ -24,6 +24,38 @@ Some things are redacted on purpose: the `initSheet` device token (`11`), the de
 | `19-new-version.png` | Edit deployment | Step 4 update | **Version → New version**, the same URL, **Deploy** |
 | `20-test-page.png` | The `/exec` test page | Step 5 | The Google banner *"This application was created by a Google Apps Script user"*, the editable JSON body with `"token": "PASTE-YOUR-TOKEN-HERE"`, **Send test upload** |
 
+## New-rep guide screenshots — not captured yet
+
+`docs/getting-started.md` shows the app itself, on both phones, at every step. **None of these
+pictures exist yet.** No phone or tablet was connected when the guide was written, and the iPhone
+shots need a Mac or a real iPhone, so each picture is listed here to be taken later. The guide
+already points at these exact names: put the file in this folder and it appears in the guide with no
+edit.
+
+Name: `app-android-NN-<step>.png` and `app-ios-NN-<step>.png`. JPEG is fine if you rename the links;
+PNG keeps the text sharp.
+
+| # | Name | What it must show |
+| --- | --- | --- |
+| 01 | `icon` | The phone's home screen with the Patch Tracker icon, so a new rep can find it. |
+| 02 | `five-tabs` | The Patches screen open, with all five tabs named at the bottom: Patches, Players, Teams, Patch Types, Sessions. |
+| 03 | `players` | The Players list with 3–4 **test** players. Never the league's real roster. |
+| 04 | `add-player` | The add-a-player form with a name and 5-digit number typed in, and the Save button. |
+| 05 | `team` | One team open, showing its name, division and player slots (slot 1 marked Captain). |
+| 06 | `sessions` | The Sessions list with a current session and the **New session** button. |
+| 07 | `add-award` | The add-an-award form filled in: a player picked, a division, a date and one patch row, with the status choices visible. |
+| 08 | `owed-row` | The Patches list with one row marked **Owed**, and the Awarded / Owed / Raffle chips above it. |
+| 09 | `fulfill` | The same row with **Mark Fulfilled** (or the fulfilled date) visible, mid-tap is fine. |
+| 10 | `gear` | The top bar only, with the gear circled or arrowed — on **Patches** for Android, on **Sessions** for iPhone. |
+| 11 | `reporting-empty` | The League Reporting section with both boxes empty, so a rep sees where to paste. |
+| 12 | `reporting-filled` | The same section filled in with a **fake** token and a **fake** report link. Never a real one. |
+| 13 | `sync` | A session's screen with **Sync now**, and the result line (`Uploaded 3 patch lines.`) if it shows. |
+| 14 | `export` | A finished session's screen with the **Export** button. |
+| 15 | `restore` | Settings (Android) or the Sessions gear (iPhone) with **Restore from the league report**. |
+
+**Before you publish a picture:** use test players, blank or fake tokens, and a scratch report link.
+A real token on a public repo is a real key to the league's sheet.
+
 ## To replace a stale screenshot
 
 Use this when a file is marked *older than the current sheet* in the table above. Sign in to the league's Google account, use a **scratch** spreadsheet (never the league's own sheet), and delete that sheet when you are done.
