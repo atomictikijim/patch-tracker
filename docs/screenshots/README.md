@@ -24,13 +24,25 @@ Some things are redacted on purpose: the `initSheet` device token (`11`), the de
 | `19-new-version.png` | Edit deployment | Step 4 update | **Version → New version**, the same URL, **Deploy** |
 | `20-test-page.png` | The `/exec` test page | Step 5 | The Google banner *"This application was created by a Google Apps Script user"*, the editable JSON body with `"token": "PASTE-YOUR-TOKEN-HERE"`, **Send test upload** |
 
-## New-rep guide screenshots — not captured yet
+## New-rep guide screenshots
 
-`docs/getting-started.md` shows the app itself, on both phones, at every step. **None of these
-pictures exist yet.** No phone or tablet was connected when the guide was written, and the iPhone
-shots need a Mac or a real iPhone, so each picture is listed here to be taken later. The guide
-already points at these exact names: put the file in this folder and it appears in the guide with no
-edit.
+`docs/getting-started.md` shows the app itself, on both phones, at every step. Name:
+`app-android-NN-<step>.png` and `app-ios-NN-<step>.png`. The guide points at these exact names, so a
+file dropped in this folder appears in it with no edit.
+
+**Taken, Android (2026-12-10, Samsung SM-P613 tablet, 1200×2000):** 01, 02, 03, 04, 05, 06, 07,
+08, 09, 10, 13, 14. They use three made-up players (Dana #11111, Sam #22222, Jamie #33333), one team
+(Sharks, division 012) and one session (Fall 2026). All of that test data was deleted afterwards. 13
+and 14 are cropped to stop above the session screen's `Reporting as …` line, which names the real rep.
+
+**Still to take:**
+
+- **Android 11, 12, 15 — cannot be taken on a configured tablet.** The Settings page shows the
+  owner's real report link, name, player number and divisions, and pasting a made-up link or token to
+  photograph the filled-in state would overwrite the real token, which cannot be recovered (only its
+  hash is on the sheet). Take these three on a phone or tablet **with blank League Reporting
+  settings**, or on a scratch install. A real token must never appear in this folder.
+- **All 15 iPhone/iPad pictures.** They need a Mac (Xcode simulator) or a real iPhone.
 
 Name: `app-android-NN-<step>.png` and `app-ios-NN-<step>.png`. JPEG is fine if you rename the links;
 PNG keeps the text sharp.

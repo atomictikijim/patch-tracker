@@ -14,8 +14,12 @@ iPad version. Both work the same way. Where they differ, this guide says so.
   - a **report link** (a long internet address)
   - your **device token** (a long code)
 
-  Part 7 of this guide shows where to type them. If the owner has not given you
-  them, you can still use the app. Nothing will be sent anywhere.
+  Part 7 shows where to type them. If the owner has not given you them, you can
+  still use the app. Nothing will be sent anywhere.
+
+**About the pictures:** the Android pictures are real screenshots of the app. The
+iPhone pictures are not taken yet, so a short note stands in for them. Every
+picture is listed in [`screenshots/README.md`](screenshots/README.md).
 
 ---
 
@@ -39,8 +43,9 @@ iPad version. Both work the same way. Where they differ, this guide says so.
 
 Tap the **Patch Tracker** icon.
 
-![Android: the app icon](screenshots/app-android-01-icon.png)
-![iPhone: the app icon](screenshots/app-ios-01-icon.png)
+![Android: the Patch Tracker icon in the phone's search](screenshots/app-android-01-icon.png)
+
+> **iPhone picture not taken yet:** `app-ios-01-icon.png` — the same icon.
 
 The app opens on the **Patches** screen. There is a bar of five tabs along the
 bottom:
@@ -53,33 +58,40 @@ bottom:
 | **Patch Types** | The patches you can give out. They are already filled in. |
 | **Sessions** | One session is one run of play. You start a new one here. |
 
-![Android: the five tabs](screenshots/app-android-02-five-tabs.png)
-![iPhone: the five tabs](screenshots/app-ios-02-five-tabs.png)
+![Android: the Patches screen and the five tabs](screenshots/app-android-02-five-tabs.png)
 
-The **?** button at the top of a screen opens the help for that screen. The **ⓘ**
-button shows the app version.
+> **iPhone picture not taken yet:** `app-ios-02-five-tabs.png` — the same screen.
+
+At the top of the **Patches** screen there are three small marks: a **gear** (⚙),
+a **?** and an **ⓘ**.
+
+- The **gear** opens Settings. Part 7 uses it.
+- The **?** opens the help for the screen you are on.
+- The **ⓘ** shows the app name and version.
 
 ---
 
 ## 2. Add your players
 
 1. Tap **Players**.
-2. Tap the **+** button.
-3. Type the player's **name**.
-4. Type their **player number**. It is 5 digits.
-5. You can type a phone number and an email if you want. These stay on your
-   device and are never sent to the league.
+2. Tap the **+** button, at the bottom right.
+3. In **Player Name**, type the player's name.
+4. In **Player Number**, type their number. It must be exactly 5 digits.
+5. You can fill in **Phone Number** and **Email Address** if you want. These stay
+   on your device and are never sent to the league.
 6. Tap **Save**.
 
-![Android: the Players list](screenshots/app-android-03-players.png)
-![iPhone: the Players list](screenshots/app-ios-03-players.png)
+![Android: the players you have added](screenshots/app-android-03-players.png)
 
-![Android: adding a player](screenshots/app-android-04-add-player.png)
-![iPhone: adding a player](screenshots/app-ios-04-add-player.png)
+> **iPhone picture not taken yet:** `app-ios-03-players.png` — the Players tab.
 
-**Many players at once:** the Players tab has an upload button (an arrow going up)
-that reads a CSV file. The app tells you which rows it skipped and why. This is
-much faster than typing the whole roster.
+![Android: the Add Player form, filled in](screenshots/app-android-04-add-player.png)
+
+> **iPhone picture not taken yet:** `app-ios-04-add-player.png` — the same form.
+
+**Many players at once:** the Players tab has an upload button at the top (a page
+with an arrow). It reads a CSV file, so you do not have to type the whole roster.
+The app tells you which rows it skipped and why.
 
 ---
 
@@ -89,13 +101,20 @@ You do not have to add teams. But if you do, the app fills in a player's divisio
 for you when you record a patch.
 
 1. Tap **Teams**.
-2. Tap the **+** button.
-3. Type the team **name** and its **division** (3 digits).
-4. Pick up to 8 players. The first one is the team captain.
-5. Tap **Save**.
+2. Tap the **+** button, at the bottom right.
+3. In **Team Name**, type the team name.
+4. In **Division**, type the division. It must be exactly 3 digits.
+5. Under **Players**, type a name in **Player 1 (Captain)** and tap the player when
+   they appear. Do the same in the lower slots. The first slot is the captain.
+   You can leave the other slots empty.
+6. Scroll down and tap **Save**.
 
-![Android: a team](screenshots/app-android-05-team.png)
-![iPhone: a team](screenshots/app-ios-05-team.png)
+![Android: a saved team](screenshots/app-android-05-team.png)
+
+> **iPhone picture not taken yet:** `app-ios-05-team.png` — a saved team.
+
+A saved team shows its division and its players, with **— Captain** beside the
+first one. Tap **Edit Team** to change it.
 
 ---
 
@@ -105,12 +124,13 @@ A **session** is one run of play, for example one league night or one whole
 season. Every patch you record goes into a session.
 
 1. Tap **Sessions**.
-2. Tap **New session**.
-3. Type a name, for example `Fall 2026`.
+2. Tap the **+** button, at the bottom right.
+3. In **Session name**, type a name, for example `Fall 2026`.
 4. Tap **Save**. This session is now the current one.
 
-![Android: the Sessions tab](screenshots/app-android-06-sessions.png)
-![iPhone: the Sessions tab](screenshots/app-ios-06-sessions.png)
+![Android: the Sessions tab with a current session](screenshots/app-android-06-sessions.png)
+
+> **iPhone picture not taken yet:** `app-ios-06-sessions.png` — the Sessions tab.
 
 A new patch award goes into the current session unless you pick another one.
 
@@ -119,37 +139,45 @@ A new patch award goes into the current session unless you pick another one.
 ## 5. Record a patch
 
 1. Tap **Patches**.
-2. Tap the **+** button.
-3. Type the first letters of the player's name or their number. Tap the player
-   when they appear.
+2. Tap the **+** button, at the bottom right. The **Add Patch Award** screen opens.
+3. In **Player**, type the first letters of the player's name or their number, then
+   tap the player when they appear.
 4. Check the **division**. If the player is on one team, the app fills it in. If
-   they are on two teams, pick one. If they are on no team, choose **No division**.
-5. Check the **date earned**. Today is already filled in.
-6. Pick the **patch**. You can tap **+ Add Another Patch** if the player earned
-   more than one patch that night.
-7. For each patch, pick one of these:
+   they are on two teams, tap it and pick one. If they are on no team, it says
+   **No division**.
+5. **Date Earned** shows today. Tap **Change** if the patch was earned on another
+   day.
+6. Tap **Patch** and pick the patch. Tap **+ Add Another Patch** if the player
+   earned more than one patch that night.
+7. For each patch, pick one of the three choices:
    - **Awarded at the time** — you gave the patch to the player.
-   - **Still owed** — the player earned it, but you will give it later.
+   - **Still owed** — the player earned it, but you will give it later. If you
+     have already given it, tick **Since fulfilled** and set **Fulfilled Date**.
    - **Opted for Mini Mania raffle** — the player took the raffle instead.
-8. You can take a **photo** of the player with their patches. This stays on your
-   device.
-9. Tap **Save**.
+8. You can take a **photo** of the player with their patches: tap **Take Photo** or
+   **Choose from Device**. The photo stays on your device.
+9. Scroll down and tap **Save**.
 
-![Android: the add-award form](screenshots/app-android-07-add-award.png)
-![iPhone: the add-award form](screenshots/app-ios-07-add-award.png)
+![Android: the Add Patch Award screen, filled in](screenshots/app-android-07-add-award.png)
 
-The new award appears at the top of the Patches list. A patch that is still owed
-shows an **Owed** mark.
+> **iPhone picture not taken yet:** `app-ios-07-add-award.png` — the same screen.
+
+The new award is at the top of the **Patches** list. A patch that is still owed
+shows an **Owed** mark and a **Mark Fulfilled** button.
 
 ![Android: an owed patch in the list](screenshots/app-android-08-owed-row.png)
-![iPhone: an owed patch in the list](screenshots/app-ios-08-owed-row.png)
+
+> **iPhone picture not taken yet:** `app-ios-08-owed-row.png` — an owed patch.
+
+The four buttons above the list, **All**, **Awarded**, **Owed** and **Raffle**,
+show only the patches with that status.
 
 **Two rules about money:**
 
 - The first time a player earns a patch, it costs nothing.
 - If the same player earns the **same patch again in the same session and
-  division**, that second one is a **repeat** and costs the player **$1**. The app
-  shows a gold **Repeat** mark.
+  division**, that second one is a **repeat** and costs the player **$1**. The
+  list shows a gold **Repeat** mark.
 - You must tick **$1 collected** before the app lets you mark that repeat as
   awarded. If you have not collected the $1 yet, save it as **Still owed**. Later
   you can tap **Collect $1** on the list, and then **Mark Fulfilled**.
@@ -165,20 +193,24 @@ The app never shows money totals. The league's Google Sheet adds them up.
 When you give a player a patch you owed them:
 
 1. Tap **Patches**.
-2. Find the row with the **Owed** mark. You can use the **Owed** chip at the top to
-   show only those.
-3. Tap **Mark Fulfilled** and pick the day you handed it over.
+2. Tap **Owed** above the list, so only the owed patches show.
+3. Tap **Mark Fulfilled** on that row.
 
-The row stops saying Owed. It now counts as given.
+The app records **today** as the day you handed it over. The row stops saying
+Owed and shows **Awarded** instead. There is no question to answer.
 
-![Android: marking an owed patch as given](screenshots/app-android-09-fulfill.png)
-![iPhone: marking an owed patch as given](screenshots/app-ios-09-fulfill.png)
+![Android: the same rows after marking one fulfilled](screenshots/app-android-09-fulfill.png)
+
+> **iPhone picture not taken yet:** `app-ios-09-fulfill.png` — the same rows.
+
+If you handed it over on a different day, open the award, tick **Since fulfilled**
+and set **Fulfilled Date**, then tap **Save**.
 
 ---
 
 ## 7. Add the report link and device token
 
-You only do this once per device. You need the two things the league owner sent
+You only do this once on each device. You need the two things the league owner sent
 you.
 
 **What they are**
@@ -189,42 +221,47 @@ you.
   rep you are. **Keep it private.** Do not share it, and do not put it in a group
   chat.
 
-**Where to type them on an Android phone or tablet**
+**On an Android phone or tablet**
 
 1. Tap the **Patches** tab.
-2. Tap the **gear** (⚙) at the top right.
-3. Scroll down to the **League Reporting** section.
+2. Tap the **gear** (⚙) at the top right. This is the only tab with a gear.
+
+   ![Android: the gear at the top of the Patches screen](screenshots/app-android-10-gear.png)
+
+3. Scroll down to the **League Reporting** heading.
 4. Tap **Report URL** and paste the link.
 5. Tap **This device's token** and paste the code.
 6. Under the same heading, fill in **Your player number** (your own 5-digit
-   number), **Your name on the report** and **Your divisions** (for example
-   `012, 034`).
+   number), **Your name on the report** and **Your divisions**, for example
+   `012, 034`.
 7. Tap the **X** at the top left to close. The app saves as you type.
 
-![Android: the gear on the Patches screen](screenshots/app-android-10-gear.png)
-![iPhone: the gear on the Sessions screen](screenshots/app-ios-10-gear.png)
+> **Android picture not taken yet:** `app-android-11-reporting-empty.png` — the
+> League Reporting box, empty, so a rep sees where to paste.
 
-![Android: the League Reporting section, empty](screenshots/app-android-11-reporting-empty.png)
-![iPhone: League Reporting, empty](screenshots/app-ios-11-reporting-empty.png)
+> **Android picture not taken yet:** `app-android-12-reporting-filled.png` — the
+> same box with a made-up link and token in it.
 
-![Android: the League Reporting section, filled in](screenshots/app-android-12-reporting-filled.png)
-![iPhone: League Reporting, filled in](screenshots/app-ios-12-reporting-filled.png)
-
-**Where to type them on an iPhone or iPad**
+**On an iPhone or iPad**
 
 1. Tap the **Sessions** tab.
-2. Tap the **gear** (⚙) at the top right.
-3. Tap the **Report URL** line and paste the link.
+2. Tap the **gear** (⚙) at the top right. The **League Reporting** page opens.
+3. Tap the top box (it shows `https://script.google.com/macros/s/…/exec` as a
+   hint) and paste the link.
 4. Tap **This device's token** and paste the code.
-5. Fill in **Your player number**, **Your name on the report** and
-   **Your divisions**.
+5. Under **Who is reporting**, fill in your player number, your name and your
+   divisions.
 6. Tap **Done**.
+
+> **iPhone pictures not taken yet:** `app-ios-10-gear.png` (the gear on the
+> Sessions tab), `app-ios-11-reporting-empty.png` and
+> `app-ios-12-reporting-filled.png`.
 
 **Notes**
 
 - If these two boxes are empty, everything stays on your device. Nothing breaks.
-- One token belongs to one rep. If two reps share a token, their rows land on the
-  same tab, and the league cannot tell them apart.
+- One token belongs to one rep. If two reps share a token, their patches land on
+  the same tab, and the league cannot tell them apart.
 - The app checks your name, number and divisions before it sends anything. If one
   is wrong, it shows a red line and greys out the send button.
 
@@ -236,13 +273,14 @@ You can send during the night, and again at the end. Sending never locks the
 session.
 
 1. Tap **Sessions**.
-2. Open the session you want to send.
+2. Tap the session you want to send.
 3. Tap **Sync now**.
 4. The app says how many patch lines went up, for example
    `Uploaded 12 patch lines.`
 
-![Android: a session with Sync now](screenshots/app-android-13-sync.png)
-![iPhone: a session with Sync now](screenshots/app-ios-13-sync.png)
+![Android: a session with Export Backup and Sync now](screenshots/app-android-13-sync.png)
+
+> **iPhone picture not taken yet:** `app-ios-13-sync.png` — the same screen.
 
 **Good to know**
 
@@ -253,6 +291,8 @@ session.
 - If the send fails, the app says why and keeps the work waiting. Try again later.
 - The app sends patch names, player numbers, divisions, dates and status. It does
   **not** send player names, phone numbers, emails or photos.
+- The line under **Sync now** shows who you are reporting as, for example
+  `Reporting as Dana (#12345) · 012`. Check it before your first send.
 
 ---
 
@@ -262,13 +302,14 @@ Do this **after** you have started the next session. Patches you still owe move
 into the new session, so they are not lost.
 
 1. Tap **Sessions**.
-2. Open the session that has finished.
-3. Tap **Export**.
+2. Tap the session that has finished.
+3. Tap **Export Backup**.
 4. Pick where to save the file. Keep it — it is a full copy of the session.
 5. The app locks the session. You can no longer edit its patches.
 
-![Android: the export button](screenshots/app-android-14-export.png)
-![iPhone: the export button](screenshots/app-ios-14-export.png)
+![Android: the Export Backup button](screenshots/app-android-14-export.png)
+
+> **iPhone picture not taken yet:** `app-ios-14-export.png` — the Export button.
 
 After the export, the app's own copy of the session is ready to send. Tap
 **Sync now** to send the finished version.
@@ -283,12 +324,13 @@ sessions back.
 1. Ask the league owner for a new token for **the same rep**. Do not ask for a new
    rep.
 2. Put the report link and the new token into the app (part 7).
-3. Open Settings (Android) or the gear on the Sessions tab (iPhone).
-4. Tap **Restore from the league report**.
+3. On Android, tap the gear on the **Patches** tab. On iPhone, tap the gear on the
+   **Sessions** tab.
+4. Tap **Restore from the league report** and wait.
 5. The app adds the sessions the report holds. The newest one becomes current.
 
-![Android: Restore from the league report](screenshots/app-android-15-restore.png)
-![iPhone: Restore from the league report](screenshots/app-ios-15-restore.png)
+> **Picture not taken yet:** Android `app-android-15-restore.png` and iPhone
+> `app-ios-15-restore.png` — the Restore button.
 
 Restore only **adds** sessions you do not already have. It never deletes
 anything. Photos do not come back, because photos never leave the old phone.
@@ -316,5 +358,5 @@ say what you tapped just before it.
 
 The pictures live in [`screenshots/`](screenshots/). Each one is named for the
 phone it came from, `app-android-NN-…` or `app-ios-NN-…`, so the two versions can
-sit side by side. The list of pictures to take, and what each must show, is in
-[`screenshots/README.md`](screenshots/README.md).
+sit side by side. The list of pictures still to take, and what each must show, is
+in [`screenshots/README.md`](screenshots/README.md).
