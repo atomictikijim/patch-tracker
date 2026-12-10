@@ -675,6 +675,72 @@ test('a voided line leaves both the owed and the repeat list', () => {
   assert.strictEqual(totalOn(rows, 'Total owed'), 0);
 });
 
+// The Report's owed block: the rows from its title to the row before 'Total owed'.
+function owedBlock(rows) {
+  const start = rows.findIndex((r) => String(r[0]) === 'Owed patches by division');
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < rows.length; i++) {
+    if (/^Total owed/.test(String(rows[i][0]))) break;
+    out.push(rows[i]);
+  }
+  return out;
+}
+
+test('the Report totals the patches the league still owes, by division', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  const owed = (name) => ({ name, awardedAtTime: false, fulfilledDate: null, optedForRaffle: false });
+  payload.awards[0].patches = [owed('Mini Slam'), owed('Rackless')];
+  payload.awards[1].division = '013';
+  payload.awards[1].patches = [owed('9-Ball on the Break')];
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(owedBlock(rows).map((r) => r.slice(0, 2)), [
+    ['Division', 'Owed patches'],
+    ['012', 2],
+    ['013', 1]
+  ]);
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total owed').slice(0, 2),
+    ['Total owed', 3],
+    'one row per division, and a league total'
+  );
+});
+
+test('a division-less owed line is listed last, and a void takes it out of the Report', () => {
+  const fresh = freshEnv();
+  const owedLine = (division, name) => ({
+    playerNumber: '12345',
+    division: division,
+    dateEarned: '2026-06-02',
+    patches: [{ name: name, awardedAtTime: false, fulfilledDate: null, optedForRaffle: false }]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [owedLine('034', 'Mini Slam'), owedLine('', 'Rackless')]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  assert.deepStrictEqual(
+    owedBlock(rowsOf(fresh.env, 'Report')).map((r) => r.slice(0, 2)),
+    [['Division', 'Owed patches'], ['034', 1], ['no division', 1]],
+    'the line the owner still has to sort out goes last'
+  );
+
+  const line = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === 'Rackless');
+  voidRow(fresh.env, String(line[12]));
+  fresh.env.refreshReport();
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    owedBlock(rows).map((r) => r.slice(0, 2)),
+    [['Division', 'Owed patches'], ['034', 1]]
+  );
+  assert.deepStrictEqual(rows.find((r) => String(r[0]) === 'Total owed').slice(0, 2), ['Total owed', 1]);
+});
+
 test('drops a generated tab once it has nothing left to show', () => {
   const fresh = freshEnv();
   const payload = fixture(fresh.env, { token: fresh.token });

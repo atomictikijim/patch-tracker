@@ -252,7 +252,7 @@ Rewritten automatically after each upload, and on demand via **Patch Tracker →
 (the menu item matters: edit `Prices` or `Voids` and the numbers only change when you refresh).
 That one menu item rewrites the Report, the Duplicates tab and every per-rep tab.
 
-It has two blocks:
+It has three blocks:
 
 ```
 Session      Patch type            Issued  Unit cost  Cost     Unpriced
@@ -262,10 +262,23 @@ Total                              2                  $8.00
 
 By session   Issued  Cost    Unpriced
 summer 2026  2       $8.00
+
+Owed patches by division
+Division       Owed patches
+012            2
+013            1
+no division    1
+Total owed     4
 ```
 
 **What is counted:** patches actually issued — awarded at the time, or a still-owed patch that has
 since been given a `fulfilledDate`.
+
+The last block is the league-wide owed list: how many patches each **division** still owes, so the
+owner does not have to open every rep tab to add it up. It is a count of the same lines each rep
+tab's **Owed patches** block lists, minus anything voided, and a line with no division is counted in
+its own `no division` row, after the numbered ones. It is **owed, not spend**, so it never enters
+the cost totals above.
 
 **What is excluded, deliberately:**
 

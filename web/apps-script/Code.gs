@@ -955,15 +955,23 @@ function refreshReport() {
       compare_(a.reporterId, b.reporterId);
   });
 
+  // What the whole league still owes, split by division, so the owner does not have to open every
+  // rep tab to add it up. A line with no division lands in its own "no division" row.
+  var owedByDivision = {};
+  owedLines.forEach(function (line) {
+    var division = line.division || 'no division';
+    owedByDivision[division] = (owedByDivision[division] || 0) + 1;
+  });
+
   var names = reporterNames_();
   var numbers = reporterNumbers_();
   var fixes = readDivisionFixes_();
-  writeReport_(detail, flagged.length, fixes.ignored);
+  writeReport_(detail, flagged.length, fixes.ignored, owedByDivision);
   writeDuplicates_(duplicateLines, names, numbers);
   writeRepTabs_(cells, owedLines, repeatLines, names, numbers);
 }
 
-function writeReport_(detail, duplicateCount, fixIgnored) {
+function writeReport_(detail, duplicateCount, fixIgnored, owedByDivision) {
   var sh = sheet_(SHEETS.report);
   var width = 6;
   var out = [
@@ -1022,10 +1030,35 @@ function writeReport_(detail, duplicateCount, fixIgnored) {
   var sessionFirstRow = out.length - Object.keys(bySession).length + 1;
   var sessionCount = Object.keys(bySession).length;
 
+  // Still-owed patches by division: a liability, not spend, so it sits below the costs and is
+  // never added to them. It is the league-wide version of the Owed patches block on each rep tab.
+  var owedDivisions = Object.keys(owedByDivision || {}).sort(function (a, b) {
+    if (a === 'no division') return 1; // the lines the owner still has to sort out go last
+    if (b === 'no division') return -1;
+    return compare_(a, b);
+  });
+  var owedTotal = 0;
+  owedDivisions.forEach(function (division) {
+    owedTotal += owedByDivision[division];
+  });
+
+  out.push(['', '', '', '', '', '']);
+  var owedTitleRow = out.length + 1; // 1-based row number of the row about to be pushed
+  out.push(['Owed patches by division', '', '', '', '', '']);
+  var owedHeaderRow = out.length + 1;
+  out.push(['Division', 'Owed patches', '', '', '', '']);
+  if (!owedDivisions.length) out.push(['Nothing owed.', '', '', '', '', '']);
+  owedDivisions.forEach(function (division) {
+    out.push([division, owedByDivision[division], '', '', '', '']);
+  });
+  out.push(['Total owed', owedTotal, '', '', '', '']);
+
   sh.clearContents();
   sh.getRange(1, 1, out.length, width).setValues(out);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   sh.getRange(4, 1, 1, width).setFontWeight('bold');
+  sh.getRange(owedTitleRow, 1, 1, width).setFontWeight('bold');
+  sh.getRange(owedHeaderRow, 1, 1, width).setFontWeight('bold');
   sh.setFrozenRows(1);
 
   if (detailCount > 0) {
