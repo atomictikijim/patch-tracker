@@ -801,22 +801,45 @@ function refreshReport() {
   var voids = readVoids_();
   var cells = {}; // one tally per (session, patch), carrying the per-rep split
   var duplicateGroups = {};
+  // The two lists a rep·division tab also carries: what that rep still owes, and to which player,
+  // and the repeat patches players have taken. Repeats are found across the whole league, not per
+  // rep, because a player can be reported by a second rep on a night their own rep is away.
+  var owedLines = [];
+  var occurrences = {}; // player, patch, session and division -> every line for that combination
 
   for (var r = 1; r < values.length; r++) {
     var row = values[r];
     if (!row || String(row[col.rowKey] || '') === '') continue;
-    // Raffle instead of the patch: nothing handed over, so no cost and not a duplicate. A raffle
-    // entry alongside a taken patch is issued, and is counted (and duplicate-checked) below.
-    var raffleOnly = truthy_(row[col.optedForRaffle]) &&
-      !truthy_(row[col.awardedAtTime]) &&
-      String(row[col.fulfilledDate] || '').trim() === '';
-    if (raffleOnly) continue;
-
     var rowKey = String(row[col.rowKey]);
     if (voids[rowKey]) continue; // the owner already reviewed this line
 
     var sessionKey = String(row[col.sessionKey]);
     var patchName = String(row[col.patchName]);
+    var division = String(row[col.division]);
+    var playerNumber = String(row[col.playerNumber]);
+    var dateEarned = String(row[col.dateEarned]);
+
+    // Raffle instead of the patch: nothing handed over, so no cost and not a duplicate. A raffle
+    // entry alongside a taken patch is issued, and is counted (and duplicate-checked) below.
+    var raffleOnly = truthy_(row[col.optedForRaffle]) &&
+      !truthy_(row[col.awardedAtTime]) &&
+      String(row[col.fulfilledDate] || '').trim() === '';
+
+    // Every line counts as an occurrence, raffle-instead included: the app charges the $1 for a
+    // repeat that follows one, so the sheet must order repeats the same way.
+    var occurrenceKey = JSON.stringify([sessionKey, division, playerNumber, patchName]);
+    (occurrences[occurrenceKey] = occurrences[occurrenceKey] || []).push({
+      reporterId: String(row[col.reporterId]),
+      division: division,
+      playerNumber: playerNumber,
+      sessionKey: sessionKey,
+      patchName: patchName,
+      dateEarned: dateEarned,
+      rowKey: rowKey,
+      raffleOnly: raffleOnly
+    });
+
+    if (raffleOnly) continue;
 
     // Cross-rep double entry: same player, patch, division and day, in one league session. Two
     // breaks by one player look exactly like a duplicate entry, so this never merges — it only
@@ -836,7 +859,17 @@ function refreshReport() {
     });
 
     var issued = truthy_(row[col.awardedAtTime]) || String(row[col.fulfilledDate] || '').trim() !== '';
-    if (!issued) continue;
+    if (!issued) {
+      owedLines.push({
+        reporterId: String(row[col.reporterId]),
+        division: division,
+        playerNumber: playerNumber,
+        sessionKey: sessionKey,
+        patchName: patchName,
+        dateEarned: dateEarned
+      });
+      continue;
+    }
     var key = sessionKey + '\u0000' + patchName;
     var group = cells[key];
     if (!group) {
@@ -874,6 +907,31 @@ function refreshReport() {
     }
   }
 
+  // A repeat is a second or later line for the same player, patch, division and session: the
+  // earliest one is the free first award, exactly as RepeatRules counts them in the app. A
+  // carried-over owed patch from an earlier session cannot be told apart on the sheet, so it
+  // counts here, which can only make a repeat visible, never hide one.
+  var repeatLines = [];
+  Object.keys(occurrences).forEach(function (occurrenceKey) {
+    var group = occurrences[occurrenceKey].slice().sort(function (a, b) {
+      return compare_(a.dateEarned, b.dateEarned) || compare_(a.rowKey, b.rowKey);
+    });
+    for (var i = 1; i < group.length; i++) {
+      // A raffle taken instead of the patch handed nothing over, so it is not a patch the player
+      // got — but it kept its turn when the lines were ordered above.
+      if (group[i].raffleOnly) continue;
+      repeatLines.push({
+        reporterId: group[i].reporterId,
+        division: group[i].division,
+        playerNumber: group[i].playerNumber,
+        sessionKey: group[i].sessionKey,
+        patchName: group[i].patchName,
+        dateEarned: group[i].dateEarned,
+        repeatNumber: i + 1
+      });
+    }
+  });
+
   var detail = Object.keys(cells).map(function (k) { return cells[k]; }).sort(function (a, b) {
     if (a.sessionKey !== b.sessionKey) return a.sessionKey < b.sessionKey ? -1 : 1;
     return a.patchName < b.patchName ? -1 : a.patchName > b.patchName ? 1 : 0;
@@ -902,7 +960,7 @@ function refreshReport() {
   var fixes = readDivisionFixes_();
   writeReport_(detail, flagged.length, fixes.ignored);
   writeDuplicates_(duplicateLines, names, numbers);
-  writeRepTabs_(cells, names, numbers);
+  writeRepTabs_(cells, owedLines, repeatLines, names, numbers);
 }
 
 function writeReport_(detail, duplicateCount, fixIgnored) {
@@ -1047,37 +1105,53 @@ function compare_(a, b) {
 }
 
 /**
- * One tab per (rep, division), so each rep can see what they personally gave out without reading
- * the whole league. Created on demand; a refresh removes tabs this script created that no longer
- * have anything to show, and never touches a tab it did not make.
+ * One tab per (rep, division), so each rep can see what they personally gave out, what they still
+ * owe and to which player, and which patches went out as repeats. Created on demand; a refresh
+ * removes tabs this script created that no longer have anything to show, and never touches a tab
+ * it did not make.
  */
-function writeRepTabs_(cells, names, numbers) {
+function writeRepTabs_(cells, owedLines, repeatLines, names, numbers) {
   var ss = spreadsheet_();
   var previous = generatedRepTabs_();
   var used = {};
   var current = [];
   var byRepDivision = {};
 
+  var bucketFor = function (reporterId, division) {
+    var bucketKey = reporterId + '|' + division;
+    var bucket = byRepDivision[bucketKey];
+    if (!bucket) {
+      bucket = byRepDivision[bucketKey] = {
+        reporterId: reporterId,
+        division: division,
+        rows: [],
+        owed: [],
+        repeats: []
+      };
+    }
+    return bucket;
+  };
+
   // The same tallies the Report reads, pivoted the other way: one bucket per (rep, division).
   Object.keys(cells).forEach(function (k) {
     var cell = cells[k];
     Object.keys(cell.reps).forEach(function (repKey) {
       var rep = cell.reps[repKey];
-      var bucketKey = rep.reporterId + '|' + rep.division;
-      var bucket = byRepDivision[bucketKey];
-      if (!bucket) {
-        bucket = byRepDivision[bucketKey] = {
-          reporterId: rep.reporterId,
-          division: rep.division,
-          rows: []
-        };
-      }
-      bucket.rows.push({
+      bucketFor(rep.reporterId, rep.division).rows.push({
         sessionKey: cell.sessionKey,
         patchName: cell.patchName,
         issued: rep.issued
       });
     });
+  });
+
+  // Owed and repeat lines make a bucket too: a rep·division that has handed nothing out yet still
+  // needs a tab, because that tab is the only place its owed patches are listed.
+  owedLines.forEach(function (line) {
+    bucketFor(line.reporterId, line.division).owed.push(line);
+  });
+  repeatLines.forEach(function (line) {
+    bucketFor(line.reporterId, line.division).repeats.push(line);
   });
 
   var buckets = Object.keys(byRepDivision).map(function (k) { return byRepDivision[k]; });
@@ -1109,32 +1183,77 @@ function writeRepTab_(sh, bucket, names, numbers) {
   });
 
   // Counts only, never money: a rep's tab is the one that gets shared, and cost is league-private.
-  var width = 3;
+  var width = 5;
+  var headerRows = [];
   var out = [
-    [reporterLabel_(bucket.reporterId, names, numbers) + ' · ' + (bucket.division || 'no division'), '', ''],
+    [reporterLabel_(bucket.reporterId, names, numbers) + ' · ' + (bucket.division || 'no division'), '', '', '', ''],
     [
       'Refreshed ' + new Date().toISOString() +
-        ' · patches given out · raffle, still-owed and voided lines excluded',
-      '', ''
+        ' · patches given out, patches still owed and repeat patches · raffle and voided lines ' +
+        'excluded',
+      '', '', '', ''
     ],
-    ['', '', ''],
-    ['Session', 'Patch type', 'Issued']
+    ['', '', '', '', ''],
+    ['Session', 'Patch type', 'Issued', '', '']
   ];
+  headerRows.push(4);
 
   var total = 0;
   rows.forEach(function (row) {
-    out.push([row.sessionKey, row.patchName, row.issued]);
+    out.push([row.sessionKey, row.patchName, row.issued, '', '']);
     total += row.issued;
   });
 
-  if (!rows.length) out.push(['Nothing given out yet.', '', '']);
-  out.push(['', '', '']);
-  out.push(['Total', '', total]);
+  if (!rows.length) out.push(['Nothing given out yet.', '', '', '', '']);
+  out.push(['', '', '', '', '']);
+  out.push(['Total', '', total, '', '']);
+
+  // What this rep·division still owes, and to which player. The counts above are given-out patches
+  // only, so without this an owed patch is invisible to the rep who owes it.
+  var owed = bucket.owed.slice().sort(function (a, b) {
+    return compare_(a.playerNumber, b.playerNumber) ||
+      compare_(a.sessionKey, b.sessionKey) ||
+      compare_(a.patchName, b.patchName) ||
+      compare_(a.dateEarned, b.dateEarned);
+  });
+  out.push(['', '', '', '', '']);
+  headerRows.push(out.length + 1);
+  out.push(['Owed patches', '', '', '', '']);
+  headerRows.push(out.length + 1);
+  out.push(['Player', 'Session', 'Patch type', 'Date earned', '']);
+  if (!owed.length) out.push(['Nothing owed.', '', '', '', '']);
+  owed.forEach(function (line) {
+    out.push([line.playerNumber, line.sessionKey, line.patchName, line.dateEarned, '']);
+  });
+  out.push(['Total owed', '', owed.length, '', '']);
+
+  // Every repeat this rep's players took: the player number, and which patch came back. A repeat
+  // is a second or later line for one player, patch, division and session, as the app counts it.
+  var repeats = bucket.repeats.slice().sort(function (a, b) {
+    return compare_(a.playerNumber, b.playerNumber) ||
+      compare_(a.sessionKey, b.sessionKey) ||
+      compare_(a.patchName, b.patchName) ||
+      compare_(a.dateEarned, b.dateEarned);
+  });
+  out.push(['', '', '', '', '']);
+  headerRows.push(out.length + 1);
+  out.push(['Repeat patches', '', '', '', '']);
+  headerRows.push(out.length + 1);
+  out.push(['Player', 'Session', 'Patch type', 'Repeat no.', 'Date earned']);
+  if (!repeats.length) out.push(['No repeats.', '', '', '', '']);
+  repeats.forEach(function (line) {
+    out.push([
+      line.playerNumber, line.sessionKey, line.patchName, line.repeatNumber, line.dateEarned
+    ]);
+  });
+  out.push(['Total repeats', '', repeats.length, '', '']);
 
   sh.clearContents();
   sh.getRange(1, 1, out.length, width).setValues(out);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
-  sh.getRange(4, 1, 1, width).setFontWeight('bold');
+  headerRows.forEach(function (row) {
+    sh.getRange(row, 1, 1, width).setFontWeight('bold');
+  });
   sh.setFrozenRows(1);
 }
 

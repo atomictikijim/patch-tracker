@@ -256,7 +256,8 @@ check('each rep gets a counts-only tab, one per division', () => {
 
   [dana012, danaNoDivision, sam012].forEach((rows) => {
     rows.forEach((r) => {
-      assert.strictEqual(r.length, 3, 'a rep tab must not carry cost: ' + JSON.stringify(r));
+      assert.strictEqual(r.length, 5, 'every row is padded to the widest table: ' + JSON.stringify(r));
+      assert.ok(!/\$/.test(r.join('')), 'a rep tab must not carry cost: ' + JSON.stringify(r));
     });
   });
 

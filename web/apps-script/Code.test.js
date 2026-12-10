@@ -543,9 +543,10 @@ test('gives every rep and division its own tab totalling what they gave out', ()
   const total = rows.find((r) => String(r[0]) === 'Total');
   assert.strictEqual(total[2], 2);
 
-  // Counts only: a cost column would need a fourth cell, so three columns is the contract.
+  // Counts only, never money: the tab that gets shared carries no cost anywhere on it.
   rows.forEach((r) => {
-    assert.strictEqual(r.length, 3, 'rep tab must not carry cost: ' + JSON.stringify(r));
+    assert.strictEqual(r.length, 5, 'every row is padded to the widest table: ' + JSON.stringify(r));
+    assert.ok(!/\$/.test(r.join('')), 'rep tab must not carry cost: ' + JSON.stringify(r));
   });
 
   // The spend is still in the league Report, just not on the tab that gets shared.
@@ -567,6 +568,111 @@ test('keeps each division in its own tab', () => {
   assert.ok(first.some((r) => String(r[1]) === '8-Ball on the Break'));
   assert.ok(second.some((r) => String(r[1]) === '9-Ball on the Break'));
   assert.ok(!first.some((r) => String(r[1]) === '9-Ball on the Break'), 'no bleed between tabs');
+});
+
+// The data rows under a titled section on a rep tab, e.g. 'Owed patches' or 'Repeat patches'.
+function section(rows, title) {
+  const start = rows.findIndex((r) => String(r[0]) === title);
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 2; i < rows.length; i++) {
+    if (String(rows[i][0]) === '' || /^Total/.test(String(rows[i][0]))) break;
+    // "No repeats." / "Nothing owed." sit alone in column A, so they are not data rows.
+    if (rows[i].slice(1).every((cell) => String(cell) === '')) continue;
+    out.push(rows[i]);
+  }
+  return out;
+}
+
+function totalOn(rows, label) {
+  const row = rows.find((r) => String(r[0]) === label);
+  return row ? row[2] : undefined;
+}
+
+test('a rep division tab says which patches it still owes, and to which player', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+
+  const rows = repTab(fresh.env, 'Test Rep', '012');
+  assert.deepStrictEqual(
+    rows[rows.findIndex((r) => String(r[0]) === 'Owed patches') + 1].slice(0, 4),
+    ['Player', 'Session', 'Patch type', 'Date earned'],
+    'the owed table names the player'
+  );
+
+  const owed = section(rows, 'Owed patches');
+  assert.deepStrictEqual(owed.map((r) => r.slice(0, 4)), [
+    ['12345', 'summer 2026', 'Mini Slam', '2026-06-02']
+  ]);
+  assert.strictEqual(totalOn(rows, 'Total owed'), 1);
+});
+
+test('a rep division with nothing given out still gets its tab, for the owed list', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  // Only the still-owed line is left: the two awarded ones and the raffle one are dropped.
+  payload.awards[0].patches = payload.awards[0].patches.filter((p) => p.name === 'Mini Slam');
+  payload.awards[1].patches = [];
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = repTab(fresh.env, 'Test Rep', '012');
+  assert.ok(rows, 'the tab exists although nothing was given out');
+  assert.strictEqual(totalOn(rows, 'Total'), 0, 'nothing given out');
+  assert.strictEqual(totalOn(rows, 'Total owed'), 1, 'but one patch is owed');
+});
+
+test('a second patch of the same type in one session is listed as a repeat', () => {
+  const fresh = freshEnv();
+  const line = (fee) => ({
+    name: '8-Ball on the Break', awardedAtTime: true, fulfilledDate: null, optedForRaffle: false,
+    feePaid: fee
+  });
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards[0].patches = [line(false), line(true)]; // first is free, second is the repeat
+  payload.awards[1].patches = [];
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = repTab(fresh.env, 'Test Rep', '012');
+  const repeats = section(rows, 'Repeat patches');
+  assert.strictEqual(repeats.length, 1, 'only the second line is a repeat');
+  assert.deepStrictEqual(
+    [repeats[0][0], repeats[0][2], repeats[0][3]],
+    ['12345', '8-Ball on the Break', 2],
+    'the player number and which patch came back'
+  );
+  assert.strictEqual(totalOn(rows, 'Total repeats'), 1);
+});
+
+test('the same patch in another division is not a repeat', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards[0].patches = [
+    { name: '8-Ball on the Break', awardedAtTime: true, fulfilledDate: null, optedForRaffle: false }
+  ];
+  payload.awards[1].division = '013';
+  payload.awards[1].patches = [
+    { name: '8-Ball on the Break', awardedAtTime: true, fulfilledDate: null, optedForRaffle: false }
+  ];
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  ['012', '013'].forEach((division) => {
+    const rows = repTab(fresh.env, 'Test Rep', division);
+    assert.deepStrictEqual(section(rows, 'Repeat patches'), [], 'no repeat in ' + division);
+    assert.strictEqual(totalOn(rows, 'Total repeats'), 0);
+  });
+});
+
+test('a voided line leaves both the owed and the repeat list', () => {
+  const fresh = freshEnv();
+  post(fresh.env, fixture(fresh.env, { token: fresh.token }));
+
+  const owedLine = rowsOf(fresh.env, 'Lines').find((r) => String(r[6]) === 'Mini Slam');
+  voidRow(fresh.env, String(owedLine[12]));
+  fresh.env.refreshReport();
+
+  const rows = repTab(fresh.env, 'Test Rep', '012');
+  assert.deepStrictEqual(section(rows, 'Owed patches'), [], 'the reviewed line is not owed');
+  assert.strictEqual(totalOn(rows, 'Total owed'), 0);
 });
 
 test('drops a generated tab once it has nothing left to show', () => {

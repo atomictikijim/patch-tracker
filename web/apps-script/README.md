@@ -169,21 +169,52 @@ like `Dana · 012`:
 
 ```
 Dana · 012
-Refreshed 2026-07-21T18:04:11Z · patches given out · raffle, still-owed and voided lines excluded
+Refreshed 2026-07-21T18:04:11Z · patches given out, patches still owed and repeat patches ·
+raffle and voided lines excluded
 
 Session      Patch type            Issued
 summer 2026  8-Ball on the Break   3
 summer 2026  9-Ball on the Break   1
 summer 2026  Mini Slam             1
 Total                               5
+
+Owed patches
+Player  Session      Patch type            Date earned
+12345   summer 2026  Mini Slam             2026-06-02
+67890   summer 2026  9-Ball on the Break   2026-06-09
+Total owed                                  2
+
+Repeat patches
+Player  Session      Patch type            Repeat no.  Date earned
+12345   summer 2026  8-Ball on the Break   2           2026-06-16
+Total repeats                               1
 ```
 
 One row per patch type per session, so a rep who covers several sessions sees them stacked, and
 the same three exclusions apply as everywhere else: raffle lines, still-owed lines and anything
 voided in `Voids` are not "given out".
 
+Below those counts the tab carries two lists, so a rep can work from it without asking you:
+
+- **Owed patches** — `Player | Session | Patch type | Date earned`. Every line from this rep and
+  division that is still owed: not handed over at the time, no fulfilled date, and not a raffle
+  entry. **Total owed** is the row count.
+- **Repeat patches** — `Player | Session | Patch type | Repeat no. | Date earned`. Every repeat a
+  player took in this rep's division, with **Total repeats**. A repeat is a patch the player already
+  had in the **same session and division**: the earliest line is the free first award and each later
+  one is a repeat, which is exactly how the app counts them. `Repeat no.` says 2 for the second,
+  3 for the third, and so on.
+
+Both lists are found across the whole league and then split by rep and division, so a player
+reported by a second rep on a night the first one was away still shows as a repeat. A line voided
+in `Voids` leaves both lists. A raffle taken *instead of* the patch is not listed, because no patch
+was handed over — but it keeps its place in the order, so the next one still costs its $1. An owed
+patch carried in from an earlier session cannot be told apart on the sheet, so it counts as an
+occurrence: that can only make a repeat visible, never hide one.
+
 **Counts only — no cost and no unpriced column.** A rep's tab is the one that gets handed around,
-so it says nothing about money; the league Report keeps the spend.
+so it says nothing about money; the league Report keeps the spend. The owed and repeat lists carry
+no cost either.
 
 > **This is not access control.** Sheets permissions are per *file*, not per tab. If you share the
 > spreadsheet so a rep can read their own tab, they can also open the Report tab and every other
@@ -191,8 +222,9 @@ so it says nothing about money; the league Report keeps the spend.
 > keep spend private, keep the league Report in a second spreadsheet that imports from this one,
 > or don't share the file.
 
-Tabs are created on the first upload that includes that rep and division, and **removed on refresh
-when they have nothing left to show** (e.g. every line voided). The script remembers only the names
+Tabs are created on the first upload in which that rep and division gave something out, still owe
+something or have a repeat, and **removed on refresh when they have nothing left to show** (e.g.
+every line voided). The script remembers only the names
 it created, in script properties, so it can clean up after itself without ever deleting a tab you
 made. Two reps who share a display name get the rep id appended rather than sharing a tab:
 `Dana · 012 (rep-9e8f7a6b)`.
