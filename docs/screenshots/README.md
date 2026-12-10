@@ -50,7 +50,10 @@ blank League Reporting settings is free.
   (made-up players, one team, one session) and blank League Reporting settings, and attaches one
   picture per screen. The workflow's **Export the new-rep guide screenshots** step turns those
   attachments into `app-ios-NN-<step>.png` and publishes them under `ios/Screenshots/`; download
-  that artifact from the green build and copy the files here. Check two of them before you do: `01`
+  that artifact from the green build and run
+  `python docs/screenshots/import-ios-screenshots.py <the downloaded artifact or folder>` — it
+  checks that all 15 names are there, refuses if one is missing or tiny, and copies them here.
+  Check two of them before you publish: `01`
   is a plain simulator home screen, so keep it only if the Patch Tracker icon is on it, and `13` and
   `14` are the same session screen (Sync now and Export Backup together).
 
