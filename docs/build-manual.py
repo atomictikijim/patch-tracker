@@ -34,8 +34,11 @@ CSS = """
 body { font: 10.5pt/1.5 "Segoe UI", system-ui, sans-serif; color: #16181d; margin: 0; }
 h1, h2, h3 { color: #12305e; line-height: 1.25; }
 h1 { font-size: 24pt; margin: 0 0 6mm; }
-h2 { font-size: 15pt; margin: 9mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid #d6dbe4;
-     page-break-after: avoid; }
+/* The space above a part title is padding, not margin: Chrome repeats a heading's own text in the
+   PDF's bookmark when the heading's top margin lands on a page break, which showed parts 4 and 11
+   twice. Padding keeps the heading's box on one page. */
+h2 { font-size: 15pt; margin: 0 0 3mm; padding: 9mm 0 1.5mm; border-bottom: 1px solid #d6dbe4;
+     page-break-after: avoid; break-inside: avoid; }
 h3 { font-size: 12pt; margin: 6mm 0 2mm; }
 p { margin: 0 0 2.4mm; }
 code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #f1f3f7;
@@ -349,16 +352,6 @@ def page_numbers(objects):
     return order
 
 
-def tidy_title(title):
-    """Chrome names a heading twice in the outline when it starts a page (parts 4 and 11 here);
-    keep one copy, so the Contents can look it up."""
-    title = title.strip()
-    half = len(title) // 2
-    if len(title) % 2 == 0 and half and title[:half] == title[half:]:
-        return title[:half].strip()
-    return title
-
-
 def outline_pages(pdf_path):
     """Heading -> the page it starts on, read from the outline Chrome writes for the PDF."""
     if not os.path.exists(pdf_path):
@@ -377,7 +370,7 @@ def outline_pages(pdf_path):
         page = numbers.get(int(dest.group(1))) if dest.group(1) else int(dest.group(2)) + 1
         if not page:
             continue
-        found.setdefault(tidy_title(pdf_text(title.group(1))), page)
+        found.setdefault(pdf_text(title.group(1)).strip(), page)
     return found
 
 

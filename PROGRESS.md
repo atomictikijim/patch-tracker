@@ -24,6 +24,11 @@ markdown; the converter now cuts links out before code and bold, so both show as
 the link. The cover title is shorter now (**Patch Tracker — first steps**, was "… for a new rep"),
 because the longer one wrapped and Chrome joined the two lines in the PDF's bookmark list with no
 space.
+The PDF's bookmark list showed parts 4 and 11 twice ("4. Start a session4. Start a session"). A part
+title that lands at the top of a page got its text into the bookmark twice, because the space above
+the heading was a 9mm top margin that stayed on the page before; that space is padding now, so all
+14 bookmarks are clean. The Contents numbers moved with it (3, 4, 6, 7, 7, 9, 10, 12, 13, 14, 16):
+part 1 now starts page 3 instead of being squeezed under the Contents rows at the foot of page 2.
 Ten of the fifteen iPhone pictures are in place (build 154: 02, 03, 04, 05, 06, 08, 09, 10, 11,
 15) and the guide shows them beside the Android ones. Five were rejected — 01 was the Apple logo,
 07 the form with the keyboard up and nothing picked, 12 had no token, and 13/14 were the settings

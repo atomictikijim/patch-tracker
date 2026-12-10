@@ -1308,3 +1308,28 @@ manual's outline lists `Page 1  Patch Tracker — first steps`, and the manual i
 was looked at as HTML in headless Chrome, not as a printed PDF page.
 **Related metadata:** `docs/getting-started.md`, `docs/getting-started.pdf`. No version bump
 (0.1.18).
+
+### 2026-12-10 — Part titles no longer appear twice in the PDF bookmarks
+
+**Type:** Platform quirk
+**What happened:** The PDF's bookmark (outline) list showed parts 4 and 11 twice, as one entry whose
+title read "4. Start a session4. Start a session". The two copies were inside a single `/Title`
+string, so Chrome had collected the heading's text twice, not written two entries.
+**Resolution / decision:** The space above a part title was `margin-top: 9mm`. When that margin fell
+on a page break, Chrome put the margin on the old page and the text at the top of the next, and the
+outline title picked up the text from both places. The space is now `padding-top: 9mm` with
+`margin-top: 0`, plus `break-inside: avoid`, so the title's box stays on one page. Measured: only
+titles at the top of a page (y≈792) were doubled, and which ones doubled changed with the layout (a
+run with no Contents numbers doubled part 6 instead), so it follows the page break, not the part.
+Tried and rejected: dropping `page-break-after: avoid` (part 11 stopped, part 4 still doubled, and a
+title could then sit alone at the foot of a page), `break-after: avoid` and `break-after:
+avoid-page` (no effect), removing the heading's border (no effect).
+**Side effect:** part 1 used to start at the foot of page 2, right under the Contents rows; it now
+starts page 3, and the Contents numbers are 3, 4, 6, 7, 7, 9, 10, 12, 13, 14, 16. Still 16 pages,
+25 pictures, `Page N of 16` footer, and every number matches the finished PDF.
+**Removed:** `tidy_title`, which hid the doubled title by cutting it in half. With the cause fixed it
+never fires; if a title doubles again the build now stops on that Contents row ("no page number for
+the Contents entry …") instead of printing a title cut in the wrong place.
+**Not checked:** the PDF pages themselves (headless Chrome draws a blank PDF viewer). The Contents
+area and the gap above a part title were looked at in the HTML.
+**Related metadata:** `docs/build-manual.py`, `docs/getting-started.pdf`. No version bump (0.1.18).
