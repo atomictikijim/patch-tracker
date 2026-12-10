@@ -13,6 +13,7 @@ The generated HTML lives beside the markdown, so the markdown's own `screenshots
 import html
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -20,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MD = os.path.join(HERE, "getting-started.md")
 PDF = os.path.join(HERE, "getting-started.pdf")
 HTML = os.path.join(HERE, "getting-started.manual.html")
+PRINT_JS = os.path.join(HERE, "print-pdf.mjs")
 BROWSERS = [
     r"C:/Program Files/Google/Chrome/Application/chrome.exe",
     r"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -264,9 +266,31 @@ def main():
     if "--html-only" in sys.argv:
         return 0
 
+    print_pdf(find_browser())
+    print("wrote %s (%.0f KB)" % (PDF, os.path.getsize(PDF) / 1024))
+    return 0
+
+
+def print_pdf(browser):
+    """Print with page numbers. `print-pdf.mjs` drives Chrome's debugging port, because the command
+    line cannot set a footer; without node it falls back to the plain print, with a warning."""
+    if os.path.exists(PDF):
+        os.remove(PDF)
+
+    if shutil.which("node") and os.path.exists(PRINT_JS):
+        result = subprocess.run(
+            ["node", PRINT_JS, HTML, PDF, browser], capture_output=True, text=True
+        )
+        if os.path.exists(PDF):
+            return
+        print(result.stdout[-2000:])
+        print(result.stderr[-2000:])
+        raise SystemExit("Node could not print the PDF.")
+
+    print("warning: node was not found, so this PDF has no page numbers")
     result = subprocess.run(
         [
-            find_browser(),
+            browser,
             "--headless=new",
             "--disable-gpu",
             "--no-sandbox",
@@ -282,8 +306,6 @@ def main():
         print(result.stdout[-2000:])
         print(result.stderr[-2000:])
         raise SystemExit("The browser did not write the PDF.")
-    print("wrote %s (%.0f KB)" % (PDF, os.path.getsize(PDF) / 1024))
-    return 0
 
 
 if __name__ == "__main__":

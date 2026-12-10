@@ -1168,12 +1168,17 @@ caption, so a step and both phones stay on one page. `git` keeps the PDF and ign
 HTML. Rebuild with `python docs/build-manual.py` after a guide or picture change.
 **Rejected:** adding a Markdown library to the machine (a dependency for one file), and a
 hand-written Python PDF (re-typesetting by hand, and the tables and lists would drift from the
-Markdown).
-**Known gap:** the PDF has no page numbers — Chrome's print-to-PDF takes either no header/footer or
-its own file-path header, and page numbers would need a PDF library. The contents page still links
-to each part.
-**Related metadata:** `docs/build-manual.py`, `docs/getting-started.pdf`, `.gitignore`,
-`docs/getting-started.md`. No version bump (0.1.18).
+Markdown). Also rejected for the page numbers: a PDF library to stamp them afterwards, and
+splitting the content into fixed-height pages by hand (it would change the layout).
+**Page numbers:** Chrome's command line prints either no footer or its own header with the file
+path. `docs/print-pdf.mjs` instead drives the same Chrome over its debugging port and calls
+`Page.printToPDF` with a footer template (`Page N of M`, centred, 8 pt), so the pages can be cited
+from a printed copy. Node 21 and newer have `WebSocket` built in, so nothing is installed; without
+node, `build-manual.py` falls back to the plain print and says the pages have no numbers. Checked by
+decoding the footer of every page stream: 1…16 of 16, with the layout unchanged at 16 pages and 25
+pictures.
+**Related metadata:** `docs/build-manual.py`, `docs/print-pdf.mjs`, `docs/getting-started.pdf`,
+`.gitignore`, `docs/getting-started.md`. No version bump (0.1.18).
 
 ### 2026-12-10 — Build 154's iPhone pictures: ten kept, five rejected
 
