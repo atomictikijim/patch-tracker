@@ -1255,3 +1255,26 @@ Reporting settings is free.
 **Related metadata:** `docs/screenshots/render-android-settings.py`,
 `docs/screenshots/app-android-{11,12,15}-*.png`, `docs/getting-started.md`,
 `docs/screenshots/README.md`. No version bump (0.1.18).
+### 2026-12-10 — The manual's Contents list gives each part's page
+
+**Type:** Feature (docs)
+**What happened:** The PDF manual has a footer (`Page N of 16`), but its Contents page was a bare
+list of eleven links, so a printed copy still had to be flipped through to find a part.
+**Resolution / decision:** The numbers come from the PDF, not from a guess. `docs/print-pdf.mjs`
+now prints with `Page.printToPDF`'s `generateDocumentOutline`, so Chrome writes a bookmark for every
+heading; `docs/build-manual.py` prints once without numbers, reads each heading's page out of that
+outline, writes the numbers into the Contents rows (a dotted leader and the number on the right),
+prints the finished PDF, and then checks every number against the finished PDF's own outline — it
+prints again if adding a number moved a heading, and stops with an error if any entry has no number.
+Chrome names a heading that crosses a page twice in the outline, so `tidy_title` keeps one copy. Two
+prints per build (a few seconds each, on the Chrome that is already installed), and the bookmarks are
+a side benefit for a PDF reader. Layout is otherwise untouched: 16 pages, 25 pictures, the
+`Page N of 16` footer, one row of pictures per step. Rejected: typing the numbers in by hand (they
+go stale at the next guide edit), a PDF library to stamp or post-process them, and CSS
+`target-counter()` for cross-references (Chrome does not support it).
+**Not checked:** the PDF is printed headless, and a headless Chrome draws its PDF viewer blank, so
+the Contents page was checked in the same CSS rendered as HTML, not as a PDF page. Every number was
+compared with the finish PDF's outline; the alignment of the numbers in the printed page was not
+looked at.
+**Related metadata:** `docs/build-manual.py`, `docs/print-pdf.mjs`, `docs/getting-started.pdf`.
+No version bump (0.1.18).

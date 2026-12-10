@@ -96,6 +96,7 @@ async function main() {
       displayHeaderFooter: true,
       headerTemplate: '<div style="font-size:0"></div>',
       footerTemplate: FOOTER,
+      generateDocumentOutline: true,  // headings become bookmarks, with the page they start on
       preferCSSPageSize: true,   // keeps the stylesheet's A4 size and margins
       paperWidth: 8.27,
       paperHeight: 11.69,

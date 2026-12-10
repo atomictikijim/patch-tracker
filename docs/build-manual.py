@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MD = os.path.join(HERE, "getting-started.md")
@@ -49,6 +50,12 @@ blockquote { margin: 2mm 0 4mm; padding: 2mm 3mm; border-left: 3px solid #c8d2e4
              background: #f7f8fb; color: #3a4356; }
 .item { margin: 0 0 1.6mm; padding-left: 7mm; text-indent: -7mm; }
 .item .marker { display: inline-block; width: 7mm; text-indent: 0; color: #12305e; }
+.item.toc { display: flex; align-items: baseline; padding-left: 0; text-indent: 0; }
+.item.toc .marker { flex: 0 0 7mm; }
+.item.toc .tocname { flex: 0 1 auto; }
+.item.toc .dots { flex: 1 1 8mm; min-width: 5mm; margin: 0 2mm 1.3mm;
+                  border-bottom: 1px dotted #9aa4b8; }
+.item.toc .pageref { flex: 0 0 auto; color: #12305e; font-variant-numeric: tabular-nums; }
 .shots { display: flex; gap: 4mm; align-items: flex-start; margin: 3mm 0 4mm;
          page-break-inside: avoid; }
 .shots figure { margin: 0; flex: 1 1 0; min-width: 0; }
@@ -65,6 +72,7 @@ img { max-width: 100%; }
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
 LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
+CONTENTS_LINK = re.compile(r"^\[([^\]]+)\]\(#[^)]+\)$")
 STRONG = re.compile(r"\*\*([^*]+)\*\*")
 BULLET = re.compile(r"^(\s*)[-*]\s+(.*)$")
 NUMBERED = re.compile(r"^(\s*)(\d+)[.)]\s+(.*)$")
@@ -102,6 +110,24 @@ def shots(pictures):
     return '<div class="shots">%s</div>' % "".join(figures)
 
 
+def strip_links(text):
+    """Plain text of a label: no markdown links, no bold marks."""
+    return LINK.sub(lambda m: m.group(1), text).replace("**", "").strip()
+
+
+def toc_row(marker, text, label, pages):
+    """One Contents line: the title, a dotted leader, then the page that part starts on. The
+    outline names a heading with its number ("1. Open the app"), so the marker is part of the key."""
+    pages = pages or {}
+    name = strip_links(label)
+    page = pages.get("%s %s" % (marker, name)) or pages.get(name)
+    return (
+        '<div class="item toc"><span class="marker">%s</span><span class="tocname">%s</span>'
+        '<span class="dots"></span><span class="pageref">%s</span></div>'
+        % (marker, inline(text), page if page else "")
+    )
+
+
 def item(marker, depth, text):
     """One bullet or numbered line, indented by depth. Flat markup, so it cannot nest wrong."""
     return '<div class="item" style="margin-left:%dmm"><span class="marker">%s</span>%s</div>' % (
@@ -111,9 +137,11 @@ def item(marker, depth, text):
     )
 
 
-def convert(markdown):
+def convert(markdown, pages=None):
+    """The markdown as HTML. `pages` maps a heading to the page it starts on, for the Contents."""
     lines = markdown.splitlines()
     out, i = [], 0
+    in_contents = False
 
     while i < len(lines):
         line = lines[i]
@@ -140,7 +168,9 @@ def convert(markdown):
 
         if stripped.startswith("#"):
             level = len(stripped) - len(stripped.lstrip("#"))
-            out.append("<h%d>%s</h%d>" % (level, inline(stripped[level:].strip()), level))
+            heading = stripped[level:].strip()
+            in_contents = strip_links(heading).rstrip(".").lower() == "contents"
+            out.append("<h%d>%s</h%d>" % (level, inline(heading), level))
             i += 1
             continue
 
@@ -196,8 +226,13 @@ def convert(markdown):
 
         numbered = NUMBERED.match(line)
         if numbered:
-            out.append(item(numbered.group(2) + ".", len(numbered.group(1)) // 2,
-                             numbered.group(3)))
+            link = CONTENTS_LINK.match(numbered.group(3).strip())
+            if in_contents and link:
+                out.append(toc_row(numbered.group(2) + ".", numbered.group(3), link.group(1),
+                                   pages))
+            else:
+                out.append(item(numbered.group(2) + ".", len(numbered.group(1)) // 2,
+                                numbered.group(3)))
             i += 1
             continue
 
@@ -221,14 +256,14 @@ def convert(markdown):
     return "\n".join(out)
 
 
-def build_html(markdown):
+def build_html(markdown, pages=None):
     title = "Patch Tracker"
     for line in markdown.splitlines():
         if line.startswith("# "):
             title = line[2:].strip()
             break
 
-    body = convert(markdown)
+    body = convert(markdown, pages)
     cover_heading = "<h1>%s</h1>" % inline(title)
     if body.startswith(cover_heading):          # the cover already gives the title
         body = body[len(cover_heading):]
@@ -247,6 +282,101 @@ def build_html(markdown):
     ).format(title=html.escape(title, quote=False), css=CSS, cover=cover, body=body)
 
 
+PDF_OBJECT = re.compile(rb"(\d+)\s+0\s+obj(.*?)endobj", re.S)
+PDF_TITLE = re.compile(rb"/Title\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>)", re.S)
+PDF_DEST = re.compile(rb"/Dest\s*\[\s*(?:(\d+)\s+0\s+R|(\d+))", re.S)
+PDF_KIDS = re.compile(rb"/Kids\s*\[(.*?)\]", re.S)
+
+
+def pdf_text(raw):
+    """A PDF text string: hex UTF-16, or a literal with backslash escapes."""
+    if raw.startswith(b"<"):
+        digits = re.sub(rb"[^0-9A-Fa-f]", b"", raw[1:-1])
+        data = bytes.fromhex(digits.decode("ascii"))
+        if data.startswith(b"\xfe\xff"):
+            return data[2:].decode("utf-16-be", "replace")
+        return data.decode("latin-1")
+    body, out, i = raw[1:-1], [], 0
+    simple = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b", b"f": b"\f"}
+    while i < len(body):
+        char = body[i:i + 1]
+        if char != b"\\":
+            out.append(char)
+            i += 1
+            continue
+        nxt = body[i + 1:i + 2]
+        octal = re.match(rb"[0-7]{1,3}", body[i + 1:])
+        if nxt in simple:
+            out.append(simple[nxt])
+            i += 2
+        elif octal:
+            out.append(bytes([int(octal.group(), 8) & 0xFF]))
+            i += 1 + len(octal.group())
+        else:
+            out.append(nxt)
+            i += 2
+    return b"".join(out).decode("utf-8", "replace")
+
+
+def page_numbers(objects):
+    """Page object number -> 1-based page number, in the order the /Pages tree lists them."""
+    order = {}
+    roots = [n for n, body in objects.items()
+             if re.search(rb"/Type\s*/Pages\b", body) and b"/Parent" not in body]
+
+    def walk(number):
+        body = objects.get(number, b"")
+        kids = PDF_KIDS.search(body)
+        if kids:
+            for kid in re.findall(rb"(\d+)\s+0\s+R", kids.group(1)):
+                walk(int(kid))
+        elif re.search(rb"/Type\s*/Page\b", body):
+            order[number] = len(order) + 1
+
+    for root in roots[:1]:
+        walk(root)
+    return order
+
+
+def tidy_title(title):
+    """Chrome names a heading twice in the outline when it crosses a page; keep one copy."""
+    title = title.strip()
+    half = len(title) // 2
+    if len(title) % 2 == 0 and half and title[:half] == title[half:]:
+        return title[:half].strip()
+    return title
+
+
+def outline_pages(pdf_path):
+    """Heading -> the page it starts on, read from the outline Chrome writes for the PDF."""
+    if not os.path.exists(pdf_path):
+        return {}
+    with open(pdf_path, "rb") as handle:
+        data = handle.read()
+
+    objects = {int(number): body for number, body in PDF_OBJECT.findall(data)}
+    numbers = page_numbers(objects)
+
+    found = {}
+    for body in objects.values():
+        title, dest = PDF_TITLE.search(body), PDF_DEST.search(body)
+        if not title or not dest:
+            continue
+        page = numbers.get(int(dest.group(1))) if dest.group(1) else int(dest.group(2)) + 1
+        if not page:
+            continue
+        found.setdefault(tidy_title(pdf_text(title.group(1))), page)
+    return found
+
+
+def write_html(markdown, pages):
+    page = build_html(markdown, pages)
+    with open(HTML, "w", encoding="utf-8") as handle:
+        handle.write(page)
+    print("wrote", HTML)
+    return page
+
+
 def find_browser():
     for path in BROWSERS:
         if os.path.exists(path):
@@ -258,30 +388,62 @@ def main():
     with open(MD, encoding="utf-8") as handle:
         markdown = handle.read()
 
-    page = build_html(markdown)
-    with open(HTML, "w", encoding="utf-8") as handle:
-        handle.write(page)
-    print("wrote", HTML)
-
     if "--html-only" in sys.argv:
+        write_html(markdown, {})
         return 0
 
-    print_pdf(find_browser())
+    browser = find_browser()
+
+    # Pass 1: print once without page numbers, then read where each heading landed. Pass 2 writes
+    # those numbers into the Contents list and prints again. The numbers are checked against the
+    # finished PDF, so a number can never point at the wrong page.
+    write_html(markdown, {})
+    trial = os.path.join(tempfile.gettempdir(), "patch-tracker-manual-trial.pdf")
+    print_pdf(browser, trial)
+    pages = outline_pages(trial)
+    if os.path.exists(trial):
+        os.remove(trial)
+
+    if not pages:
+        print("warning: the page numbers could not be read, so the Contents list has none")
+        print_pdf(browser)
+        print("wrote %s (%.0f KB)" % (PDF, os.path.getsize(PDF) / 1024))
+        return 0
+
+    printed = pages
+    for _ in range(3):
+        printed = pages
+        text = write_html(markdown, printed)
+        blanks = text.count('<span class="pageref"></span>')
+        if blanks:
+            raise SystemExit("%d Contents entr%s without a page number"
+                             % (blanks, "y" if blanks == 1 else "ies"))
+        print_pdf(browser)
+        seen = outline_pages(PDF)
+        if all(seen.get(title) == page for title, page in printed.items()):
+            break
+        pages = dict(printed, **seen)   # a new number moved a heading: print again
+    else:
+        print("warning: a Contents page number may be one page out")
+
     print("wrote %s (%.0f KB)" % (PDF, os.path.getsize(PDF) / 1024))
+    for title, page in printed.items():
+        print("  page %-3d %s" % (page, title))
     return 0
 
 
-def print_pdf(browser):
+def print_pdf(browser, target=None):
     """Print with page numbers. `print-pdf.mjs` drives Chrome's debugging port, because the command
     line cannot set a footer; without node it falls back to the plain print, with a warning."""
-    if os.path.exists(PDF):
-        os.remove(PDF)
+    target = target or PDF
+    if os.path.exists(target):
+        os.remove(target)
 
     if shutil.which("node") and os.path.exists(PRINT_JS):
         result = subprocess.run(
-            ["node", PRINT_JS, HTML, PDF, browser], capture_output=True, text=True
+            ["node", PRINT_JS, HTML, target, browser], capture_output=True, text=True
         )
-        if os.path.exists(PDF):
+        if os.path.exists(target):
             return
         print(result.stdout[-2000:])
         print(result.stderr[-2000:])
@@ -296,13 +458,13 @@ def print_pdf(browser):
             "--no-sandbox",
             "--no-pdf-header-footer",
             "--virtual-time-budget=20000",
-            "--print-to-pdf=" + PDF,
+            "--print-to-pdf=" + target,
             "file:///" + HTML.replace("\\", "/"),
         ],
         capture_output=True,
         text=True,
     )
-    if not os.path.exists(PDF):
+    if not os.path.exists(target):
         print(result.stdout[-2000:])
         print(result.stderr[-2000:])
         raise SystemExit("The browser did not write the PDF.")
