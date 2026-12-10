@@ -1079,14 +1079,57 @@ test('Not given counts only the repeats that were never awarded', () => {
     'three repeats, one unpaid, and only one never awarded'
   );
   assert.deepStrictEqual(
-    repeatList(rows).map((r) => r.slice(0, 6)),
+    repeatList(rows).map((r) => r.slice(0, 7)),
     [
-      ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid'],
-      ['012', '12345', 'Mini Slam', 2, '2026-06-02', 'unpaid'],
-      ['012', '12345', 'Mini Slam', 3, '2026-06-09', ''],
-      ['012', '12345', 'Mini Slam', 4, '2026-06-16', '']
+      ['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid', 'Not given'],
+      ['012', '12345', 'Mini Slam', 2, '2026-06-02', 'unpaid', ''],
+      ['012', '12345', 'Mini Slam', 3, '2026-06-09', '', ''],
+      ['012', '12345', 'Mini Slam', 4, '2026-06-16', '', 'not given']
     ],
-    'a fulfilled repeat is awarded, and only the unpaid one is marked'
+    'a fulfilled repeat is awarded, only the unpaid one is marked unpaid, and only the never-awarded one is marked not given'
+  );
+});
+
+test('every row in the repeat list is marked exactly when the counts above say so', () => {
+  const fresh = freshEnv();
+  const line = (awardedAtTime, fulfilledDate, feePaid) => ({
+    name: 'Rackless', awardedAtTime: awardedAtTime, fulfilledDate: fulfilledDate,
+    optedForRaffle: false, feePaid: feePaid
+  });
+  const award = (playerNumber, dateEarned, patch) => ({
+    playerNumber: playerNumber, division: '012', dateEarned: dateEarned, patches: [patch]
+  });
+  const payload = fixture(fresh.env, {
+    token: fresh.token,
+    awards: [
+      award('12345', '2026-05-26', line(true, null, true)), // first awards, not repeats
+      award('67890', '2026-05-26', line(true, null, true)),
+      award('12345', '2026-06-02', line(false, null, false)), // repeat 2: owed and unpaid
+      award('12345', '2026-06-09', line(false, '2026-06-20', true)), // repeat 3: fulfilled
+      award('67890', '2026-06-02', line(false, null, false)) // repeat 2 of another player
+    ]
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const rows = rowsOf(fresh.env, 'Report');
+  assert.deepStrictEqual(
+    rows.find((r) => String(r[0]) === 'Total repeats').slice(0, 5),
+    ['Total repeats', '', 3, 2, 2],
+    'three repeats, two unpaid, two never awarded'
+  );
+
+  const list = repeatList(rows).slice(1); // drop the header
+  const marked = (name) => list.filter((r) => r[6] === name).length;
+  assert.strictEqual(marked('not given'), 2, 'two repeats were never awarded, as the count says');
+  assert.strictEqual(list.filter((r) => r[5] === 'unpaid').length, 2, 'two repeats are unpaid');
+  assert.deepStrictEqual(
+    list.map((r) => r.slice(3, 7)),
+    [
+      [2, '2026-06-02', 'unpaid', 'not given'],
+      [3, '2026-06-09', '', ''],
+      [2, '2026-06-02', 'unpaid', 'not given']
+    ],
+    'each row carries its own markers, in player order'
   );
 });
 

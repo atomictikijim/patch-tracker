@@ -996,7 +996,9 @@ function writeReport_(
   detail, duplicateCount, fixIgnored, owedLines, repeatLines, raffleBySession
 ) {
   var sh = sheet_(SHEETS.report);
-  var width = 6;
+  // Seven columns, because the repeat list marks a row unpaid and not-given separately; every other
+  // row is padded to this width just before it is written.
+  var width = 7;
 
   // What the whole league still owes, in one place: a count per division, and then every line with
   // the player number, patch name and division the owner needs to fill the order. Sorting both from
@@ -1195,8 +1197,10 @@ function writeReport_(
   var repeatRowsTitleRow = out.length + 1;
   out.push(['Repeat patches', '', '', '', '', '']);
   var repeatRowsHeaderRow = out.length + 1;
-  out.push(['Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid']);
-  if (!repeatRows.length) out.push(['No repeats.', '', '', '', '', '']);
+  out.push([
+    'Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid', 'Not given'
+  ]);
+  if (!repeatRows.length) out.push(['No repeats.', '', '', '', '', '', '']);
   repeatRows.forEach(function (line) {
     out.push([
       line.division || 'no division',
@@ -1206,7 +1210,9 @@ function writeReport_(
       line.dateEarned,
       // Which player still owes the $1: a repeat handed over without it is the case the Unpaid
       // count above cannot name, so the row says it. A blank fee cell counts as paid.
-      line.feePaid ? '' : 'unpaid'
+      line.feePaid ? '' : 'unpaid',
+      // Awarded or not, the same test the Not given count uses, so the marker and the count agree.
+      line.issued ? '' : 'not given'
     ]);
   });
 
@@ -1229,6 +1235,14 @@ function writeReport_(
     });
   });
   out.push(['Total opt-ins', '', raffleTotal, '', '', '']);
+
+  // Only the repeat list uses all seven columns, so pad every other row here rather than making each
+  // push above carry an empty cell it never uses.
+  out = out.map(function (row) {
+    var padded = row.slice(0, width);
+    while (padded.length < width) padded.push('');
+    return padded;
+  });
 
   sh.clearContents();
   // clearContents leaves the formatting behind, and the report is a different length after every

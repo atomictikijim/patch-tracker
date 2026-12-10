@@ -286,10 +286,10 @@ Division  Patch type            Repeats  Unpaid  Not given
 Total repeats                    4        1       1
 
 Repeat patches
-Division       Player  Patch type            Repeat no.  Date earned  Unpaid
+Division       Player  Patch type            Repeat no.  Date earned  Unpaid  Not given
 012            12345   8-Ball on the Break   2           2026-06-09
 012            12345   8-Ball on the Break   3           2026-06-23   unpaid
-012            67890   9-Ball on the Break   2           2026-06-09
+012            67890   9-Ball on the Break   2           2026-06-09           not given
 013            12345   Mini Slam             2           2026-06-16
 
 Raffle opt-ins by session
@@ -336,9 +336,11 @@ Under those counts, the sixth block, **Repeat patches**, lists every repeat: `Di
 is the player's first repeat of that patch in that session, 3 the one after it, and so on — the same
 numbers that player's team rep sees on their own tab's **Repeat patches** block. Both the counts and
 this list come from one sorted list, so they cannot disagree. A line voided in `Voids` leaves both,
-and a `no division` line is listed last here as well. Its last column, **Unpaid**, says `unpaid` on
-every repeat whose $1 has not been collected, so the row names the player who owes it; a blank cell
-means paid.
+and a `no division` line is listed last here as well. Its **Unpaid** column says `unpaid` on every
+repeat whose $1 has not been collected, so the row names the player who owes it; a blank cell means
+paid. The column after it, **Not given**, says `not given` on every repeat that has **not been
+awarded at all** — the same test the **Not given** count above uses — so the list and that count
+agree row for row.
 
 The seventh block is the raffle: **Raffle opt-ins by session**, one row per player and session with
 their player number and how many times they opted in, then `Total opt-ins` for the league. Every
