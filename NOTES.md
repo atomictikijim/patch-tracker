@@ -1276,5 +1276,19 @@ go stale at the next guide edit), a PDF library to stamp or post-process them, a
 the Contents page was checked in the same CSS rendered as HTML, not as a PDF page. Every number was
 compared with the finish PDF's outline; the alignment of the numbers in the printed page was not
 looked at.
+**Reviewed and cut:** re-read once it worked. The two prints stand: Chrome knows a heading's page
+only after it has printed, and its outline is the only page map it writes, so there is no one-print
+version; the parser's three parts are each needed to turn a destination like `[31 0 R]` into a page
+number (object list, page tree, destination). What came out was the bookkeeping around them: a
+Contents row now raises when it has no page (instead of `write_html` returning its output so `main`
+could count blank spans), the finished outline is compared with `==` (instead of merging two dicts
+by hand), and a run that never settles stops with an error instead of a warning. Kept on purpose:
+the octal branch of `pdf_text` (never runs for these titles, but it makes the decoder correct) and
+`tidy_title` (Chrome names a heading twice when it starts a page, as parts 4 and 11 do).
+**Code-shaped link text:** `[`tester-install.md`](tester-install.md)` printed as raw markdown,
+because `inline()` split code spans before it looked for links, so the link never matched and its
+pieces were escaped as text. Links and pictures are now cut out first, with code and bold applied
+inside each piece. Checked: no `[...](...)` left anywhere in the generated HTML, 17 links and 25
+code chips, and both the intro sentence and the problem-table row render.
 **Related metadata:** `docs/build-manual.py`, `docs/print-pdf.mjs`, `docs/getting-started.pdf`.
 No version bump (0.1.18).

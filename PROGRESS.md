@@ -19,6 +19,9 @@ Functional MVP, verified end-to-end on a physical device. Tracks a player roster
 it with the installed Chrome and a footer drawn through Chrome's debugging port (`docs/print-pdf.mjs`). Its Contents page now
 gives the page each part starts on (dotted leader, number on the right), read from the PDF's own
 heading outline rather than typed in, so a printed copy can be navigated without flipping through.
+A link whose text was a code span (`tester-install.md`, `screenshots/README.md`) printed as raw
+markdown; the converter now cuts links out before code and bold, so both show as a code chip inside
+the link.
 Ten of the fifteen iPhone pictures are in place (build 154: 02, 03, 04, 05, 06, 08, 09, 10, 11,
 15) and the guide shows them beside the Android ones. Five were rejected — 01 was the Apple logo,
 07 the form with the keyboard up and nothing picked, 12 had no token, and 13/14 were the settings

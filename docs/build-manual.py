@@ -71,7 +71,7 @@ img { max-width: 100%; }
 """
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
-LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
+LINK = re.compile(r"(!?)\[([^\[\]]*)\]\(([^)]+)\)")
 CONTENTS_LINK = re.compile(r"^\[([^\]]+)\]\(#[^)]+\)$")
 STRONG = re.compile(r"\*\*([^*]+)\*\*")
 BULLET = re.compile(r"^(\s*)[-*]\s+(.*)$")
@@ -79,24 +79,33 @@ NUMBERED = re.compile(r"^(\s*)(\d+)[.)]\s+(.*)$")
 RULE = re.compile(r"^-{3,}$")
 
 
-def inline(text):
-    """The markdown's inline bits, as HTML. Code spans are handled first and kept verbatim."""
-    pieces = re.split(r"(`[^`]+`)", text)
+def emphasis(text):
+    """Code spans, kept verbatim, and bold, in plain text."""
     out = []
-    for piece in pieces:
+    for piece in re.split(r"(`[^`]+`)", text):
         if piece.startswith("`") and piece.endswith("`") and len(piece) > 2:
             out.append("<code>%s</code>" % html.escape(piece[1:-1], quote=False))
-            continue
-        escaped = html.escape(piece, quote=False)
-        escaped = IMAGE.sub(
-            lambda m: '<img src="%s" alt="%s">' % (m.group(2), html.escape(m.group(1), True)),
-            escaped,
-        )
-        escaped = LINK.sub(
-            lambda m: '<a href="%s">%s</a>' % (m.group(2), m.group(1)), escaped
-        )
-        escaped = STRONG.sub(lambda m: "<strong>%s</strong>" % m.group(1), escaped)
-        out.append(escaped)
+        else:
+            escaped = html.escape(piece, quote=False)
+            out.append(STRONG.sub(lambda m: "<strong>%s</strong>" % m.group(1), escaped))
+    return "".join(out)
+
+
+def inline(text):
+    """The markdown's inline bits, as HTML. Links and pictures are cut out first, because a link's
+    text may itself be a code span (`[`file.md`](file.md)`); code and bold are done inside each
+    piece, so the two cannot swallow each other's markers."""
+    out, end = [], 0
+    for match in LINK.finditer(text):
+        out.append(emphasis(text[end:match.start()]))
+        if match.group(1):                       # ![...](...): a picture inside the text
+            out.append('<img src="%s" alt="%s">'
+                       % (match.group(3), html.escape(match.group(2), True)))
+        else:
+            out.append('<a href="%s">%s</a>'
+                       % (html.escape(match.group(3), True), emphasis(match.group(2))))
+        end = match.end()
+    out.append(emphasis(text[end:]))
     return "".join(out)
 
 
@@ -112,7 +121,7 @@ def shots(pictures):
 
 def strip_links(text):
     """Plain text of a label: no markdown links, no bold marks."""
-    return LINK.sub(lambda m: m.group(1), text).replace("**", "").strip()
+    return LINK.sub(lambda m: m.group(2), text).replace("**", "").strip()
 
 
 def toc_row(marker, text, label, pages):
@@ -121,6 +130,8 @@ def toc_row(marker, text, label, pages):
     pages = pages or {}
     name = strip_links(label)
     page = pages.get("%s %s" % (marker, name)) or pages.get(name)
+    if pages and not page:
+        raise SystemExit("no page number for the Contents entry %r" % name)
     return (
         '<div class="item toc"><span class="marker">%s</span><span class="tocname">%s</span>'
         '<span class="dots"></span><span class="pageref">%s</span></div>'
@@ -339,7 +350,8 @@ def page_numbers(objects):
 
 
 def tidy_title(title):
-    """Chrome names a heading twice in the outline when it crosses a page; keep one copy."""
+    """Chrome names a heading twice in the outline when it starts a page (parts 4 and 11 here);
+    keep one copy, so the Contents can look it up."""
     title = title.strip()
     half = len(title) // 2
     if len(title) % 2 == 0 and half and title[:half] == title[half:]:
@@ -374,7 +386,6 @@ def write_html(markdown, pages):
     with open(HTML, "w", encoding="utf-8") as handle:
         handle.write(page)
     print("wrote", HTML)
-    return page
 
 
 def find_browser():
@@ -394,9 +405,10 @@ def main():
 
     browser = find_browser()
 
-    # Pass 1: print once without page numbers, then read where each heading landed. Pass 2 writes
-    # those numbers into the Contents list and prints again. The numbers are checked against the
-    # finished PDF, so a number can never point at the wrong page.
+    # Two prints: the first, without numbers, tells us the page each heading lands on (read from
+    # the outline Chrome writes); the second puts those numbers in the Contents and is the manual.
+    # The numbers are then checked against the finished PDF, so a number cannot point at the wrong
+    # page; a third print happens only if adding a number somehow moved a heading.
     write_html(markdown, {})
     trial = os.path.join(tempfile.gettempdir(), "patch-tracker-manual-trial.pdf")
     print_pdf(browser, trial)
@@ -410,24 +422,18 @@ def main():
         print("wrote %s (%.0f KB)" % (PDF, os.path.getsize(PDF) / 1024))
         return 0
 
-    printed = pages
     for _ in range(3):
-        printed = pages
-        text = write_html(markdown, printed)
-        blanks = text.count('<span class="pageref"></span>')
-        if blanks:
-            raise SystemExit("%d Contents entr%s without a page number"
-                             % (blanks, "y" if blanks == 1 else "ies"))
+        write_html(markdown, pages)
         print_pdf(browser)
         seen = outline_pages(PDF)
-        if all(seen.get(title) == page for title, page in printed.items()):
+        if seen == pages:
             break
-        pages = dict(printed, **seen)   # a new number moved a heading: print again
+        pages = seen
     else:
-        print("warning: a Contents page number may be one page out")
+        raise SystemExit("the page numbers did not settle: the Contents list moved its own pages")
 
     print("wrote %s (%.0f KB)" % (PDF, os.path.getsize(PDF) / 1024))
-    for title, page in printed.items():
+    for title, page in pages.items():
         print("  page %-3d %s" % (page, title))
     return 0
 
