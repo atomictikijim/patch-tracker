@@ -117,6 +117,11 @@ final class NewRepGuideScreenshots: XCTestCase {
                 }
             }
             pickPatch("8-Ball on the Break", in: app)
+            // The form is taller than the screen, so bring the patch row into view: a picture of
+            // the top of the form with the keyboard up (build 154) showed neither the pick nor the
+            // patch that was chosen.
+            dismissKeyboard(app)
+            scroll(app, until: app.buttons["8-Ball on the Break"])
             shot("app-ios-07-add-award", app)
             _ = tap(app.buttons["Cancel"], app)
         }
@@ -141,9 +146,12 @@ final class NewRepGuideScreenshots: XCTestCase {
             if type("https://script.google.com/macros/s/FAKE-not-a-real-id/exec", into: urlField, app: app)
                 && type("not-a-real-token", into: tokenField, app: app) {
                 dismissKeyboard(app)
+                // Both boxes have to be in the picture, so bring the token box up if the page
+                // scrolled while typing.
+                scroll(app, until: tokenField)
                 shot("app-ios-12-reporting-filled", app)
             }
-            _ = tap(app.buttons["Done"], app)
+            closeSheet(app)
 
             // 15 — the Restore button, further down the same page.
             if tap(app.buttons["League reporting settings"], app) {
@@ -152,11 +160,13 @@ final class NewRepGuideScreenshots: XCTestCase {
                     : app.buttons["Restore from the league report"]
                 scroll(app, until: restore)
                 shot("app-ios-15-restore", app)
-                _ = tap(app.buttons["Done"], app)
+                closeSheet(app)
             }
         }
 
-        // 13 and 14 — a session's screen: Sync now, then Export Backup.
+        // 13 and 14 — a session's screen: Sync now, then Export Backup. The settings sheet has to be
+        // gone first: in build 154 a missed Done tap left it open, so 13 and 14 were pictures of it.
+        closeSheet(app)
         openTab("Sessions", in: app)
         if tap(app.staticTexts["Fall 2026"], app) || tap(app.buttons["Fall 2026"], app) {
             waitForAny([app.buttons["syncNowButton"], app.buttons["Export Backup"]], app)
@@ -254,6 +264,15 @@ final class NewRepGuideScreenshots: XCTestCase {
         }
         _ = waitForAny([app.navigationBars[title]], app)
         settle()
+    }
+
+    /// Taps Done on the settings sheet until the sheet is gone, so a later step cannot photograph
+    /// it by mistake. Harmless when no sheet is open.
+    private func closeSheet(_ app: XCUIApplication) {
+        for _ in 0..<3 where app.navigationBars["League Reporting"].exists {
+            if !tap(app.buttons["Done"], app) { break }
+            _ = waitForAny([app.navigationBars["League Reporting"]], app, expectDisappearance: true)
+        }
     }
 
     private func goBack(_ app: XCUIApplication) {

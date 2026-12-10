@@ -11,10 +11,20 @@ Usage: rename-screenshot-attachments.py <exported-dir> <output-dir>
 
 import json
 import os
+import re
 import shutil
 import sys
 
 PREFIX = "app-ios-"
+# Newer Xcode writes the attachment's UUID into the file name, even in the manifest:
+# `app-ios-03-players_0_2B4187E4-2423-4596-827E-887097332843.png`.
+UUID_SUFFIX = re.compile(r"_\d+_[0-9A-Fa-f-]{16,}$")
+
+
+def attachment_name(file_name):
+    """`app-ios-03-players_0_2B41….png` -> `app-ios-03-players.png`, so names stay exact."""
+    stem = file_name[: -len(".png")]
+    return UUID_SUFFIX.sub("", stem) + ".png"
 
 
 def walk(node):
@@ -52,10 +62,11 @@ def main(raw_dir, out_dir):
     else:
         print("warning: no manifest.json in %s" % raw_dir)
 
-    # Files already named properly — the home-screen shot taken with `simctl` — come along too.
+    # Files already named properly — the home-screen shot taken with `simctl` — come along too,
+    # and anything the manifest pass missed still loses its UUID suffix here.
     for entry in sorted(os.listdir(raw_dir)):
         if entry.startswith(PREFIX) and entry.endswith(".png"):
-            shutil.copyfile(os.path.join(raw_dir, entry), os.path.join(out_dir, entry))
+            shutil.copyfile(os.path.join(raw_dir, entry), os.path.join(out_dir, attachment_name(entry)))
 
     print("exported %d attachment(s) to %s" % (renamed, out_dir))
     for entry in sorted(os.listdir(out_dir)):

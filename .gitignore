@@ -35,3 +35,6 @@ app/release/
 
 # Codemagic writes the new-rep guide screenshots here; they are build artifacts, not sources.
 ios/Screenshots/
+
+# Downloaded Codemagic artifact bundles (the pictures they hold are copied in by hand)
+docs/screenshots/*_artifacts.zip

@@ -263,11 +263,21 @@ workflows:
           xcrun xcresulttool export attachments --path "$result" --output-path Screenshots/raw \
             || echo "warning: could not export the test attachments"
           # Picture 01 is the app icon on the home screen, which an app cannot screenshot itself.
-          # The simulator's home screen shows the app that was just installed on it.
+          # The simulator's home screen shows the app that was just installed on it. A shot taken
+          # too early is the boot screen instead — build 154 published the Apple logo at 71 KB —
+          # so the shot is retried until it is large enough to be a home screen. The other screens
+          # are 150-400 KB, so 100 KB is a safe floor.
           xcrun simctl boot "iPhone 17" || true
           xcrun simctl bootstatus "iPhone 17" -b || true
-          xcrun simctl io booted screenshot Screenshots/raw/app-ios-01-icon.png \
-            || echo "warning: could not capture the home screen"
+          icon="Screenshots/raw/app-ios-01-icon.png"
+          for attempt in 1 2 3 4 5; do
+            xcrun simctl io booted screenshot "$icon" \
+              || echo "warning: home-screen screenshot attempt $attempt failed"
+            size=$(stat -f%z "$icon" 2>/dev/null || echo 0)
+            if [ "$size" -gt 100000 ]; then break; fi
+            echo "home screen not drawn yet ($size bytes), waiting 10s"
+            sleep 10
+          done
           xcrun simctl shutdown all || true
           python3 scripts/rename-screenshot-attachments.py Screenshots/raw Screenshots
           ls -la Screenshots

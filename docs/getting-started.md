@@ -20,9 +20,10 @@ iPad version. Both work the same way. Where they differ, this guide says so.
 **About the pictures:** the Android pictures are screenshots of the app. Three of
 them (11, 12 and 15) come from the real Settings screen with the rep's own link,
 token and name painted out and made-up values written in, so no real key is shown.
-The iPhone pictures are not in place yet, so a short note stands in for them; a
-Codemagic build can produce them without a Mac, as
-[`screenshots/README.md`](screenshots/README.md) explains. Every picture is listed
+The iPhone pictures come from a test that the build machine runs on an iPhone
+simulator, so no Mac is needed. Ten of the fifteen are in place; the other five
+(01, 07, 12, 13 and 14) still have a short note in their place, and
+[`screenshots/README.md`](screenshots/README.md) says why. Every picture is listed
 there, with what it must show.
 
 ---
@@ -64,7 +65,10 @@ bottom:
 
 ![Android: the Patches screen and the five tabs](screenshots/app-android-02-five-tabs.png)
 
-> **iPhone picture not taken yet:** `app-ios-02-five-tabs.png` — the same screen.
+![iPhone: the same screen](screenshots/app-ios-02-five-tabs.png)
+
+The **+** button is at the bottom right on Android and at the top on iPhone. Both
+open the same screen.
 
 At the top of the **Patches** screen there are three small marks: a **gear** (⚙),
 a **?** and an **ⓘ**.
@@ -87,11 +91,11 @@ a **?** and an **ⓘ**.
 
 ![Android: the players you have added](screenshots/app-android-03-players.png)
 
-> **iPhone picture not taken yet:** `app-ios-03-players.png` — the Players tab.
+![iPhone: the Players tab](screenshots/app-ios-03-players.png)
 
 ![Android: the Add Player form, filled in](screenshots/app-android-04-add-player.png)
 
-> **iPhone picture not taken yet:** `app-ios-04-add-player.png` — the same form.
+![iPhone: the same form, filled in](screenshots/app-ios-04-add-player.png)
 
 **Many players at once:** the Players tab has an upload button at the top (a page
 with an arrow). It reads a CSV file, so you do not have to type the whole roster.
@@ -115,7 +119,7 @@ for you when you record a patch.
 
 ![Android: a saved team](screenshots/app-android-05-team.png)
 
-> **iPhone picture not taken yet:** `app-ios-05-team.png` — a saved team.
+![iPhone: a saved team](screenshots/app-ios-05-team.png)
 
 A saved team shows its division and its players, with **— Captain** beside the
 first one. Tap **Edit Team** to change it.
@@ -134,7 +138,7 @@ season. Every patch you record goes into a session.
 
 ![Android: the Sessions tab with a current session](screenshots/app-android-06-sessions.png)
 
-> **iPhone picture not taken yet:** `app-ios-06-sessions.png` — the Sessions tab.
+![iPhone: the Sessions tab](screenshots/app-ios-06-sessions.png)
 
 A new patch award goes into the current session unless you pick another one.
 
@@ -171,7 +175,7 @@ shows an **Owed** mark and a **Mark Fulfilled** button.
 
 ![Android: an owed patch in the list](screenshots/app-android-08-owed-row.png)
 
-> **iPhone picture not taken yet:** `app-ios-08-owed-row.png` — an owed patch.
+![iPhone: an owed patch in the list](screenshots/app-ios-08-owed-row.png)
 
 The four buttons above the list, **All**, **Awarded**, **Owed** and **Raffle**,
 show only the patches with that status.
@@ -205,7 +209,7 @@ Owed and shows **Awarded** instead. There is no question to answer.
 
 ![Android: the same rows after marking one fulfilled](screenshots/app-android-09-fulfill.png)
 
-> **iPhone picture not taken yet:** `app-ios-09-fulfill.png` — the same rows.
+![iPhone: the same rows, all handed over](screenshots/app-ios-09-fulfill.png)
 
 If you handed it over on a different day, open the award, tick **Since fulfilled**
 and set **Fulfilled Date**, then tap **Save**.
@@ -258,9 +262,12 @@ longer.
    divisions.
 6. Tap **Done**.
 
-> **iPhone pictures not taken yet:** `app-ios-10-gear.png` (the gear on the
-> Sessions tab), `app-ios-11-reporting-empty.png` and
-> `app-ios-12-reporting-filled.png`.
+![iPhone: the gear on the Sessions tab](screenshots/app-ios-10-gear.png)
+
+![iPhone: the League Reporting boxes, empty](screenshots/app-ios-11-reporting-empty.png)
+
+> **iPhone picture not taken yet:** `app-ios-12-reporting-filled.png` — the same
+> boxes with a made-up link and token typed in.
 
 **Notes**
 
@@ -336,7 +343,7 @@ sessions back.
 
 ![Android: Restore from the league report](screenshots/app-android-15-restore.png)
 
-> **iPhone picture not taken yet:** `app-ios-15-restore.png` — the Restore button.
+![iPhone: Restore from the league report](screenshots/app-ios-15-restore.png)
 
 Restore only **adds** sessions you do not already have. It never deletes
 anything. Photos do not come back, because photos never leave the old phone.

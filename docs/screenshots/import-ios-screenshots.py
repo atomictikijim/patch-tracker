@@ -38,12 +38,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def find_pngs(root):
-    """Every `app-ios-*.png` under `root`, keyed by file name without `.png`."""
-    found = {}
+    """Every `app-ios-*.png` under `root`, keyed by the step name it starts with.
+
+    `xcresulttool export attachments` keeps the attachment's UUID in the file name
+    (`app-ios-03-players_0_2B4187E4-….png`), and the CI rename step may not have matched it, so the
+    part after the step name is dropped. A step name with two pictures is a problem, not a choice.
+    """
+    by_exact = {}
     for base, _, files in os.walk(root):
         for name in files:
             if name.startswith("app-ios-") and name.endswith(".png"):
-                found.setdefault(name[: -len(".png")], os.path.join(base, name))
+                by_exact.setdefault(name[: -len(".png")], []).append(os.path.join(base, name))
+
+    found = {}
+    for step in EXPECTED:
+        matches = [path for key, paths in by_exact.items() for path in paths
+                   if key == step or key.startswith(step + "_")]
+        if len(matches) == 1:
+            found[step] = matches[0]
+        elif len(matches) > 1:
+            print("Careful: %d pictures start with %s — taking the first." % (len(matches), step))
+            found[step] = matches[0]
     return found
 
 

@@ -44,18 +44,24 @@ made-up token, and 15 the blank identity boxes with the **Restore from the leagu
 No real value is in any of them. Replace them with real screenshots when a phone or tablet with
 blank League Reporting settings is free.
 
-**Still to take:**
-- **All 15 iPhone/iPad pictures — `ios-ci` produces them.** `NewRepGuideScreenshots`
-  (`ios/PatchTrackerUITests`) drives the app on the simulator with `--uitest-seed-guide-data`
-  (made-up players, one team, one session) and blank League Reporting settings, and attaches one
-  picture per screen. The workflow's **Export the new-rep guide screenshots** step turns those
-  attachments into `app-ios-NN-<step>.png` and publishes them under `ios/Screenshots/`; download
-  that artifact from the green build and run
-  `python docs/screenshots/import-ios-screenshots.py <the downloaded artifact or folder>` — it
-  checks that all 15 names are there, refuses if one is missing or tiny, and copies them here.
-  Check two of them before you publish: `01`
-  is a plain simulator home screen, so keep it only if the Patch Tracker icon is on it, and `13` and
-  `14` are the same session screen (Sync now and Export Backup together).
+**Taken, iPhone (2026-12-10, build 154, iPhone simulator 1206×2622):** ten of the fifteen — 02, 03,
+04, 05, 06, 08, 09, 10, 11 and 15. `NewRepGuideScreenshots` (`ios/PatchTrackerUITests`) drives the
+app on the simulator with `--uitest-seed-guide-data` (the same made-up players, team and session as
+the Android pictures) and blank League Reporting settings, and attaches one picture per screen; the
+workflow's **Export the new-rep guide screenshots** step turns those attachments into
+`app-ios-NN-<step>.png`. 06 and 10 are the same screen: on iPhone the gear sits on the Sessions
+list, so there is nothing else to photograph for the gear step.
+
+**Still to take: iPhone 01, 07, 12, 13 and 14.** Build 154's test passed, but those five pictures
+came out wrong, so they were not published: 01 was the Apple logo (the home-screen shot was taken
+before the simulator had drawn it), 07 was the form with the keyboard up and nothing picked, 12 was
+missing the token, and 13 and 14 were the settings sheet again instead of the session screen. The
+causes are fixed — the icon shot is retried until it is big enough to be a home screen, the test now
+finds the player box and the patch picker by identifier, clears each box before typing, closes the
+settings sheet before the next step, and scrolls a control into view before its picture. The next
+`ios-ci` run should produce them; import with
+`python docs/screenshots/import-ios-screenshots.py <the downloaded artifact or folder>`, which
+checks all 15 names and copies nothing if one is missing or tiny.
 
 Name: `app-android-NN-<step>.png` and `app-ios-NN-<step>.png`. JPEG is fine if you rename the links;
 PNG keeps the text sharp.

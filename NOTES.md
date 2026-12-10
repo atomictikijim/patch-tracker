@@ -1155,6 +1155,30 @@ copied into `docs/screenshots/`, and pictures 13 and 14 are the same session scr
 `ios/scripts/rename-screenshot-attachments.py`, `codemagic.yaml`,
 `docs/screenshots/README.md`, `docs/getting-started.md`. No version bump (0.1.18).
 
+### 2026-12-10 — Build 154's iPhone pictures: ten kept, five rejected
+
+**Type:** Bug (test) + partial result
+**What happened:** The first `ios-ci` run with `NewRepGuideScreenshots` passed (131.9 s) and
+published all fifteen names, but five pictures did not show what the guide needs. 01 was the Apple
+logo: the workflow's home-screen shot ran before the simulator had drawn it (71 KB against
+150–400 KB for a real screen). 07 was the award form with the number pad up and nothing picked. 12
+showed the fake link but no token. 13 and 14 were the League Reporting sheet again, because the
+**Done** tap missed and the next tab tap landed on the sheet. The names also still carried Xcode's
+`_0_<UUID>` suffix, so `rename-screenshot-attachments.py` matched nothing.
+**Resolution / decision:** Publish the ten good pictures and leave the five placeholders, rather
+than shipping wrong screens into a guide for non-technical reps. Each cause is fixed: the icon shot
+is retried until it passes 100 KB, the test finds the player box and the patch picker by identifier,
+types the token by identifier, closes the sheet with a retry loop before the next step, and scrolls
+the control into view before its picture. The rename script now strips the UUID suffix itself, and
+`import-ios-screenshots.py` matches a file by the step name it starts with, so either naming works.
+**Rejected:** editing the five pictures by hand (a picture of a screen must be the screen), and
+re-running before fixing the causes (a macOS build per guess).
+**Not checked:** the fixes have not compiled or run — no Swift toolchain here. The next `ios-ci` run
+is their first test, and it should also be the run that fills the five gaps.
+**Related metadata:** `ios/PatchTrackerUITests/NewRepGuideScreenshots.swift`, `codemagic.yaml`,
+`ios/scripts/rename-screenshot-attachments.py`, `docs/screenshots/import-ios-screenshots.py`,
+`docs/screenshots/app-ios-*.png`, `docs/getting-started.md`. No version bump (0.1.18).
+
 ### 2026-12-10 — The iPhone screenshot test stops guessing
 
 **Type:** Change
