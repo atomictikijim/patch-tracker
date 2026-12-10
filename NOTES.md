@@ -1128,3 +1128,29 @@ rep about what the app looks like) and leaving the steps without image slots (th
 the capture checklist).
 **Related metadata:** `docs/getting-started.md`, `docs/screenshots/README.md`, `README.md`,
 `docs/tester-install.md`. No version bump (0.1.18).
+
+### 2026-12-10 — iPhone guide pictures are taken by CI, on a simulator
+
+**Type:** Decision
+**What happened:** The new-rep guide needs 15 iPhone/iPad pictures and this workspace is Windows:
+Xcode and the iOS Simulator exist only on macOS, and no iPhone is attached. The Android half was
+photographed on the owner's tablet. Two ways to get the iPhone half were possible — the owner runs
+the app in Xcode on a Mac, or a CI job drives the simulator.
+**Resolution / decision:** A UI test, `NewRepGuideScreenshots`, on the macOS runner `ios-ci` already
+uses. It seeds made-up league data (`--uitest-seed-guide-data`: Dana #11111, Sam #22222, Jamie
+#33333, team Sharks 012, session Fall 2026, three awards with one owed), blanks League Reporting
+with `--uitest-reset-guide-reporting` plus empty launch-argument values, walks the screens and
+attaches one picture per screen under the guide's own file names. A workflow step exports the
+attachments (`xcrun xcresulttool export attachments`), captures picture 01 as a simulator home
+screen (an app cannot screenshot its own icon), renames the files with
+`ios/scripts/rename-screenshot-attachments.py`, and publishes `ios/Screenshots/*.png` as an artifact
+so no Codemagic login is needed. The filled-in settings picture types an obviously fake link and
+token, so no real key exists anywhere in the pipeline. Rejected: seeding a real-looking token (it
+would sit in a screenshot forever), and driving the file exporter's document picker for the Export
+picture (system UI, slow and flaky in CI — the same conclusion NOTES 2026-12-04 reached). Consequence
+to remember: the pictures are **not** in the repo until a green build's artifact is downloaded and
+copied into `docs/screenshots/`, and pictures 13 and 14 are the same session screen.
+**Related metadata:** `ios/PatchTrackerUITests/NewRepGuideScreenshots.swift`,
+`ios/PatchTracker/Data/Seeder.swift`, `ios/PatchTracker/App/PatchTrackerApp.swift`,
+`ios/scripts/rename-screenshot-attachments.py`, `codemagic.yaml`,
+`docs/screenshots/README.md`, `docs/getting-started.md`. No version bump (0.1.18).

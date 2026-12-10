@@ -18,8 +18,10 @@ iPad version. Both work the same way. Where they differ, this guide says so.
   still use the app. Nothing will be sent anywhere.
 
 **About the pictures:** the Android pictures are real screenshots of the app. The
-iPhone pictures are not taken yet, so a short note stands in for them. Every
-picture is listed in [`screenshots/README.md`](screenshots/README.md).
+iPhone pictures are not in place yet, so a short note stands in for them; a
+Codemagic build can produce them without a Mac, as
+[`screenshots/README.md`](screenshots/README.md) explains. Every picture is listed
+there, with what it must show.
 
 ---
 

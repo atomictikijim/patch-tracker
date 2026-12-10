@@ -42,7 +42,14 @@ and 14 are cropped to stop above the session screen's `Reporting as …` line, w
   photograph the filled-in state would overwrite the real token, which cannot be recovered (only its
   hash is on the sheet). Take these three on a phone or tablet **with blank League Reporting
   settings**, or on a scratch install. A real token must never appear in this folder.
-- **All 15 iPhone/iPad pictures.** They need a Mac (Xcode simulator) or a real iPhone.
+- **All 15 iPhone/iPad pictures — `ios-ci` produces them.** `NewRepGuideScreenshots`
+  (`ios/PatchTrackerUITests`) drives the app on the simulator with `--uitest-seed-guide-data`
+  (made-up players, one team, one session) and blank League Reporting settings, and attaches one
+  picture per screen. The workflow's **Export the new-rep guide screenshots** step turns those
+  attachments into `app-ios-NN-<step>.png` and publishes them under `ios/Screenshots/`; download
+  that artifact from the green build and copy the files here. Check two of them before you do: `01`
+  is a plain simulator home screen, so keep it only if the Patch Tracker icon is on it, and `13` and
+  `14` are the same session screen (Sync now and Export Backup together).
 
 Name: `app-android-NN-<step>.png` and `app-ios-NN-<step>.png`. JPEG is fine if you rename the links;
 PNG keeps the text sharp.

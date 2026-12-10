@@ -245,12 +245,40 @@ workflows:
           fi
           exit $status
         test_report: build/ios/test/ui/*.xml
+      # The iPhone/iPad pictures `docs/getting-started.md` points at. They are XCTAttachments on
+      # the UI run above (NewRepGuideScreenshots), which Codemagic does not show, so they are
+      # exported to PNG files and published as artifacts. No real key can be in them: the app is
+      # launched with blank League Reporting settings, and the one filled-in picture uses an
+      # obviously fake link and token. A run whose tests failed still exports what was captured.
+      - name: Export the new-rep guide screenshots
+        script: |
+          cd ios
+          set -e
+          mkdir -p Screenshots/raw
+          result=$(ls -td DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1)
+          if [ -z "$result" ]; then
+            echo "No UI-test result bundle, so no screenshots were captured."
+            exit 0
+          fi
+          xcrun xcresulttool export attachments --path "$result" --output-path Screenshots/raw \
+            || echo "warning: could not export the test attachments"
+          # Picture 01 is the app icon on the home screen, which an app cannot screenshot itself.
+          # The simulator's home screen shows the app that was just installed on it.
+          xcrun simctl boot "iPhone 17" || true
+          xcrun simctl bootstatus "iPhone 17" -b || true
+          xcrun simctl io booted screenshot Screenshots/raw/app-ios-01-icon.png \
+            || echo "warning: could not capture the home screen"
+          xcrun simctl shutdown all || true
+          python3 scripts/rename-screenshot-attachments.py Screenshots/raw Screenshots
+          ls -la Screenshots
     # The JUnit reports Codemagic shows on the build page, plus both UI-test attempts, so a
-    # runner flake is downloadable from the failure email without a Codemagic login.
+    # runner flake is downloadable from the failure email without a Codemagic login. The guide
+    # pictures are here too, so no Codemagic login is needed to download them.
     artifacts:
       - build/ios/test/**/*.xml
       - ios/ui-tests-1.log
       - ios/ui-tests-2.log
+      - ios/Screenshots/*.png
     publishing:
       email:
         recipients:
