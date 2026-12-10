@@ -1,4 +1,4 @@
-# Patch Tracker — first steps for a new rep
+# Patch Tracker — first steps
 
 This guide shows you how to use Patch Tracker. It is written for a league rep who
 has never used the app before. You do not need to know anything about computers.

@@ -1292,3 +1292,19 @@ inside each piece. Checked: no `[...](...)` left anywhere in the generated HTML,
 code chips, and both the intro sentence and the problem-table row render.
 **Related metadata:** `docs/build-manual.py`, `docs/print-pdf.mjs`, `docs/getting-started.pdf`.
 No version bump (0.1.18).
+
+### 2026-12-10 — Shorter cover title, so the bookmark is one line
+
+**Type:** Other
+**What happened:** Chrome writes the PDF's heading outline from the headings it printed, and its
+name for the cover was "Patch Tracker — first steps for anew rep": the h1 wrapped onto two lines,
+and Chrome joined them with no space.
+**Resolution / decision:** The title is now `Patch Tracker — first steps`. The cover draws it at
+30pt, where the old 42-character title took more than the 180mm text width and wrapped; the new one
+fits one line, so the outline entry is clean. "for a new rep" stays in the cover's subtitle ("A
+step-by-step manual for league reps"), so nothing is lost for the reader. Checked: the rebuilt
+manual's outline lists `Page 1  Patch Tracker — first steps`, and the manual is still 16 pages with
+25 pictures and the same Contents page numbers (2, 4, 6, 7, 7, 9, 10, 12, 13, 14, 16). The cover
+was looked at as HTML in headless Chrome, not as a printed PDF page.
+**Related metadata:** `docs/getting-started.md`, `docs/getting-started.pdf`. No version bump
+(0.1.18).
