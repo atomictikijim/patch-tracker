@@ -1017,6 +1017,19 @@ function writeReport_(
 ) {
   var sh = sheet_(SHEETS.report);
   var width = 6;
+
+  // The league's owed count is summed before the header line is built, so it can sit in that line
+  // beside the duplicate and fix counts instead of only in the block at the bottom.
+  var owedDivisions = Object.keys(owedByDivision || {}).sort(function (a, b) {
+    if (a === 'no division') return 1; // the lines the owner still has to sort out go last
+    if (b === 'no division') return -1;
+    return compare_(a, b);
+  });
+  var owedTotal = 0;
+  owedDivisions.forEach(function (division) {
+    owedTotal += owedByDivision[division];
+  });
+
   var out = [
     ['Patch Tracker — report', '', '', '', '', ''],
     [
@@ -1027,7 +1040,10 @@ function writeReport_(
           : 'no possible duplicates') +
         (fixIgnored
           ? ' · ' + fixIgnored + ' division fix(es) ignored — not 3 digits'
-          : ''),
+          : '') +
+        (owedTotal
+          ? ' · ' + owedTotal + ' patch(es) still owed — see Owed patches by division'
+          : ' · nothing still owed'),
       '', '', '', '', ''
     ],
     ['', '', '', '', '', ''],
@@ -1075,16 +1091,6 @@ function writeReport_(
 
   // Still-owed patches by division: a liability, not spend, so it sits below the costs and is
   // never added to them. It is the league-wide version of the Owed patches block on each rep tab.
-  var owedDivisions = Object.keys(owedByDivision || {}).sort(function (a, b) {
-    if (a === 'no division') return 1; // the lines the owner still has to sort out go last
-    if (b === 'no division') return -1;
-    return compare_(a, b);
-  });
-  var owedTotal = 0;
-  owedDivisions.forEach(function (division) {
-    owedTotal += owedByDivision[division];
-  });
-
   out.push(['', '', '', '', '', '']);
   var owedTitleRow = out.length + 1; // 1-based row number of the row about to be pushed
   out.push(['Owed patches by division', '', '', '', '', '']);

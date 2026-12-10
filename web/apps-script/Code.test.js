@@ -707,6 +707,25 @@ test('the Report totals the patches the league still owes, by division', () => {
     ['Total owed', 3],
     'one row per division, and a league total'
   );
+
+  const header = String(rows[1][0]);
+  assert.ok(header.includes('3 patch(es) still owed'), 'the header line carries the count: ' + header);
+  assert.ok(
+    header.indexOf('still owed') > header.indexOf('duplicate'),
+    'it sits beside the duplicate and fix counts: ' + header
+  );
+});
+
+test('the header line says so when nothing is owed', () => {
+  const fresh = freshEnv();
+  const payload = fixture(fresh.env, { token: fresh.token });
+  payload.awards.forEach((award) => {
+    award.patches.forEach((patch) => { patch.awardedAtTime = true; });
+  });
+  assert.strictEqual(post(fresh.env, payload).ok, true);
+
+  const header = String(rowsOf(fresh.env, 'Report')[1][0]);
+  assert.ok(header.includes('nothing still owed'), header);
 });
 
 test('a division-less owed line is listed last, and a void takes it out of the Report', () => {
