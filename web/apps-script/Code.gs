@@ -992,57 +992,63 @@ function refreshReport() {
   writeRepTabs_(cells, owedLines, repeatLines, names, numbers);
 }
 
+/** The division a line belongs to, with one name for "the sheet has none". */
+function divisionOf_(line) {
+  return line.division || 'no division';
+}
+
+/** Divisions in order, with `no division` last: those are the lines still to sort out. */
+function compareDivisions_(a, b) {
+  var aKey = a || 'no division';
+  var bKey = b || 'no division';
+  if (aKey === 'no division' && bKey !== 'no division') return 1;
+  if (bKey === 'no division' && aKey !== 'no division') return -1;
+  return compare_(aKey, bKey);
+}
+
+/**
+ * Lines sorted by division (no division last), then by whatever order the block wants within a
+ * division. Every count and every list row in the Report comes from one of these, so a block and its
+ * own totals cannot disagree.
+ */
+function sortByDivision_(lines, withinDivision) {
+  return (lines || []).slice().sort(function (a, b) {
+    return compareDivisions_(a.division, b.division) || withinDivision(a, b);
+  });
+}
+
+/** How many lines each key has, e.g. the owed count per division. */
+function countBy_(lines, keyOf) {
+  var counts = {};
+  lines.forEach(function (line) {
+    var key = keyOf(line);
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  return counts;
+}
+
 function writeReport_(
   detail, duplicateCount, fixIgnored, owedLines, repeatLines, raffleBySession
 ) {
   var sh = sheet_(SHEETS.report);
-  // Seven columns, because the repeat list marks a row unpaid and not-given separately; every other
-  // row is padded to this width just before it is written.
+  // Seven columns, because the repeat list marks a row unpaid and not-given separately; every row is
+  // padded to this width just before it is written.
   var width = 7;
 
-  // What the whole league still owes, in one place: a count per division, and then every line with
-  // the player number, patch name and division the owner needs to fill the order. Sorting both from
-  // the same list means the count and the rows below it cannot disagree.
-  var owedRows = (owedLines || []).slice().sort(function (a, b) {
-    var aDivision = a.division || 'no division';
-    var bDivision = b.division || 'no division';
-    if (aDivision === 'no division' && bDivision !== 'no division') return 1;
-    if (bDivision === 'no division' && aDivision !== 'no division') return -1;
-    return compare_(aDivision, bDivision) ||
-      compare_(a.playerNumber, b.playerNumber) ||
+  // Still-owed patches: counted per division, then listed with the player number, patch and division
+  // the owner needs to fill the order. The repeat list is the same shape: counted per division and
+  // patch, then listed with the player, the repeat number and the two open markers.
+  var owedRows = sortByDivision_(owedLines, function (a, b) {
+    return compare_(a.playerNumber, b.playerNumber) ||
       compare_(a.patchName, b.patchName) ||
       compare_(a.sessionKey, b.sessionKey) ||
       compare_(a.dateEarned, b.dateEarned);
   });
-  var owedByDivision = {};
-  owedRows.forEach(function (line) {
-    var division = line.division || 'no division';
-    owedByDivision[division] = (owedByDivision[division] || 0) + 1;
-  });
+  var owedByDivision = countBy_(owedRows, divisionOf_);
+  var owedTotal = owedRows.length;
 
-  // The league's owed count is summed before the header line is built, so it can sit in that line
-  // beside the duplicate and fix counts instead of only in the block at the bottom.
-  var owedDivisions = Object.keys(owedByDivision || {}).sort(function (a, b) {
-    if (a === 'no division') return 1; // the lines the owner still has to sort out go last
-    if (b === 'no division') return -1;
-    return compare_(a, b);
-  });
-  var owedTotal = 0;
-  owedDivisions.forEach(function (division) {
-    owedTotal += owedByDivision[division];
-  });
-
-  // Which patches came back, per division: a count per patch and division, then every one of those
-  // repeats listed with the player, the repeat number and the date. Both come from this one sorted
-  // list, so the count and the rows under it cannot disagree — and it is built before the header
-  // line, which carries the repeat total beside the owed and duplicate counts.
-  var repeatRows = (repeatLines || []).slice().sort(function (a, b) {
-    var aDivision = a.division || 'no division';
-    var bDivision = b.division || 'no division';
-    if (aDivision === 'no division' && bDivision !== 'no division') return 1;
-    if (bDivision === 'no division' && aDivision !== 'no division') return -1;
-    return compare_(aDivision, bDivision) ||
-      compare_(a.patchName, b.patchName) ||
+  var repeatRows = sortByDivision_(repeatLines, function (a, b) {
+    return compare_(a.patchName, b.patchName) ||
       compare_(a.playerNumber, b.playerNumber) ||
       (a.repeatNumber - b.repeatNumber) ||
       compare_(a.dateEarned, b.dateEarned);
@@ -1050,7 +1056,7 @@ function writeReport_(
   var repeatTotal = repeatRows.length;
   var repeatsByDivision = {};
   repeatRows.forEach(function (line) {
-    var division = line.division || 'no division';
+    var division = divisionOf_(line);
     var byPatch = repeatsByDivision[division] || (repeatsByDivision[division] = {});
     var cell = byPatch[line.patchName] ||
       (byPatch[line.patchName] = { repeats: 0, unpaid: 0, notGiven: 0 });
@@ -1059,28 +1065,42 @@ function writeReport_(
     if (!line.issued) cell.notGiven++;
   });
 
-  var out = [
-    ['Patch Tracker — report', '', '', '', '', ''],
-    [
-      'Refreshed ' + new Date().toISOString() +
-        ' · Prices are in cents (500 = $5.00); this report shows dollars · ' +
-        (duplicateCount
-          ? duplicateCount + ' possible duplicate(s) — see the Duplicates tab'
-          : 'no possible duplicates') +
-        (fixIgnored
-          ? ' · ' + fixIgnored + ' division fix(es) ignored — not 3 digits'
-          : '') +
-        (owedTotal
-          ? ' · ' + owedTotal + ' patch(es) still owed — see Owed patches by division'
-          : ' · nothing still owed') +
-        (repeatTotal
-          ? ' · ' + repeatTotal + ' repeat patch(es) — see Repeat patches by division'
-          : ' · no repeat patches'),
-      '', '', '', '', ''
-    ],
-    ['', '', '', '', '', ''],
-    ['Session', 'Patch type', 'Issued', 'Unit cost', 'Cost', 'Unpriced'],
-  ];
+  // Rows are built as they are printed. `bold` remembers the 1-based rows that get bold text — the
+  // title and column header of every block — so the formatting loop at the end needs no row maths.
+  var out = [];
+  var bold = [1, 4];
+  var blank = function () { out.push([]); };
+  var title = function (text) {
+    blank();
+    bold.push(out.length + 1);
+    out.push([text]);
+  };
+  var header = function (cells) {
+    bold.push(out.length + 1);
+    out.push(cells);
+  };
+
+  // The two counts in the header line exist so the owner sees them without scrolling; both totals are
+  // already known here, because the lists above were sorted before this line is built.
+  out.push(['Patch Tracker — report']);
+  out.push([
+    'Refreshed ' + new Date().toISOString() +
+      ' · Prices are in cents (500 = $5.00); this report shows dollars · ' +
+      (duplicateCount
+        ? duplicateCount + ' possible duplicate(s) — see the Duplicates tab'
+        : 'no possible duplicates') +
+      (fixIgnored
+        ? ' · ' + fixIgnored + ' division fix(es) ignored — not 3 digits'
+        : '') +
+      (owedTotal
+        ? ' · ' + owedTotal + ' patch(es) still owed — see Owed patches by division'
+        : ' · nothing still owed') +
+      (repeatTotal
+        ? ' · ' + repeatTotal + ' repeat patch(es) — see Repeat patches by division'
+        : ' · no repeat patches')
+  ]);
+  blank();
+  out.push(['Session', 'Patch type', 'Issued', 'Unit cost', 'Cost', 'Unpriced']);
 
   var totals = { issued: 0, cents: 0, unpriced: 0 };
   var bySession = {};
@@ -1100,118 +1120,85 @@ function writeReport_(
     s.unpriced += g.unpriced;
   });
 
-  if (!detail.length) {
-    out.push(['No issued patches yet.', '', '', '', '', '']);
-  }
+  if (!detail.length) out.push(['No issued patches yet.']);
 
   var detailFirstRow = 5;
   var detailCount = detail.length;
 
-  out.push(['', '', '', '', '', '']);
+  blank();
   out.push(['Total', '', totals.issued, '', totals.cents / 100, totals.unpriced || '']);
-  out.push(['', '', '', '', '', '']);
-  out.push(['By session', '', '', '', '', '']);
-  out.push(['Session', 'Issued', 'Cost', 'Unpriced', '', '']);
 
-  Object.keys(bySession).sort().forEach(function (sessionKey) {
+  title('By session');
+  header(['Session', 'Issued', 'Cost', 'Unpriced']);
+  var sessionKeys = Object.keys(bySession).sort();
+  sessionKeys.forEach(function (sessionKey) {
     var s = bySession[sessionKey];
-    out.push([sessionKey, s.issued, s.cents / 100, s.unpriced || '', '', '']);
+    out.push([sessionKey, s.issued, s.cents / 100, s.unpriced || '']);
   });
 
-  var sessionFirstRow = out.length - Object.keys(bySession).length + 1;
-  var sessionCount = Object.keys(bySession).length;
+  var sessionFirstRow = out.length - sessionKeys.length + 1;
+  var sessionCount = sessionKeys.length;
 
-  // Still-owed patches by division: a liability, not spend, so it sits below the costs and is
-  // never added to them. It is the league-wide version of the Owed patches block on each rep tab.
-  out.push(['', '', '', '', '', '']);
-  var owedTitleRow = out.length + 1; // 1-based row number of the row about to be pushed
-  out.push(['Owed patches by division', '', '', '', '', '']);
-  var owedHeaderRow = out.length + 1;
-  out.push(['Division', 'Owed patches', '', '', '', '']);
-  if (!owedDivisions.length) out.push(['Nothing owed.', '', '', '', '', '']);
-  owedDivisions.forEach(function (division) {
-    out.push([division, owedByDivision[division], '', '', '', '']);
+  // Still-owed patches: a liability, not spend, so it sits below the costs and is never added to
+  // them. The count sizes the job; the list beside it names the player, patch and division.
+  title('Owed patches by division');
+  header(['Division', 'Owed patches']);
+  if (!owedTotal) out.push(['Nothing owed.']);
+  Object.keys(owedByDivision).sort(compareDivisions_).forEach(function (division) {
+    out.push([division, owedByDivision[division]]);
   });
-  out.push(['Total owed', owedTotal, '', '', '', '']);
+  out.push(['Total owed', owedTotal]);
 
-  // Who is owed what: every line of that count, with the player number, patch name and division, so
-  // the Report alone is enough to fill the order without opening a rep tab. Counts only, never money.
-  out.push(['', '', '', '', '', '']);
-  var owedRowsTitleRow = out.length + 1;
-  out.push(['Owed patches', '', '', '', '', '']);
-  var owedRowsHeaderRow = out.length + 1;
-  out.push(['Division', 'Player', 'Patch type', 'Session', 'Date earned', '']);
-  if (!owedRows.length) out.push(['Nothing owed.', '', '', '', '', '']);
+  title('Owed patches');
+  header(['Division', 'Player', 'Patch type', 'Session', 'Date earned']);
+  if (!owedTotal) out.push(['Nothing owed.']);
   owedRows.forEach(function (line) {
     out.push([
-      line.division || 'no division',
-      line.playerNumber,
-      line.patchName,
-      line.sessionKey,
-      line.dateEarned,
-      ''
+      divisionOf_(line), line.playerNumber, line.patchName, line.sessionKey, line.dateEarned
     ]);
   });
 
-  // Repeats by division: one row per patch that came back, then that division's total, then the
-  // league total. Like the owed block, this is a count, never money.
-  var repeatDivisions = Object.keys(repeatsByDivision || {}).sort(function (a, b) {
-    if (a === 'no division') return 1;
-    if (b === 'no division') return -1;
-    return compare_(a, b);
-  });
+  // Repeat patches: the same two halves. The count carries the two open cases per patch, and the
+  // list says which row each one belongs to — the same test, so the two always agree.
   var repeatUnpaid = 0;
   var repeatNotGiven = 0;
 
-  out.push(['', '', '', '', '', '']);
-  var repeatTitleRow = out.length + 1;
-  out.push(['Repeat patches by division', '', '', '', '', '']);
-  var repeatHeaderRow = out.length + 1;
-  out.push(['Division', 'Patch type', 'Repeats', 'Unpaid', 'Not given', '']);
-  if (!repeatDivisions.length) out.push(['No repeats.', '', '', '', '', '']);
-  repeatDivisions.forEach(function (division) {
+  title('Repeat patches by division');
+  header(['Division', 'Patch type', 'Repeats', 'Unpaid', 'Not given']);
+  if (!repeatTotal) out.push(['No repeats.']);
+  Object.keys(repeatsByDivision).sort(compareDivisions_).forEach(function (division) {
     var byPatch = repeatsByDivision[division];
-    var divisionTotal = 0;
-    var divisionUnpaid = 0;
-    var divisionNotGiven = 0;
+    var divisionTotals = { repeats: 0, unpaid: 0, notGiven: 0 };
     Object.keys(byPatch).sort(compare_).forEach(function (patchName) {
       var cell = byPatch[patchName];
-      out.push([
-        division, patchName, cell.repeats, cell.unpaid || '', cell.notGiven || '', ''
-      ]);
-      divisionTotal += cell.repeats;
-      divisionUnpaid += cell.unpaid;
-      divisionNotGiven += cell.notGiven;
+      out.push([division, patchName, cell.repeats, cell.unpaid || '', cell.notGiven || '']);
+      divisionTotals.repeats += cell.repeats;
+      divisionTotals.unpaid += cell.unpaid;
+      divisionTotals.notGiven += cell.notGiven;
     });
-    repeatUnpaid += divisionUnpaid;
-    repeatNotGiven += divisionNotGiven;
+    repeatUnpaid += divisionTotals.unpaid;
+    repeatNotGiven += divisionTotals.notGiven;
     out.push([
-      division, 'Division total', divisionTotal, divisionUnpaid || '', divisionNotGiven || '', ''
+      division, 'Division total', divisionTotals.repeats,
+      divisionTotals.unpaid || '', divisionTotals.notGiven || ''
     ]);
   });
-  out.push(['Total repeats', '', repeatTotal, repeatUnpaid || '', repeatNotGiven || '', '']);
+  out.push(['Total repeats', '', repeatTotal, repeatUnpaid || '', repeatNotGiven || '']);
 
-  // Every repeat, not just the count: who took it, which patch, which repeat and when. The owner
-  // can chase the $1 or hand the patch over from the Report alone, as with the owed list above.
-  out.push(['', '', '', '', '', '']);
-  var repeatRowsTitleRow = out.length + 1;
-  out.push(['Repeat patches', '', '', '', '', '']);
-  var repeatRowsHeaderRow = out.length + 1;
-  out.push([
+  title('Repeat patches');
+  header([
     'Division', 'Player', 'Patch type', 'Repeat no.', 'Date earned', 'Unpaid', 'Not given'
   ]);
-  if (!repeatRows.length) out.push(['No repeats.', '', '', '', '', '', '']);
+  if (!repeatTotal) out.push(['No repeats.']);
   repeatRows.forEach(function (line) {
     out.push([
-      line.division || 'no division',
+      divisionOf_(line),
       line.playerNumber,
       line.patchName,
       line.repeatNumber,
       line.dateEarned,
-      // Which player still owes the $1: a repeat handed over without it is the case the Unpaid
-      // count above cannot name, so the row says it. A blank fee cell counts as paid.
+      // Which player still owes the $1, and which patch has not been handed over at all.
       line.feePaid ? '' : 'unpaid',
-      // Awarded or not, the same test the Not given count uses, so the marker and the count agree.
       line.issued ? '' : 'not given'
     ]);
   });
@@ -1221,20 +1208,17 @@ function writeReport_(
   var raffleSessions = Object.keys(raffleBySession || {}).sort(compare_);
   var raffleTotal = 0;
 
-  out.push(['', '', '', '', '', '']);
-  var raffleTitleRow = out.length + 1;
-  out.push(['Raffle opt-ins by session', '', '', '', '', '']);
-  var raffleHeaderRow = out.length + 1;
-  out.push(['Session', 'Player', 'Opt-ins', '', '', '']);
-  if (!raffleSessions.length) out.push(['No raffle opt-ins yet.', '', '', '', '', '']);
+  title('Raffle opt-ins by session');
+  header(['Session', 'Player', 'Opt-ins']);
+  if (!raffleSessions.length) out.push(['No raffle opt-ins yet.']);
   raffleSessions.forEach(function (sessionKey) {
     var byPlayer = raffleBySession[sessionKey];
     Object.keys(byPlayer).sort(compare_).forEach(function (playerNumber) {
-      out.push([sessionKey, playerNumber, byPlayer[playerNumber], '', '', '']);
+      out.push([sessionKey, playerNumber, byPlayer[playerNumber]]);
       raffleTotal += byPlayer[playerNumber];
     });
   });
-  out.push(['Total opt-ins', '', raffleTotal, '', '', '']);
+  out.push(['Total opt-ins', '', raffleTotal]);
 
   // Only the repeat list uses all seven columns, so pad every other row here rather than making each
   // push above carry an empty cell it never uses.
@@ -1250,18 +1234,9 @@ function writeReport_(
   // whole grid, then bold only the rows this refresh wrote.
   sh.getRange(1, 1, sh.getMaxRows(), width).setFontWeight('normal');
   sh.getRange(1, 1, out.length, width).setValues(out);
-  sh.getRange(1, 1, 1, width).setFontWeight('bold');
-  sh.getRange(4, 1, 1, width).setFontWeight('bold');
-  sh.getRange(owedTitleRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(owedHeaderRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(owedRowsTitleRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(owedRowsHeaderRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(repeatTitleRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(repeatHeaderRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(repeatRowsTitleRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(repeatRowsHeaderRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(raffleTitleRow, 1, 1, width).setFontWeight('bold');
-  sh.getRange(raffleHeaderRow, 1, 1, width).setFontWeight('bold');
+  bold.forEach(function (row) {
+    sh.getRange(row, 1, 1, width).setFontWeight('bold');
+  });
   sh.setFrozenRows(1);
 
   if (detailCount > 0) {

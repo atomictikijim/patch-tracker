@@ -680,8 +680,8 @@ test('a voided line leaves both the owed and the repeat list', () => {
 function expectedBoldReportRows(rows) {
   const out = [1, 4];
   [
-    'Owed patches by division', 'Owed patches', 'Repeat patches by division', 'Repeat patches',
-    'Raffle opt-ins by session'
+    'By session', 'Owed patches by division', 'Owed patches', 'Repeat patches by division',
+    'Repeat patches', 'Raffle opt-ins by session'
   ]
     .forEach((title) => {
       const i = rows.findIndex((r) => String(r[0]) === title);
