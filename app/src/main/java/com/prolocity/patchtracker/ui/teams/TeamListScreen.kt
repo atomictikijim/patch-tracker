@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,7 @@ import com.prolocity.patchtracker.data.MAX_TEAM_PLAYERS
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.AboutAction
 import com.prolocity.patchtracker.ui.components.BrandTopAppBar
+import com.prolocity.patchtracker.ui.components.ConfirmDialog
 import com.prolocity.patchtracker.ui.components.CsvImportResultDialog
 import com.prolocity.patchtracker.ui.components.CSV_MIME_TYPES
 import com.prolocity.patchtracker.ui.components.HelpAction
@@ -63,6 +65,7 @@ fun TeamListScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var importResult by remember { mutableStateOf<ImportSummary?>(null) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -86,6 +89,16 @@ fun TeamListScreen(
             BrandTopAppBar(
                 title = "Teams",
                 actions = {
+                    // The end-of-session reset. Only offered while there is something to clear.
+                    if (teams.isNotEmpty()) {
+                        IconButton(onClick = { showClearAllDialog = true }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Delete all teams",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     IconButton(onClick = { importLauncher.launch(CSV_MIME_TYPES) }) {
                         Icon(Icons.Filled.UploadFile, contentDescription = "Import teams from CSV")
                     }
@@ -146,6 +159,25 @@ fun TeamListScreen(
                 }
             }
         }
+    }
+
+    if (showClearAllDialog) {
+        ConfirmDialog(
+            title = "Delete all teams?",
+            text = if (teams.size == 1) {
+                "This deletes the team and its roster. Players and patch awards stay. This cannot be undone."
+            } else {
+                "This deletes all ${teams.size} teams and their rosters. Players and patch awards " +
+                    "stay. This cannot be undone."
+            },
+            onConfirm = {
+                viewModel.clearAllTeams()
+                // A filter left over from the cleared teams would hide the first new one.
+                divisionFilter = null
+                showClearAllDialog = false
+            },
+            onDismiss = { showClearAllDialog = false }
+        )
     }
 
     importResult?.let { summary ->

@@ -138,6 +138,10 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
         repository.deleteTeam(team)
     }
 
+    fun clearAllTeams() = viewModelScope.launch {
+        repository.clearAllTeams()
+    }
+
     suspend fun getSession(id: Long): Session? = repository.getSession(id)
 
     fun startNewSession(name: String) = viewModelScope.launch {

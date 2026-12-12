@@ -37,6 +37,21 @@ interface TeamDao {
     @Delete
     suspend fun delete(team: Team)
 
+    // The end-of-session reset: every team and every roster slot, in one transaction. Rosters are
+    // deleted first so the clear does not rest on the FK cascade. Players and patch awards are
+    // untouched — nothing else references a team.
+    @Transaction
+    suspend fun clearAll() {
+        deleteAllMembers()
+        deleteAllTeams()
+    }
+
+    @Query("DELETE FROM team_members")
+    suspend fun deleteAllMembers()
+
+    @Query("DELETE FROM teams")
+    suspend fun deleteAllTeams()
+
     @Insert
     suspend fun insertMember(member: TeamMember)
 

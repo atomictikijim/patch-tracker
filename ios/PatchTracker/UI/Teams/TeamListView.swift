@@ -3,8 +3,9 @@ import SwiftData
 import UniformTypeIdentifiers
 
 /// Teams and rosters, filterable by division. Rows push to the team detail; the toolbar "+" opens
-/// the add form, and the import button reads a CSV of teams (name, 3-digit division, up to 8
-/// player-number columns) via `CsvImporter.importTeams`.
+/// the add form, the import button reads a CSV of teams (name, 3-digit division, up to 8
+/// player-number columns) via `CsvImporter.importTeams`, and the trash button clears the whole team
+/// list at the end of a session (players and patch awards stay).
 struct TeamListView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Team.name) private var teams: [Team]
@@ -12,6 +13,7 @@ struct TeamListView: View {
     @State private var showingAdd = false
     @State private var showingImporter = false
     @State private var importSummary: ImportSummary?
+    @State private var showingClearAllConfirm = false
 
     private var divisionOptions: [FilterOption<String>] {
         var divs = teams.map { $0.division }
@@ -77,6 +79,14 @@ struct TeamListView: View {
                 Button { showingImporter = true } label: { Image(systemName: "square.and.arrow.down") }
                     .accessibilityLabel("Import teams from CSV")
             }
+            // The end-of-session reset. Disabled rather than hidden, so the bar does not reflow.
+            ToolbarItem(placement: .destructiveAction) {
+                Button(role: .destructive) { showingClearAllConfirm = true } label: {
+                    Image(systemName: "trash")
+                }
+                .accessibilityLabel("Delete all teams")
+                .disabled(teams.isEmpty)
+            }
             ToolbarItem(placement: .primaryAction) {
                 HelpAction(title: "Teams")
             }
@@ -85,6 +95,14 @@ struct TeamListView: View {
             }
         }
         .sheet(isPresented: $showingAdd) { TeamEditView(team: nil) }
+        .alert("Delete all teams?", isPresented: $showingClearAllConfirm) {
+            Button("Delete", role: .destructive) { clearAll() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(teams.count == 1
+                 ? "This deletes the team and its roster. Players and patch awards stay. This cannot be undone."
+                 : "This deletes all \(teams.count) teams and their rosters. Players and patch awards stay. This cannot be undone.")
+        }
         .fileImporter(
             isPresented: $showingImporter,
             allowedContentTypes: [.commaSeparatedText, .plainText]
@@ -102,5 +120,13 @@ struct TeamListView: View {
                 CsvImportResultView(title: "Team Import", noun: "team", summary: importSummary)
             }
         }
+    }
+
+    /// Deletes every team; the roster rows cascade with it. A filter left over from the cleared
+    /// teams would hide the first new one, so it is dropped too.
+    private func clearAll() {
+        for team in teams { context.delete(team) }
+        try? context.save()
+        divisionFilter = nil
     }
 }

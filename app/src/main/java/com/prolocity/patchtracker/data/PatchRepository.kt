@@ -146,6 +146,10 @@ class PatchRepository(
 
     suspend fun deleteTeam(team: Team) = teamDao.delete(team)
 
+    // Clears the whole team list (and its rosters) for the end-of-session reset. Players and patch
+    // awards stay: a player is not a member of anything once the teams are gone.
+    suspend fun clearAllTeams() = teamDao.clearAll()
+
     // Bulk-import teams from CSV text. Requires 'name' and 'division' columns plus player1..player8
     // columns (captain = player1) holding player numbers of players already in the app. Enforces the
     // same rules as the Team edit screen: division exactly 3 digits, at most 8 players, and one team

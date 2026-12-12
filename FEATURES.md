@@ -1,6 +1,6 @@
 # Patch Tracker — Feature Guide
 
-Version 0.1.18 · last updated 2026-12-10
+Version 0.1.18 · last updated 2026-12-12
 
 Patch Tracker is an Android app for a local APA (American Poolplayers Association)
 pool league. It keeps track of which patches each player has earned, whether the
@@ -233,6 +233,18 @@ drawn from the roster. Player slot 1 is the **team captain**.
   another slot on this team, or already rostered on another team **in the same
   division**, won't appear as a choice — the app enforces one team per division
   per player.
+
+### Delete all teams
+
+The **trash icon** in the top bar clears the whole team list at the end of a
+session, in one step. It asks **"Delete all teams?"** first, naming how many teams
+go, with **Delete** / **Cancel**.
+
+- It deletes every team **and its roster**. **Players and patch awards stay** —
+  the roster is only a list of who plays on which team.
+- It cannot be undone. Export your session first if you want a copy of it, and
+  re-import the teams from a CSV file if you want them back.
+- The button only appears while there are teams to delete.
 
 ### Import teams from a CSV
 

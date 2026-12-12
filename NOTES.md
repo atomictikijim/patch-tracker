@@ -1333,3 +1333,31 @@ the Contents entry …") instead of printing a title cut in the wrong place.
 **Not checked:** the PDF pages themselves (headless Chrome draws a blank PDF viewer). The Contents
 area and the gap above a part title were looked at in the HTML.
 **Related metadata:** `docs/build-manual.py`, `docs/getting-started.pdf`. No version bump (0.1.18).
+
+### 2026-12-12 — One trash button clears every team, and the roster rows do not lean on the cascade
+
+**Type:** Decision
+**What happened:** Teams accumulated across a season with no way to empty the list, so the end of a
+session left the rep deleting teams one at a time. Teams are not session-scoped (`Team` holds only a
+name and a division), so this had to be a plain "clear the list" action rather than anything tied to
+a session.
+**Resolution / decision:** A red **trash** button in the Teams top bar (Android `TeamListScreen`, iOS
+`TeamListView`) asks "Delete all teams?" with the count and deletes every team. It sits on the Teams
+tab, not on a session screen: a session screen would imply the deletion only affects that session,
+which is not true. Players, patch awards and patch types stay — a team is only who plays in what
+division, and the per-award division is a column on the award, not a reference to a team. Both
+platforms also drop the division filter, because a filter left over from the cleared teams would
+hide the first new one. The Android button appears only while teams exist; iOS disables it instead
+of hiding it, so the toolbar does not reflow.
+`TeamDao.clearAll()` deletes `team_members` and then `teams` inside one `@Transaction` instead of
+running a bare `DELETE FROM teams` and trusting the two `onDelete = CASCADE` foreign keys. A roster
+row left behind would silently keep that player out of the team picker for that division in the next
+season, which is the kind of failure nobody reports — the test can only see it because the rows are
+deleted explicitly. `ClearAllTeamsTest` (in-memory Room, on a device) pins it: both teams and all
+three roster rows go, the two players, the award and the patch type stay, and the same player can
+join that division again directly afterwards.
+**Not checked:** the button and its dialog were never opened on a device — the owner's tablet was in
+use at the time, so nothing was tapped. iOS is unverified beyond reading, as usual without Xcode.
+**Related metadata:** `app/.../data/TeamDao.kt`, `PatchRepository.clearAllTeams`, `TeamListScreen.kt`,
+`ios/.../UI/Teams/TeamListView.swift`, `app/src/androidTest/.../ClearAllTeamsTest.kt`, `FEATURES.md`
+(Teams → Delete all teams). No version bump (0.1.18).
