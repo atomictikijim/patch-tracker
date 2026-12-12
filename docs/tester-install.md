@@ -8,7 +8,9 @@ It walks through your first league night, step by step, with pictures.
 
 This page has the install steps for the current test build, which is **v0.1.18**
 (Android `versionCode` 11, iPhone build 11). It is rewritten for each new build, so
-the link stays the same and keeps working. Thanks for trying it.
+the Android link stays the same and keeps working. The iPhone file does not come
+from the release page: ask the owner for the newest one, as the iPhone section
+below says. Thanks for trying it.
 
 ---
 
@@ -36,12 +38,24 @@ sessions, players and awards. Later builds install the same way.
 ## iPhone or iPad
 
 The iPhone build is **unsigned**. It will not open until you sign it with an Apple
-ID. Download it here:
+ID.
 
-<https://github.com/atomictikijim/patch-tracker/releases/download/v0.1.18/PatchTracker-0.1.18-b11.ipa>
+**Use the newest build, not the release file.** The iPhone file on the
+**v0.1.18** release page is the **older** build. It still works, but it does not
+have the red **trash** button on the **Teams** tab that clears all the teams at the
+end of a session. Do not install that release file if you want the new button.
 
-The file is `PatchTracker-0.1.18-b11.ipa`. It needs **iOS 17 or later**. You also
-need:
+Ask the league owner for the newest `.ipa` file. The owner downloads it from the
+build machine and sends it to you. Its name is `PatchTracker-0.1.18-b11.ipa`,
+which is the same name as the old file, so check it after you install:
+
+1. Open the **Teams** tab and look for a red **trash** button at the top right.
+2. If the trash button is there, this is the newest build. Tap the button and then
+   **Cancel** — nothing is deleted.
+3. If there is no trash button, this is the older build. Ask the owner for the new
+   file.
+
+The newest file needs **iOS 17 or later**. You also need:
 
 - a Windows or Mac computer
 - a cable that carries data, not a charge-only cable
