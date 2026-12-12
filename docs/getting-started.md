@@ -124,6 +124,10 @@ for you when you record a patch.
 A saved team shows its division and its players, with **— Captain** beside the
 first one. Tap **Edit Team** to change it.
 
+A team is not part of a session. The app keeps your teams from one session to the
+next. When a session is over, you can delete every team in one step. Part 9 shows
+how.
+
 ---
 
 ## 4. Start a session
@@ -325,6 +329,26 @@ into the new session, so they are not lost.
 
 After the export, the app's own copy of the session is ready to send. Tap
 **Sync now** to send the finished version.
+
+**Clear the teams before the next season**
+
+Teams are not part of a session. The app keeps them, so you can use the same
+teams again next season. When the session is over, delete them in one step, so the
+next season starts with an empty list:
+
+1. Tap **Teams**.
+2. Tap the red **trash** button at the top right. On Android it shows only while
+   the app has teams. On iPhone it stays in place but is grey until a team exists.
+3. The app asks **Delete all teams?** and tells you how many teams it will
+   delete.
+4. Tap **Delete**. Every team and its player slots go.
+
+Your players, their patches and the patch types stay. Only the teams and who is on
+them are deleted. If you are not sure, tap **Cancel**. Nothing is deleted until
+you tap **Delete**.
+
+This deletes **every** team, not only the teams of the session you just finished.
+If you want to keep a team, do not tap **Delete**.
 
 ---
 
