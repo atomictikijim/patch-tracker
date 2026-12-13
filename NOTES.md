@@ -1444,8 +1444,7 @@ worth recording:
   purpose: the two platforms already differ there and matching each platform's own precedent beats making
   them agree in a feature that is not about toolbars.
 
-**Not checked:** `ClearAllPlayersTest` compiled but did not run — no device was attached when it was
-built. The iOS side is unread by a compiler: `ios-ci` is its first type-check.
+**Checked on the tablet (2026-12-13):** `ClearAllPlayersTest` passes (1 test, 0 failures) and the button and dialog were driven by hand: two made-up players, the dialog's count and text, **Cancel** keeping them, **Delete** emptying the list and hiding the trash, and the database back to 0 players with 23 patch types. Its first run failed on the test's **own** last assertion — it expected the re-added player to be on the team again, but the team stays with an empty roster, which is the correct outcome. Worth remembering when writing a bulk-delete test: the surviving parent is emptied, it does not get its child back.
 
 **Related metadata:** `PlayerDao.clearAll`, `PatchRepository.clearAllPlayers`,
 `PatchTrackerViewModel.clearAllPlayers`, `ui/players/PlayerListScreen.kt`,

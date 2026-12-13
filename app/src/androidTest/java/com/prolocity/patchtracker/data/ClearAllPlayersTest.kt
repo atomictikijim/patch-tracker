@@ -83,10 +83,14 @@ class ClearAllPlayersTest {
         assertEquals("the session stays", "Fall 2026", repository.getSession(sessionId)?.name)
         assertEquals("the patch type stays", "Mini Slam", db.patchTypeDao().findByName("Mini Slam")?.name)
 
-        // The roster can be filled again straight away, with the same number and the same team.
+        // The team stayed, so it now has no roster at all, and the same number can be added and put
+        // straight back on it.
+        val team = db.teamDao().getAllList().single()
+        assertEquals("the team's roster went with the players", emptyList<Long>(), repository.getTeamMemberIds(team.id))
         val again = repository.addPlayer("Dana", "12345", null, null)
         assertEquals(1, db.playerDao().getAllList().size)
-        assertEquals(listOf(again), repository.getTeamMemberIds(db.teamDao().getAllList().single().id))
+        repository.updateTeam(team, listOf(again))
+        assertEquals(listOf(again), repository.getTeamMemberIds(team.id))
         assertEquals("their old award does not come back", 0, repository.getSessionAwardLines(sessionId).size)
     }
 }

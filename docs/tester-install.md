@@ -10,19 +10,18 @@ This page has the install steps for the current test build, which is **v0.1.18**
 (Android `versionCode` 11, iPhone build 11). It is rewritten for each new build.
 
 The newest Android file is on the **v0.1.18** release page, and its name is
-`patch-tracker-v0.1.18-2.apk`. The other APK on that page is older and does not
-have the red **trash** button on the **Teams** tab; the Android section below says
-which file to use. The newest iPhone file is not on that page yet: ask the owner
+`patch-tracker-v0.1.18-3.apk`. The other APKs on that page are older; the Android section
+below says which file to use. The newest iPhone file is not on that page yet: ask the owner
 for the new `.ipa`, as the iPhone section says. Thanks for trying it.
 
 ---
 
 ## Android phone or tablet
 
-You need the APK file: **`patch-tracker-v0.1.18-2.apk`**.
+You need the APK file: **`patch-tracker-v0.1.18-3.apk`**.
 
 1. Open this link on the phone or tablet:
-   <https://github.com/atomictikijim/patch-tracker/releases/download/v0.1.18/patch-tracker-v0.1.18-2.apk>
+   <https://github.com/atomictikijim/patch-tracker/releases/download/v0.1.18/patch-tracker-v0.1.18-3.apk>
 2. When the download finishes, tap the file. You can also find it in the
    notification tray, or in **Files → Downloads**.
 3. Android may say it cannot install apps from this place. Tap **Settings** in that
@@ -37,8 +36,9 @@ You need the APK file: **`patch-tracker-v0.1.18-2.apk`**.
    nothing is deleted. If there is no trash button, you installed the older file,
    so download the link in step 1 again.
 
-**Do not use `patch-tracker-v0.1.18.apk`.** That file is on the same release page,
-but it is the **older** build, from before the trash button.
+**Do not use `patch-tracker-v0.1.18.apk` or `patch-tracker-v0.1.18-2.apk`.** Both are on
+the same release page, but they are **older** builds. Only the file above has the players
+trash button.
 
 **Data:** this build installs over v0.1.17 and over the older v0.1.18 file without
 an uninstall, and keeps all sessions, players and awards. It is signed with the
@@ -103,7 +103,7 @@ phone's UDID to the account first, or the signed app will not install.
 | --- | --- |
 | Android: nothing happens when you tap the file | The file is still copying to the phone, or **Allow from this source** is still off. Check step 3. |
 | Android: **App not installed** | An older copy was signed with a different key. Uninstall the old copy, then install again. Uninstalling deletes the app's data. |
-| Android: the file opens as a zip or a text file | You tapped the wrong file. Download `patch-tracker-v0.1.18-2.apk` again from the link in step 1. |
+| Android: the file opens as a zip or a text file | You tapped the wrong file. Download `patch-tracker-v0.1.18-3.apk` again from the link in step 1. |
 | iPhone: **Unable to install** | Trust the developer profile (step 5). Check that **Developer Mode** is on (step 6). |
 | iPhone: the app closes as soon as it opens | The 7 days may have run out. Sign it again with Sideloadly. |
 | iPhone: Sideloadly cannot find the device | Unlock the phone, tap **Trust**, and try a different cable. |
