@@ -8,6 +8,8 @@
  *   3. Pick the session when it asks. It downloads three files named after the session:
  *      spring-2027-players.csv, spring-2027-teams.csv and spring-2027-divisions.csv.
  *      Chrome may ask "Allow multiple downloads" — click Allow.
+ *      Set DIVISIONS at the top of this file to pull only some divisions; the files then carry
+ *      their numbers, for example spring-2027-066-682-684-players.csv.
  *   4. In Patch Tracker, import the players file on the Players tab first, then the teams
  *      file on the Teams tab. A team row names its players by number, so the players must
  *      be in the app first.
@@ -32,6 +34,9 @@
 (async () => {
   // Set SESSION to a session name to skip the picker, e.g. 'Fall 2026'.
   const SESSION = '';
+  // Only pull these divisions, for a rep who reports in a few of them. Use the 3-digit number;
+  // 66 and '066' both mean 066. Leave it empty, [], to pull every division in the session.
+  const DIVISIONS = ['066', '682', '684'];
   // The league comes from the page address. Set this to skip that, e.g. 'lakeosceola'.
   const LEAGUE_SLUG = '';
   // Used when the address has no league in it; the owner's league.
@@ -89,6 +94,25 @@
   const divisions = divData.league.divisions || [];
   if (!divisions.length) throw new Error('No divisions in "' + session.name + '".');
 
+  // A division is always 3 digits: 14 -> 014, and a stored "014" stays "014".
+  const pad3 = (n) => String(n == null ? '' : n).trim().padStart(DIVISION_LENGTH, '0');
+
+  // DIVISIONS narrows the pull. Empty means every division in the session.
+  const wantedCodes = DIVISIONS.map((d) => pad3(d)).filter(Boolean);
+  const chosen = wantedCodes.length
+    ? divisions.filter((d) => wantedCodes.includes(pad3(d.number)))
+    : divisions;
+  const missingCodes = wantedCodes.filter((code) => !chosen.some((d) => pad3(d.number) === code));
+  if (missingCodes.length) {
+    console.warn('Not in "' + session.name + '", so left out: ' + missingCodes.join(', '));
+  }
+  if (!chosen.length) {
+    throw new Error(
+      'None of the divisions in DIVISIONS (' + wantedCodes.join(', ') + ') are in "' + session.name +
+      '". The divisions there are: ' + divisions.map((d) => pad3(d.number)).join(', ') + '.'
+    );
+  }
+
   // The roster fields to ask for. The site's API marks the captain with `teamCaptain` on a
   // roster player (the name comes from the API's own error when a guess is wrong: it answers
   // `Cannot query field "isCaptain" on type "Player". Did you mean "teamCaptain"?`). The other
@@ -113,7 +137,7 @@
   let lastError = null;
   for (const fields of ROSTER_FIELDS) {
     try {
-      const data = await gql(rosterQuery(fields), { id: divisions[0].id });
+      const data = await gql(rosterQuery(fields), { id: chosen[0].id });
       rosterFields = fields;
       firstDivisionTeams = (data.division && data.division.teams) || [];
       break;
@@ -131,10 +155,10 @@
   const rosterHasCaptainFlag = /teamCaptain|isCaptain|\bcaptain\b/.test(rosterFields);
 
   // Five divisions at a time keeps the site happy and the pull quick.
-  const pulled = [{ division: divisions[0], teams: firstDivisionTeams }];
-  for (let i = 1; i < divisions.length; i += 5) {
+  const pulled = [{ division: chosen[0], teams: firstDivisionTeams }];
+  for (let i = 1; i < chosen.length; i += 5) {
     const batch = await Promise.all(
-      divisions.slice(i, i + 5).map(async (d) => {
+      chosen.slice(i, i + 5).map(async (d) => {
         const data = await gql(rosterQuery(rosterFields), { id: d.id });
         return { division: d, teams: (data.division && data.division.teams) || [] };
       })
@@ -148,8 +172,6 @@
     const s = String(full == null ? '' : full).trim();
     return s.startsWith(MEMBER_PREFIX) ? s.slice(MEMBER_PREFIX.length) : s;
   };
-  // A division is always 3 digits in the app: 14 -> 014, and a stored "014" stays "014".
-  const divisionCode = (n) => String(n == null ? '' : n).trim().padStart(DIVISION_LENGTH, '0');
   // The API keeps double spaces in some names; the site shows them as one.
   const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
@@ -218,7 +240,7 @@
     ['name', 'division', 'player1', 'player2', 'player3', 'player4', 'player5', 'player6', 'player7', 'player8'],
   ];
   const divisionRows = [['division', 'divisionName', 'teams', 'players']];
-  const byDivision = [...pulled].sort((a, b) => byText(divisionCode(a.division.number), divisionCode(b.division.number)));
+  const byDivision = [...pulled].sort((a, b) => byText(pad3(a.division.number), pad3(b.division.number)));
   for (const { division, teams } of byDivision) {
     const real = teams.filter((t) => !t.isBye);
     for (const t of real) {
@@ -228,13 +250,13 @@
         .slice(0, MAX_TEAM_PLAYERS);
       teamRows.push([
         clean(t.name),
-        divisionCode(division.number),
+        pad3(division.number),
         ...nums,
         ...Array(MAX_TEAM_PLAYERS - nums.length).fill(''),
       ]);
     }
     divisionRows.push([
-      divisionCode(division.number),
+      pad3(division.number),
       clean(division.name),
       real.length,
       real.reduce((n, t) => n + orderedRoster(t).length, 0),
@@ -243,7 +265,11 @@
 
   // Name each file after the session so two sessions never overwrite each other: 'Spring 2027'
   // becomes spring-2027-players.csv, spring-2027-teams.csv and spring-2027-divisions.csv.
-  const filePrefix = session.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // A pull of named divisions adds their numbers, so it never overwrites a full pull:
+  // spring-2027-066-682-684-players.csv.
+  const filePrefix =
+    session.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') +
+    (wantedCodes.length ? '-' + wantedCodes.join('-') : '');
   const files = {
     [filePrefix + '-players.csv']: lines(playerRows),
     [filePrefix + '-teams.csv']: lines(teamRows),
@@ -270,12 +296,18 @@
   };
   for (const [name, text] of Object.entries(files)) save(name, text);
 
+  const divisionCount = divisionRows.length - 1;
   console.log(
     league.name + ' — ' + session.name + ': ' +
-    (divisionRows.length - 1) + ' divisions, ' + (teamRows.length - 1) + ' teams, ' +
-    (playerRows.length - 1) + ' players.'
+    (wantedCodes.length
+      ? divisionCount + ' of ' + divisions.length + ' divisions (' + wantedCodes.join(', ') + ')'
+      : divisionCount + ' divisions') +
+    ', ' + (teamRows.length - 1) + ' teams, ' + (playerRows.length - 1) + ' players.'
   );
   console.log('Saved as ' + Object.keys(files).join(', ') + '.');
+  if (wantedCodes.length) {
+    console.log('Only the divisions in DIVISIONS were pulled. Set DIVISIONS = [] to pull all ' + divisions.length + '.');
+  }
   if (rosterHasCaptainFlag) {
     console.log(
       'Captain: the site marks it. ' + captainAtFront + ' of ' + teamCount + ' teams have the player the site ' +

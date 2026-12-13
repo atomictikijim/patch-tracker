@@ -37,6 +37,26 @@ then run it again.
 | `…-teams.csv` | `name`, `division`, `player1` … `player8` | `division` is always 3 digits, leading zeros kept: division 14 is `014`, division 3 is `003`. `player1` is the captain slot, then the rest of the roster in order. Bye teams are left out. |
 | `…-divisions.csv` | `division`, `divisionName`, `teams`, `players` | A summary to compare with the site. Not imported. |
 
+## Pull only some divisions
+
+A rep who reports in a few divisions does not need the whole league. Set `DIVISIONS` at the top of
+`pull-roster.js`:
+
+```js
+const DIVISIONS = ['066', '682', '684'];
+```
+
+Leave it as `[]` to pull every division in the session. A number can be written `66`, `'66'` or
+`'066'`; all of them mean `066`, and the leading zeros stay in the files.
+
+The files then carry the division numbers in their names, so they sit beside a full pull instead of
+overwriting it: `spring-2027-066-682-684-players.csv`, `…-teams.csv` and `…-divisions.csv`. The
+players file holds only the players on those teams. The console says how many of the session's
+divisions were pulled, for example `3 of 13 divisions (066, 682, 684)`.
+
+A named division that is not in the session is listed in a console warning and left out. If none of
+the named divisions are in the session, the script stops and lists the divisions it does have.
+
 ## The captain slot
 
 The site marks the captain with `teamCaptain` on the roster player, and the script asks for that
