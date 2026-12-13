@@ -31,6 +31,9 @@ class PatchRepository(
 
     suspend fun deletePlayer(player: Player) = playerDao.delete(player)
 
+    // Deletes every player with their patch records and team slots. Patch types and sessions stay.
+    suspend fun clearAllPlayers() = playerDao.clearAll()
+
     // Bulk-import players from CSV text. Requires 'name' and 'playerNumber' columns (optional
     // 'phoneNumber'/'email'); matches the Add Player screen's rules — name required, number exactly
     // 5 digits and unique (checked against the DB and earlier rows in the same file). Invalid rows

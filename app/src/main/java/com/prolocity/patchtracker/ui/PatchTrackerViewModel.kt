@@ -142,6 +142,11 @@ class PatchTrackerViewModel(private val repository: PatchRepository) : ViewModel
         repository.clearAllTeams()
     }
 
+    // Returns the Job so a caller can wait for the delete before tidying the photo files it leaves.
+    fun clearAllPlayers() = viewModelScope.launch {
+        repository.clearAllPlayers()
+    }
+
     suspend fun getSession(id: Long): Session? = repository.getSession(id)
 
     fun startNewSession(name: String) = viewModelScope.launch {

@@ -1418,3 +1418,36 @@ shape fails, the thrown message now carries the site's own reason and says a per
 
 **Related metadata:** `import/pull-roster.js`, `import/README.md`. No app change, so `FEATURES.md`
 and the version stay as they were (0.1.18).
+
+### 2026-12-13 — Delete all players, and why it cannot be the teams reset with a different table
+
+**What happened:** The owner asked for a delete-all button on the players list, matching the one the Teams
+tab got for the end of a session.
+
+**Resolution / decision:** The Teams reset deliberately keeps players and awards; the Players reset cannot,
+because a patch award belongs to a player. So the button deletes the awards too, and the dialog says so in
+the same words the single-player delete uses ("every patch record for that player"). The one design choice
+worth recording:
+- **`PlayerDao.clearAll()` deletes in order inside a `@Transaction`** — `patch_award_lines`,
+  `patch_award_events`, `team_members`, `players` — instead of one `DELETE FROM players` and letting the
+  three `onDelete = CASCADE` keys do it. Same reason as `TeamDao.clearAll()`: the cascades are correct
+  today, but an explicit order is a readable statement of what the operation means, and a leftover roster
+  row is invisible until a player cannot be rostered in a division next season.
+- **The orphaned award photos are cleaned up straight after**, which the teams reset never needed. Every
+  award is gone, so every file in the award-photo folder is unreachable — without the scan, clearing a
+  season's roster would silently leave hundreds of JPEGs on the phone, and the existing cleanup only runs
+  on session export. Android reuses `cleanUpOrphanedAwardPhotos` and **joins the delete `Job` first**:
+  `clearAllPlayers()` is fire-and-forget on `viewModelScope`, and the same ordering trap as the export
+  path applies — a scan that runs first would read the still-referenced paths and delete nothing. iOS
+  deletes through SwiftData's cascade rules and calls `PhotoStorage.cleanUpOrphanedAwardPhotos`.
+- **Android hides the trash while the roster is empty; iOS disables it.** Copied from the Teams screens on
+  purpose: the two platforms already differ there and matching each platform's own precedent beats making
+  them agree in a feature that is not about toolbars.
+
+**Not checked:** `ClearAllPlayersTest` compiled but did not run — no device was attached when it was
+built. The iOS side is unread by a compiler: `ios-ci` is its first type-check.
+
+**Related metadata:** `PlayerDao.clearAll`, `PatchRepository.clearAllPlayers`,
+`PatchTrackerViewModel.clearAllPlayers`, `ui/players/PlayerListScreen.kt`,
+`ios/.../UI/Players/PlayerListView.swift`, `app/src/androidTest/.../ClearAllPlayersTest.kt`, `FEATURES.md`
+(Players → Delete all players). No version bump (0.1.18).

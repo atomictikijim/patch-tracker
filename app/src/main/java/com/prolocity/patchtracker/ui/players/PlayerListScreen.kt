@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -39,11 +40,15 @@ import com.prolocity.patchtracker.data.ImportSummary
 import com.prolocity.patchtracker.ui.PatchTrackerViewModel
 import com.prolocity.patchtracker.ui.components.AboutAction
 import com.prolocity.patchtracker.ui.components.BrandTopAppBar
+import com.prolocity.patchtracker.ui.components.ConfirmDialog
 import com.prolocity.patchtracker.ui.components.CsvImportResultDialog
 import com.prolocity.patchtracker.ui.components.HelpAction
 import com.prolocity.patchtracker.ui.components.InitialsAvatar
 import com.prolocity.patchtracker.ui.components.CSV_MIME_TYPES
+import com.prolocity.patchtracker.ui.components.cleanUpOrphanedAwardPhotos
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +61,7 @@ fun PlayerListScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var importResult by remember { mutableStateOf<ImportSummary?>(null) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -70,6 +76,16 @@ fun PlayerListScreen(
             BrandTopAppBar(
                 title = "Players",
                 actions = {
+                    // The end-of-season reset. Only offered while there is something to clear.
+                    if (players.isNotEmpty()) {
+                        IconButton(onClick = { showClearAllDialog = true }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Delete all players",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     IconButton(onClick = { importLauncher.launch(CSV_MIME_TYPES) }) {
                         Icon(Icons.Filled.UploadFile, contentDescription = "Import players from CSV")
                     }
@@ -120,6 +136,31 @@ fun PlayerListScreen(
                 }
             }
         }
+    }
+
+    if (showClearAllDialog) {
+        ConfirmDialog(
+            title = "Delete all players?",
+            text = if (players.size == 1) {
+                "This deletes the player and every patch record for that player. " +
+                    "Patch types and sessions stay. This cannot be undone."
+            } else {
+                "This deletes all ${players.size} players and every patch record for them. " +
+                    "Teams lose those players. Patch types and sessions stay. This cannot be undone."
+            },
+            onConfirm = {
+                showClearAllDialog = false
+                // Wait for the delete, then remove the award photos it leaves behind: every award is
+                // gone, so every photo file is now unreferenced. The DB work is on the main scope, so
+                // the join keeps the scan from reading paths the clear has not removed yet.
+                coroutineScope.launch {
+                    viewModel.clearAllPlayers().join()
+                    val referenced = viewModel.getAllAwardPhotoPaths()
+                    withContext(Dispatchers.IO) { cleanUpOrphanedAwardPhotos(context, referenced) }
+                }
+            },
+            onDismiss = { showClearAllDialog = false }
+        )
     }
 
     importResult?.let { summary ->
