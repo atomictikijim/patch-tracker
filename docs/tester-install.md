@@ -9,10 +9,9 @@ It walks through your first league night, step by step, with pictures.
 This page has the install steps for the current test build, which is **v0.1.18**
 (Android `versionCode` 11, iPhone build 11). It is rewritten for each new build.
 
-The newest Android file is on the **v0.1.18** release page, and its name is
-`patch-tracker-v0.1.18-3.apk`. The other APKs on that page are older; the Android section
-below says which file to use. The newest iPhone file is not on that page yet: ask the owner
-for the new `.ipa`, as the iPhone section says. Thanks for trying it.
+The newest files are on the **v0.1.18** release page: `patch-tracker-v0.1.18-3.apk`
+for Android, and `PatchTracker-0.1.18-b11.ipa` for iPhone or iPad. The other APKs on
+that page are older; the sections below say which file to use. Thanks for trying it.
 
 ---
 
@@ -51,20 +50,23 @@ same key as that older file. Later builds install the same way.
 The iPhone build is **unsigned**. It will not open until you sign it with an Apple
 ID.
 
-**Use the newest build, not the release file.** The iPhone file on the
-**v0.1.18** release page is the **older** build. It still works, but it does not
-have the red **trash** button on the **Teams** tab that clears all the teams at the
-end of a session. Do not install that release file if you want the new button.
+You need the file **`PatchTracker-0.1.18-b11.ipa`**. Download it on the computer
+you will sign it on:
 
-Ask the league owner for the newest `.ipa` file. The owner downloads it from the
-build machine and sends it to you. Its name is `PatchTracker-0.1.18-b11.ipa`,
-which is the same name as the old file, so check it after you install:
+<https://github.com/atomictikijim/patch-tracker/releases/download/v0.1.18/PatchTracker-0.1.18-b11.ipa>
 
-1. Open the **Teams** tab and look for a red **trash** button at the top right.
+This file adds the red **trash** buttons that clear a whole list: one on the
+**Players** tab and one on the **Teams** tab. It has the same name as an older file
+that was on the release page before 2026-12-13, so check the file you signed:
+
+1. Open the **Players** tab and look for a red **trash** button at the top right.
 2. If the trash button is there, this is the newest build. Tap the button and then
    **Cancel** — nothing is deleted.
-3. If there is no trash button, this is the older build. Ask the owner for the new
-   file.
+3. If there is no trash button, you have the older file. Download it again from the
+   link above.
+
+The new file is 3,601,597 bytes (3.4 MB). The old file was 3,590,698 bytes, so a
+download from before 2026-12-13 is the old build.
 
 The newest file needs **iOS 17 or later**. You also need:
 
