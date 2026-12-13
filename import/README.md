@@ -1,0 +1,53 @@
+# Roster pull — league.poolplayers.com → Patch Tracker CSVs
+
+`pull-roster.js` reads your league's divisions, teams and rosters from
+[league.poolplayers.com](https://league.poolplayers.com) and writes the two files the app
+imports, plus a one-page divisions summary to check the pull against the site.
+
+## Run it
+
+1. Log in at <https://league.poolplayers.com> and open any page of your league, for example
+   the page that lists all the divisions.
+2. Press **F12**, open the **Console** tab, paste the whole of `pull-roster.js`, press Enter.
+3. Pick the session when it asks (or set `SESSION = 'Fall 2026'` at the top of the file first).
+4. It downloads three files named after the session, for example `fall-2026-players.csv`,
+   `fall-2026-teams.csv` and `fall-2026-divisions.csv`. If Chrome asks **Allow multiple
+   downloads**, click Allow.
+
+Run it in the browser you logged in with: the script uses the token the site saved. A token
+older than about 15 minutes fails with `Your token is no longer valid` — reload a league page,
+then run it again.
+
+## Load the files into Patch Tracker
+
+1. Copy the players file and the teams file to the phone or tablet.
+2. Open the **Players** tab, tap the upload icon, choose the players file.
+3. Open the **Teams** tab, tap the upload icon, choose the teams file.
+   **Players first**: a team row names its players by number.
+4. If a team is already in the app with a different roster, the app asks before it replaces it.
+
+## What the files hold
+
+| File | Columns | Notes |
+| --- | --- | --- |
+| `…-players.csv` | `name`, `playerNumber` | The site shows 8-digit member numbers that start with the league part (`321`). The script takes that off, so `32100574` becomes `00574`, which is the 5 digits the app stores. Leading zeros stay. Phone and email stay empty: the site does not give them. |
+| `…-teams.csv` | `name`, `division`, `player1` … `player8` | `division` is always 3 digits, leading zeros kept: division 14 is `014`, division 3 is `003`. `player1` is the captain slot, then the rest of the roster in order. Bye teams are left out. |
+| `…-divisions.csv` | `division`, `divisionName`, `teams`, `players` | A summary to compare with the site. Not imported. |
+
+## The captain slot
+
+The script asks the site for a captain mark on each roster entry and puts that player first.
+If the site does not give one, `player1` is the site's own first name on the roster, and the
+console prints a warning saying so. Open one team in Patch Tracker and check that the
+`— Captain` line is right before you import a whole league.
+
+## Warnings in the console
+
+- **Division numbers that are not 3 digits** — the app refuses a division that is not 3 digits,
+  so check the site's division number for that division.
+
+- **Member numbers that are not `321` + 5 digits** — the row is left out of the teams file and
+  the player is not added. Usually a number from another league.
+- **Two players share the last 5 digits** — the app's number is not unique any more, so one of
+  those rows will be skipped on import.
+- **Teams with more than 8 players** — Patch Tracker holds 8, so only the first 8 go in.

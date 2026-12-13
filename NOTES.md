@@ -1361,3 +1361,42 @@ use at the time, so nothing was tapped. iOS is unverified beyond reading, as usu
 **Related metadata:** `app/.../data/TeamDao.kt`, `PatchRepository.clearAllTeams`, `TeamListScreen.kt`,
 `ios/.../UI/Teams/TeamListView.swift`, `app/src/androidTest/.../ClearAllTeamsTest.kt`, `FEATURES.md`
 (Teams → Delete all teams). No version bump (0.1.18).
+
+### 2026-12-13 — The roster pull script comes back, and its numbers get three rules
+
+**What happened:** The owner asked for the script that pulls all players and teams off
+league.poolplayers.com, with three rules for the files it writes: teams must carry their division
+as 3 digits and their players in order with the captain first, and player numbers must lose the
+league part (`321`) without losing leading zeros. The script was not in this checkout: it was
+added in `d72b641` on branch `freebuff/bff18ae53397fb964c0cd83e` and last changed in `0d454fe`,
+and it was never merged to `main`, so the copy the owner remembered on another computer had no
+counterpart here.
+
+**Resolution / decision:** Restored `import/pull-roster.js` and wrote a new `import/README.md`
+for this league, then changed the script:
+- Numbers keep their zeros because they are built as **strings** — `memberNumber.slice(3)` on
+  `32100574` gives `00574`, where any `Number()` round-trip would drop all three. A number that
+  is not `321` + 5 digits is left out of the file and named in a console warning, instead of being
+  silently cut to 5 characters the way the old `slice(-5)` did.
+- A division is `padStart(3, '0')` on the number the API returns, so `14` becomes `014` and a
+  value that already arrives as `014` is unchanged. A division that is not 3 digits is a warning,
+  because the app refuses the row.
+- The roster order is the site's own, with the captain moved to the front **only when the API
+  marks one**. The API shape is not documented anywhere in this repo, so the script tries
+  `isCaptain`, then `captain`, then the plain roster, and the first query that does not error is
+  used for every division (division 1's rosters are reused, so the probe costs nothing). When no
+  flag exists the run still works and the console says the captain is the site's first name, so
+  nobody assumes it was checked. Rejected: asking for a captain field unconditionally — a field
+  the API does not have fails the whole query and leaves the owner with no files at all.
+- `localeCompare` was a real bug: it collates, so `'00999'.localeCompare('00007')` is negative and
+  the players file came out `00999, 00007, 00012 …`. Plain `<` / `>` comparison sorts the strings
+  as written. This is the kind of thing only a run shows — it type-checks and looks right.
+
+**Not checked:** the live site. It needs the owner's login token, which this session does not have,
+so the script was run against a stub API in a throwaway Node harness (deleted afterwards): a roster
+with the captain flagged second, a bye team, `14` and `3` as division numbers, and numbers
+`32100574` / `32100007` / `32100321`. The harness now lives only in this entry's description — if
+the script changes again, rebuild it rather than trusting a green run that proved a stub.
+
+**Related metadata:** `import/pull-roster.js`, `import/README.md`. No app change, so `FEATURES.md`
+and the version stay as they were (0.1.18).
