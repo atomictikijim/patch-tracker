@@ -397,13 +397,14 @@ Each of those tabs has three blocks. **What was given out** is the count per ses
 - **Rep changed phone voluntarily:** the same `reissueRepToken` plus a restore, if they want the old history back on the new phone; revoke the old token either way.
 - **Two reps were given one token:** their uploads are already mixed under one `reporterId` and cannot be separated after the fact. Mint a separate token for each (Step 7), and from then on they are separate. This is the reason for the one-token-per-rep rule.
 
-**Deleting on the phone is not how a rep is removed — and it is not harmless.** The three deletes are local and one-way:
+**Deleting on the phone is not how a rep is removed — and it is not harmless.** The four deletes are local and one-way:
 
 - **Delete a player** (on the player's screen) asks **"Delete player?"** and **also deletes every patch record for that player**. It deletes nothing from the sheet — `Sessions` and `Lines` keep whatever that rep uploaded — and only **Restore from the league report** brings awards back. Remove a rep by revoking their token, not by deleting them from the roster.
+- **Delete all players** (the red **trash** in the Players top bar) asks **"Delete all players?"** with the count, and deletes **every player and every patch record for those players** — the same as deleting each player one at a time. **Teams stay but lose those players**, patch types and sessions stay, and the award photos for those records are deleted from the phone as well. Nothing is deleted from the sheet; a restore brings the awards back. Android shows the trash only while the roster has players; iPhone greys it out instead.
 - **Delete a team** (on its screen) asks **"Delete team?"** — *"This cannot be undone."* — and touches no player or award, only the roster entry.
 - **Delete a patch type** — **Android only**; iPhone/iPad can add and edit one but not delete it. The row's red **trash** asks **"Delete patch type?"** and also deletes **every patch record using that patch**. A *standard* one is back at the next launch, when the catalog refills itself (its picture and icon included); its deleted award records are not. A custom patch's deletion is permanent.
 
-All three confirmations — **Delete player?**, **Delete team?** and **Delete patch type?** — are recorded word for word in [`screenshots/README.md`](screenshots/README.md), under **Not captured — described in words only**, because each needs a real roster or catalog entry behind it and a capture would have to create one just to delete it.
+The single-item confirmations — **Delete player?**, **Delete team?** and **Delete patch type?** — are recorded word for word in [`screenshots/README.md`](screenshots/README.md), under **Not captured — described in words only**, because each needs a real roster or catalog entry behind it and a capture would have to create one just to delete it. The two bulk ones, **Delete all players?** and **Delete all teams?** (the end-of-season resets), are worded in [`FEATURES.md`](../FEATURES.md) instead.
 
 ## Step 15 — Troubleshooting
 
