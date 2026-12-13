@@ -7,10 +7,12 @@ New to the app? Read [`getting-started.md`](getting-started.md) after you instal
 It walks through your first league night, step by step, with pictures.
 
 This page has the install steps for the current test build, which is **v0.1.18**
-(Android `versionCode` 11, iPhone build 11). It is rewritten for each new build, so
-the Android link stays the same and keeps working. The iPhone file does not come
-from the release page: ask the owner for the newest one, as the iPhone section
-below says. Thanks for trying it.
+(Android `versionCode` 11, iPhone build 11). It is rewritten for each new build.
+
+**The files on the v0.1.18 release page are older than the newest test build.**
+They work, but they were made before the red **trash** button on the **Teams** tab
+that clears all the teams at the end of a session. Ask the league owner for the
+newest file instead. Each section below says how. Thanks for trying it.
 
 ---
 
@@ -18,11 +20,26 @@ below says. Thanks for trying it.
 
 You need the APK file: **`patch-tracker-v0.1.18.apk`**.
 
-1. Open this link on the phone or tablet:
-   <https://github.com/atomictikijim/patch-tracker/releases/download/v0.1.18/patch-tracker-v0.1.18.apk>
-2. When the download finishes, tap the file. You can also find it in the
-   notification tray, or in **Files → Downloads**.
-3. Android may say your browser cannot install apps. Tap **Settings** in that
+**Use the newest build, not the release file.** The APK on the **v0.1.18** release
+page is the **older** build. It still works, but it does not have the red **trash**
+button on the **Teams** tab. Do not install that release file if you want the new
+button.
+
+Ask the league owner for the newest `.apk` file. The owner builds it and sends it
+to you. Its name is `patch-tracker-v0.1.18.apk`, which is the same name as the old
+file, so check it after you install:
+
+1. Open the **Teams** tab and look for a red **trash** button at the top right.
+2. If the trash button is there, this is the newest build. Tap the button and then
+   **Cancel** — nothing is deleted.
+3. If there is no trash button, this is the older build. Ask the owner for the new
+   file.
+
+1. Put the APK file on the phone or tablet. For example, send it to yourself by
+   email and save the attachment.
+2. Tap the file. You can also find it in the notification tray, or in
+   **Files → Downloads**.
+3. Android may say it cannot install apps from this place. Tap **Settings** in that
    message, turn on **Allow from this source**, then tap the file again.
 4. Tap **Install**.
 5. If Google Play Protect says the app was not scanned, tap **More details** and
@@ -90,9 +107,9 @@ phone's UDID to the account first, or the signed app will not install.
 
 | What you see | What to do |
 | --- | --- |
-| Android: nothing happens when you tap the file | The download is not finished, or **Allow from this source** is still off. Check step 3. |
+| Android: nothing happens when you tap the file | The file is still copying to the phone, or **Allow from this source** is still off. Check step 3. |
 | Android: **App not installed** | An older copy was signed with a different key. Uninstall the old copy, then install again. Uninstalling deletes the app's data. |
-| Android: the file opens as a zip or a text file | You tapped the wrong file. Download the `.apk` again from the link above. |
+| Android: the file opens as a zip or a text file | You tapped the wrong file. Ask the owner for the `.apk` again. |
 | iPhone: **Unable to install** | Trust the developer profile (step 5). Check that **Developer Mode** is on (step 6). |
 | iPhone: the app closes as soon as it opens | The 7 days may have run out. Sign it again with Sideloadly. |
 | iPhone: Sideloadly cannot find the device | Unlock the phone, tap **Trust**, and try a different cable. |
@@ -106,7 +123,8 @@ what you tapped just before it.
 
 - This is a **test build**. Do not use the league's live Google Sheet with it
   until the league owner says the report is ready. Ask for a scratch sheet.
-- Sideloaded apps do not update on their own. Android: download the new APK and
-  install it over the top. iPhone: sign the new `.ipa` with Sideloadly.
+- Apps you install this way do not update on their own. Android: put the new APK
+  on the phone and install it over the top. iPhone: sign the new `.ipa` with
+  Sideloadly.
 - A test build can change or lose data. Keep a backup with the app's session
   **Export** before you start a session you care about.
