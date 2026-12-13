@@ -8,6 +8,13 @@ Functional MVP, verified end-to-end on a physical device. Tracks a player roster
 
 ## Next action
 
+**The owner installed the v0.1.18 iPhone build on their phone and says it looks right (2026-12-13).** That closes the
+last open item of the players-reset work: the release now carries one iPhone file, `PatchTracker-0.1.18-b11.ipa`
+(3,601,597 bytes), built from the `ios-unsigned-0.1.18-3` tag, and the owner signed and ran it. The earlier
+same-named 3,590,698-byte asset from 2026-12-10 did not have the two delete-all buttons and is gone. Nothing else
+is waiting on that build; the next iPhone job is the five missing guide pictures, which need an `ios-ci` run — and
+`ios-ci` is manual now, so it starts only when the owner asks for it.
+
 **The newest Android build is a download link now (2026-12-12).** `docs/tester-install.md` links `patch-tracker-v0.1.18-2.apk` on the existing `v0.1.18` release, so testers no longer have to ask the owner for a file. It is the **release** build, not the debug one, because it carries the same signing key as the published APK and installs over it with every session kept; a debug APK would need an uninstall first, which deletes the data. The iPhone side still needs the owner to send the `.ipa` from the Codemagic run of tag `ios-unsigned-0.1.18-2`; no Mac here can build one.
 
 **Wait on the multiple testers before any further feature work (2026-12-10).** The session tabs, the owed and repeat reporting and the restore path are all shipped to the testers in 0.1.18. No update is scheduled: the owner wants to watch how the app behaves with several testers in the field first. When tester feedback is in, the first candidate is the stale-upload guard (`docs/superpowers/plans/2026-12-10-stale-upload-guard.md`), planned and reviewed but deliberately not started — two devices on one token can overwrite each other's session today, and that only matters if testers actually bring two devices. The per-line merge stays parked behind it. Nothing else is blocked.
