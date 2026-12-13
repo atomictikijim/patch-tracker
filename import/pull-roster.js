@@ -169,13 +169,22 @@
     .filter((n) => !/^\d{3}$/.test(n));
   const clashes = [];
   const longTeams = [];
-  let captainMoved = 0;
+  const multiCaptain = [];
+  let teamCount = 0;
+  let captainAtFront = 0; // teams whose captain the site marks and the file puts in player1
+  let captainMoved = 0; // of those, teams where the captain was further down the site's list
 
   for (const { teams } of pulled) {
     for (const t of teams) {
       if (t.isBye) continue;
+      const raw = t.roster || [];
+      const at = raw.findIndex(isCaptain);
+      const flagged = raw.filter(isCaptain).length;
       const roster = orderedRoster(t);
-      if (roster.length && isCaptain(roster[0])) captainMoved++;
+      teamCount++;
+      if (at >= 0) captainAtFront++;
+      if (at > 0) captainMoved++;
+      if (flagged > 1) multiCaptain.push(clean(t.name) + ' (' + flagged + ' players marked captain)');
       if (roster.length > MAX_TEAM_PLAYERS) longTeams.push(clean(t.name) + ' (' + roster.length + ')');
       for (const p of roster) {
         const num = shortNumber(p.memberNumber);
@@ -243,6 +252,7 @@
   const warnings = {
     badNumbers,
     badDivisions,
+    multiCaptain,
     clashes: [...new Set(clashes)],
     longTeams,
   };
@@ -267,7 +277,11 @@
   );
   console.log('Saved as ' + Object.keys(files).join(', ') + '.');
   if (rosterHasCaptainFlag) {
-    console.log('Captain: the site marks it, and ' + captainMoved + ' teams had the captain moved to player1.');
+    console.log(
+      'Captain: the site marks it. ' + captainAtFront + ' of ' + teamCount + ' teams have the player the site ' +
+      'marks as captain in player1 (' + captainMoved + ' of them were moved there from further down the site\'s list).'
+    );
+    if (multiCaptain.length) console.warn('Teams the site marks with more than one captain:', multiCaptain);
   } else {
     console.warn(
       'Captain: the site does not say which player is the captain, so player1 is the site\'s own ' +

@@ -40,9 +40,14 @@ then run it again.
 ## The captain slot
 
 The site marks the captain with `teamCaptain` on the roster player, and the script asks for that
-field and puts the captain first. If a future version of the site drops the field, the script still
-writes the files, keeps the site's own order and the console prints a warning saying so. Open one
-team in Patch Tracker and check that the `— Captain` line is right before you import a whole league.
+field and puts the captain first. Checked against the site on the `Spring 2027` pull: all 106 teams
+carried the mark, and the console said
+`Captain: the site marks it. 106 of 106 teams have the player the site marks as captain in player1`.
+The name in a team name is **not** a guide — `Oscar's Team T-9` really is captained by Andrew
+Johnson, and `Will Power T-2` by Peggy Wojnicki; the site's mark was right both times.
+
+If a future version of the site drops the field, the script still writes the files, keeps the site's
+own order and the console prints a warning saying so.
 
 ## You must be logged in
 

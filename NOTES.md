@@ -1412,5 +1412,7 @@ first, moves that player to `player1`, and keeps the older names as fallbacks. W
 shape fails, the thrown message now carries the site's own reason and says a permission error means
 "log in and reload", instead of asking whether the token is valid.
 
+**Confirmed by the owner against the site (2026-12-13):** the console said *106 of 106 teams* had the captain moved to `player1`, and the two teams whose name does **not** match `player1` were right: `Oscar's Team T-9` is captained by Andrew Johnson and `Will Power T-2` by Peggy Wojnicki. So a team name is not a guide to the captain and the earlier name-prefix check was the thing that was wrong, not the file. The console line was reworded because it called every team "moved": it now says how many of how many teams have the marked captain in `player1`, and how many of those were moved from further down the site's list, which distinguishes "the mark was read" from "the order happened to match". A team the site marks with two captains is now a warning.
+
 **Related metadata:** `import/pull-roster.js`, `import/README.md`. No app change, so `FEATURES.md`
 and the version stay as they were (0.1.18).
