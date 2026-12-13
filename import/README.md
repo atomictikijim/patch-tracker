@@ -6,13 +6,16 @@ imports, plus a one-page divisions summary to check the pull against the site.
 
 ## Run it
 
-1. Log in at <https://league.poolplayers.com> and open any page of your league, for example
-   the page that lists all the divisions.
+1. Log in at <https://league.poolplayers.com> and open the page that lists all the divisions:
+   <https://league.poolplayers.com/lakeosceola/divisions>.
 2. Press **F12**, open the **Console** tab, paste the whole of `pull-roster.js`, press Enter.
 3. Pick the session when it asks (or set `SESSION = 'Fall 2026'` at the top of the file first).
 4. It downloads three files named after the session, for example `fall-2026-players.csv`,
    `fall-2026-teams.csv` and `fall-2026-divisions.csv`. If Chrome asks **Allow multiple
    downloads**, click Allow.
+
+The script takes the league from the address of the page (`lakeosceola` above). If it cannot read
+one, it uses `lakeosceola`.
 
 Run it in the browser you logged in with: the script uses the token the site saved. A token
 older than about 15 minutes fails with `Your token is no longer valid` — reload a league page,
@@ -36,10 +39,16 @@ then run it again.
 
 ## The captain slot
 
-The script asks the site for a captain mark on each roster entry and puts that player first.
-If the site does not give one, `player1` is the site's own first name on the roster, and the
-console prints a warning saying so. Open one team in Patch Tracker and check that the
-`— Captain` line is right before you import a whole league.
+The site marks the captain with `teamCaptain` on the roster player, and the script asks for that
+field and puts the captain first. If a future version of the site drops the field, the script still
+writes the files, keeps the site's own order and the console prints a warning saying so. Open one
+team in Patch Tracker and check that the `— Captain` line is right before you import a whole league.
+
+## You must be logged in
+
+The divisions list loads without a login, but the **rosters do not**. The site answers
+`You are not allowed to access this data.` for a roster when the browser is not logged in, and the
+script stops and says so. Log in at the site, reload the divisions page, then run it again.
 
 ## Warnings in the console
 

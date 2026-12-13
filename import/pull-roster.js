@@ -1,8 +1,9 @@
 /* pull-roster.js — build the Patch Tracker import CSVs from league.poolplayers.com
  *
  * HOW TO RUN
- *   1. Log in at https://league.poolplayers.com and open any page of your league
- *      (for example the page that lists all the divisions: …/<your-league>/divisions).
+ *   1. Log in at https://league.poolplayers.com and open the page that lists all the
+ *      divisions, https://league.poolplayers.com/lakeosceola/divisions. Any page of the
+ *      same league works: the league comes from the address.
  *   2. Open the browser console (F12 → Console), paste this whole file, press Enter.
  *   3. Pick the session when it asks. It downloads three files named after the session:
  *      spring-2027-players.csv, spring-2027-teams.csv and spring-2027-divisions.csv.
@@ -31,8 +32,10 @@
 (async () => {
   // Set SESSION to a session name to skip the picker, e.g. 'Fall 2026'.
   const SESSION = '';
-  // Set LEAGUE_SLUG to skip taking it from the page URL, e.g. 'lakeosceola'.
+  // The league comes from the page address. Set this to skip that, e.g. 'lakeosceola'.
   const LEAGUE_SLUG = '';
+  // Used when the address has no league in it; the owner's league.
+  const LEAGUE_SLUG_FALLBACK = 'lakeosceola';
 
   // The league part of the site's 8-digit member number. 32100574 -> 00574.
   const MEMBER_PREFIX = '321';
@@ -60,7 +63,7 @@
     return first.data;
   };
 
-  const slug = LEAGUE_SLUG || location.pathname.split('/').filter(Boolean)[0];
+  const slug = LEAGUE_SLUG || location.pathname.split('/').filter(Boolean)[0] || LEAGUE_SLUG_FALLBACK;
   if (!slug) throw new Error('Open a page of your league first, or set LEAGUE_SLUG.');
 
   const leagueData = await gql(
@@ -86,14 +89,20 @@
   const divisions = divData.league.divisions || [];
   if (!divisions.length) throw new Error('No divisions in "' + session.name + '".');
 
-  // The roster fields to ask for. The site's roster may or may not say who the captain is,
-  // so try the flag first and fall back to the plain list. The first answer that works is
+  // The roster fields to ask for. The site's API marks the captain with `teamCaptain` on a
+  // roster player (the name comes from the API's own error when a guess is wrong: it answers
+  // `Cannot query field "isCaptain" on type "Player". Did you mean "teamCaptain"?`). The other
+  // names are older guesses, tried next in case the API changes. The first answer that works is
   // used for every division, and division 1's rosters are reused, so no request is wasted.
   const ROSTER_FIELDS = [
+    'roster { memberNumber displayName teamCaptain }',
     'roster { memberNumber displayName isCaptain }',
     'roster { memberNumber displayName captain }',
     'roster { memberNumber displayName }',
   ];
+  // Any of these on a roster player means "this player is the captain".
+  const CAPTAIN_FLAGS = ['teamCaptain', 'isCaptain', 'captain'];
+  const isCaptain = (p) => CAPTAIN_FLAGS.some((k) => p[k] === true);
   const rosterQuery = (fields) =>
     'query divisionRosters($id: Int!) { division(id: $id) { id teams { isBye name number ' +
     fields +
@@ -101,6 +110,7 @@
 
   let rosterFields = null;
   let firstDivisionTeams = null;
+  let lastError = null;
   for (const fields of ROSTER_FIELDS) {
     try {
       const data = await gql(rosterQuery(fields), { id: divisions[0].id });
@@ -108,11 +118,17 @@
       firstDivisionTeams = (data.division && data.division.teams) || [];
       break;
     } catch (e) {
-      // That roster shape is not in this API. Try the next one.
+      // That roster shape did not work: an unknown field, or no permission for the rosters.
+      lastError = e;
     }
   }
-  if (!rosterFields) throw new Error('The roster query did not work. Is the token still valid?');
-  const rosterHasCaptainFlag = /isCaptain|\bcaptain\b/.test(rosterFields);
+  if (!rosterFields) {
+    throw new Error(
+      'The rosters did not load: ' + (lastError ? lastError.message : 'no answer from the site') +
+      '. A permission error means the site is not logged in: log in, reload a league page, run it again.'
+    );
+  }
+  const rosterHasCaptainFlag = /teamCaptain|isCaptain|\bcaptain\b/.test(rosterFields);
 
   // Five divisions at a time keeps the site happy and the pull quick.
   const pulled = [{ division: divisions[0], teams: firstDivisionTeams }];
@@ -141,7 +157,7 @@
   // Patch Tracker's player1 column is the captain slot.
   const orderedRoster = (team) => {
     const list = (team.roster || []).slice();
-    const at = list.findIndex((p) => p.isCaptain === true || p.captain === true);
+    const at = list.findIndex(isCaptain);
     if (at > 0) list.unshift(list.splice(at, 1)[0]);
     return list;
   };
@@ -159,7 +175,7 @@
     for (const t of teams) {
       if (t.isBye) continue;
       const roster = orderedRoster(t);
-      if (roster.length && (roster[0].isCaptain === true || roster[0].captain === true)) captainMoved++;
+      if (roster.length && isCaptain(roster[0])) captainMoved++;
       if (roster.length > MAX_TEAM_PLAYERS) longTeams.push(clean(t.name) + ' (' + roster.length + ')');
       for (const p of roster) {
         const num = shortNumber(p.memberNumber);

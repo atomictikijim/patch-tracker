@@ -1398,5 +1398,19 @@ with the captain flagged second, a bye team, `14` and `3` as division numbers, a
 `32100574` / `32100007` / `32100321`. The harness now lives only in this entry's description — if
 the script changes again, rebuild it rather than trusting a green run that proved a stub.
 
+**Found by asking the live API (2026-12-13):** the site's GraphQL endpoint answers **without a
+login** for `league(slug:)`, its sessions and its divisions, so the league and division list could be
+checked for real from this machine: `https://league.poolplayers.com/lakeosceola/divisions` is league
+1486 **Lake and Osceola APA**, with sessions `Spring 2027` (141) and `Fall 2026` (140), and its
+division numbers already arrive as 3-character strings (`"014"`, `"060"`), so the `padStart(3,'0')`
+is a guard rather than a fix. `division(id:).teams.roster` is the part that needs the token and
+answers `FORBIDDEN: You are not allowed to access this data.` without one. The captain field is
+**`teamCaptain`** on the roster's `Player` type — not something to guess: a wrong field name comes
+back as `Cannot query field "isCaptain" on type "Player". Did you mean "teamCaptain"?`, which is how
+it was found, because `__type` introspection is disabled. The script now asks for `teamCaptain`
+first, moves that player to `player1`, and keeps the older names as fallbacks. When every roster
+shape fails, the thrown message now carries the site's own reason and says a permission error means
+"log in and reload", instead of asking whether the token is valid.
+
 **Related metadata:** `import/pull-roster.js`, `import/README.md`. No app change, so `FEATURES.md`
 and the version stay as they were (0.1.18).
