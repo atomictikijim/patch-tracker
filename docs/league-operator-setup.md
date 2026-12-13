@@ -404,7 +404,7 @@ Each of those tabs has three blocks. **What was given out** is the count per ses
 - **Delete a team** (on its screen) asks **"Delete team?"** — *"This cannot be undone."* — and touches no player or award, only the roster entry.
 - **Delete a patch type** — **Android only**; iPhone/iPad can add and edit one but not delete it. The row's red **trash** asks **"Delete patch type?"** and also deletes **every patch record using that patch**. A *standard* one is back at the next launch, when the catalog refills itself (its picture and icon included); its deleted award records are not. A custom patch's deletion is permanent.
 
-The single-item confirmations — **Delete player?**, **Delete team?** and **Delete patch type?** — are recorded word for word in [`screenshots/README.md`](screenshots/README.md), under **Not captured — described in words only**, because each needs a real roster or catalog entry behind it and a capture would have to create one just to delete it. The two bulk ones, **Delete all players?** and **Delete all teams?** (the end-of-season resets), are worded in [`FEATURES.md`](../FEATURES.md) instead.
+All five confirmations — **Delete player?**, **Delete all players?**, **Delete team?**, **Delete all teams?** and **Delete patch type?** — are recorded word for word in [`screenshots/README.md`](screenshots/README.md), under **Not captured — described in words only**, because each needs a real roster, team or catalog entry behind it and a capture would have to create one just to delete it. The end-of-season prompts show their count in place of **N**.
 
 ## Step 15 — Troubleshooting
 
