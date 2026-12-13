@@ -58,32 +58,14 @@ workflows:
     name: Android Instrumented Tests (emulator)
     instance_type: linux_x2
     max_build_duration: 40
-    # Only this workflow auto-fires; the others stay manual. Scope is set by the changeset filter
-    # below, so a docs-, iOS- or web-only push to main still starts nothing here.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-      cancel_previous_builds: true
+    # Manual only, like every workflow here: it runs when it is picked in Codemagic
+    # ("Start new build" > this workflow), never from a push. A push used to start it; the owner
+    # asked for builds to spend nothing unless they are asked for, so the push trigger is gone and
+    # the changeset filter went with it — that filter only made sense for a push, and would quietly
+    # skip a run somebody had asked for by hand.
     environment:
       vars:
         GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dorg.gradle.parallel=true -Dorg.gradle.daemon=true"
-    # Changeset filtering skips the whole build (no emulator boot, no Gradle run) when nothing
-    # Android-related moved; codemagic.yaml is always watched, so edits to this workflow still run.
-    # shared/ is the catalog both platforms' unit tests compare against, so a catalog-only edit
-    # must run this too.
-    when:
-      changeset:
-        includes:
-          - 'app/'
-          - 'gradle/'
-          - 'gradle.properties'
-          - 'build.gradle.kts'
-          - 'settings.gradle.kts'
-          - 'gradlew'
-          - 'gradlew.bat'
-          - 'shared/'
     scripts:
       # The only place the whole app/src/androidTest source set runs on a fresh install: the
       # migration replays, the sync-marks tests and every catalog test (the 23-seed catalog, the
@@ -140,26 +122,10 @@ workflows:
     name: iOS CI (Simulator build + tests)
     instance_type: mac_mini_m2
     max_build_duration: 30
-    # Like android-instrumented-tests, this workflow auto-fires on a push; the others stay
-    # manual. A manual-only run left every iOS push unverified, so a push to an iOS branch now
-    # compiles and tests it. The changeset filter below skips the whole build (XcodeGen, the
-    # simulator build and the tests) when nothing iOS-related moved; codemagic.yaml is always
-    # watched, so editing this workflow still runs it. See PROGRESS.md 2026-12-03.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-        - pattern: 'freebuff/**'
-      cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - 'ios/'
-          - 'FEATURES.md'
-          # shared/default-patches.csv is the catalog both iOS test targets bundle, so a
-          # catalog-only edit must run this too.
-          - 'shared/'
+    # Manual only: it runs when it is picked in Codemagic, never from a push. It used to fire on a
+    # push to main or a freebuff branch (PROGRESS.md 2026-12-03); that is reversed because the owner
+    # wants no build to start unless they ask for one. Start it here when an iOS change needs a
+    # compile or the guide's iPhone pictures. A normal commit now costs no macOS minutes.
     environment:
       xcode: latest
       vars:

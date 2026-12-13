@@ -1450,3 +1450,32 @@ worth recording:
 `PatchTrackerViewModel.clearAllPlayers`, `ui/players/PlayerListScreen.kt`,
 `ios/.../UI/Players/PlayerListView.swift`, `app/src/androidTest/.../ClearAllPlayersTest.kt`, `FEATURES.md`
 (Players → Delete all players). No version bump (0.1.18).
+
+### 2026-12-13 — Codemagic goes manual-only, and the guide gets the players reset
+
+**What happened:** Two requests: no Codemagic build may start unless the owner asks for one, and the new-rep
+guide must cover the new players delete-all button, then the PDF must be rebuilt.
+
+**Resolution / decision:**
+- **The push triggers are gone, and so are the changeset filters.** `ios-ci` (main, `freebuff/**`) and
+  `android-instrumented-tests` (main) were the only two workflows that fired on a push. Removing the trigger
+  alone would have left a trap: `when.changeset` is evaluated for a manually started build too, and against a
+  last-build baseline a hand-started run can be skipped as "nothing Android/iOS changed" — a build that is
+  asked for and quietly does not run. A manual workflow has no filter to need, so both blocks went with the
+  triggers. `native-ios-unsigned` keeps its `ios-unsigned-*` tag trigger: the tag is the request, and it is the
+  only way an unsigned `.ipa` gets built without a Mac here.
+- **This reverses PROGRESS.md 2026-12-03**, which added the `ios-ci` push trigger because a manual-only iOS
+  workflow let pushes land unverified. The trade is now the other way: macOS minutes are spent only when
+  asked for, and an iOS change stays unverified until somebody starts `ios-ci`. The next iOS change must not be
+  called "verified" on the strength of a green push.
+- **The guide paragraph sits in part 9, after the teams reset, not in a new numbered part**, for the same
+  reason the teams paragraph did: renumbering parts 10 and 11 would move every Contents number and every
+  bookmark for one short section. The PDF rebuild moved part 10 from page 14 to page 15 and the Contents list
+  follows it, because `build-manual.py` reads the numbers from the PDF's own outline rather than a typed list.
+- **The PDF text was checked in the PDF**, not only in the Markdown. Chrome puts every glyph behind a
+  `ToUnicode` map, so a byte search finds nothing; a hand-written CMap decoder timed out on this file, and
+  `pypdf` (installed for the check) read it straight back: page 14 carries the steps, page 15 the warning and
+  `Export the session first`.
+
+**Related metadata:** `codemagic.yaml`, `docs/getting-started.md` (part 9), `docs/getting-started.pdf`.
+No app change, so no version bump (0.1.18) and no `FEATURES.md` change.

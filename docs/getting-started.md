@@ -350,6 +350,23 @@ you tap **Delete**.
 This deletes **every** team, not only the teams of the session you just finished.
 If you want to keep a team, do not tap **Delete**.
 
+**Delete the players when you start a new roster**
+
+The roster is not part of a session either, so the players stay for next season.
+When you begin a season with a new roster, clear the old one in one step:
+
+1. Tap **Players**.
+2. Tap the red **trash** button at the top right. As on the Teams tab, Android
+   shows it only while players exist, and iPhone keeps it grey until one does.
+3. The app asks **Delete all players?** and tells you how many players it will
+   delete.
+4. Tap **Delete**.
+
+This deletes more than the teams reset does: **every player, and every patch
+record for those players**. The teams stay, but they lose those players. Patch
+types and sessions stay. **Export the session first** if its patches must be
+kept — the app cannot bring them back.
+
 ---
 
 ## 10. Get your sessions back on a new phone
