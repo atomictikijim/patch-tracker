@@ -36,7 +36,7 @@
   const SESSION = '';
   // Only pull these divisions, for a rep who reports in a few of them. Use the 3-digit number;
   // 66 and '066' both mean 066. Leave it empty, [], to pull every division in the session.
-  const DIVISIONS = ['066', '682', '684'];
+  const DIVISIONS = ['066', '682', '684', '692', '694'];
   // The league comes from the page address. Set this to skip that, e.g. 'lakeosceola'.
   const LEAGUE_SLUG = '';
   // Used when the address has no league in it; the owner's league.

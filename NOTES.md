@@ -1597,7 +1597,7 @@ numbers); listing divisions still narrows the pull and puts their numbers in the
 The script still asks for the session first; the divisions are the ones in that session.
 `import/pull-roster.js` was not changed; it keeps the owner's own edit on that line.
 
-**Checked:** `node --check import/pull-mvp.js`. The `[]` path was already covered by the earlier stub harness (all divisions chosen, no division numbers in the name), so no new harness was written. The owner then ran it in the browser against the live site and said it worked perfectly (2026-12-17), so both the earlier silent-stop fix and the all-divisions pull are confirmed live.
+**Checked:** `node --check import/pull-mvp.js`. The `[]` path was already covered by the earlier stub harness (all divisions chosen, no division numbers in the name), so no new harness was written. The owner then ran it in the browser against the live site and said it worked perfectly (2026-12-17), so both the earlier silent-stop fix and the all-divisions pull are confirmed live. The owner also confirmed `import/pull-roster.js` works perfectly; its `DIVISIONS` list is the owner's own edit naming the five divisions `066`, `682`, `684`, `692`, `694`.
 
 **Related metadata:** `import/pull-mvp.js`, `import/README.md`. No app change, so no
 `FEATURES.md` change and no version bump (0.1.18).
