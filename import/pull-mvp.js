@@ -5,9 +5,10 @@
  *      divisions, https://league.poolplayers.com/lakeosceola/divisions. Any page of the
  *      same league works: the league comes from the address.
  *   2. Open the browser console (F12 → Console), paste this whole file, press Enter.
- *   3. Pick the session when it asks. It downloads one file named after the session:
- *      spring-2027-mvp.csv. Set DIVISIONS at the top of this file to pull only some
- *      divisions; the file then carries their numbers, for example spring-2027-066-682-684-mvp.csv.
+ *   3. Pick the session when it asks. It pulls every division in that session and downloads one
+ *      file named after the session: spring-2027-mvp.csv. Set DIVISIONS at the top of this file
+ *      to pull only some divisions; the file then carries their numbers, for example
+ *      spring-2027-066-682-684-mvp.csv.
  *   4. The console prints a table of the players and starts the download.
  *
  * The script reads the token the site stored when you logged in, so run it in the same
@@ -37,9 +38,10 @@
 
   // Set SESSION to a session name to skip the picker, e.g. 'Fall 2026'.
   const SESSION = '';
-  // Only pull these divisions, for a rep who reports in a few of them. Use the 3-digit number;
-  // 66 and '066' both mean 066. Leave it empty, [], to pull every division in the session.
-  const DIVISIONS = ['066', '682', '684', '692', '694'];
+  // Empty means every division in the session, the whole league. To pull only some divisions,
+  // for a rep who reports in a few of them, list them here: ['066', '682', '684']. Use the
+  // 3-digit number; 66 and '066' both mean 066.
+  const DIVISIONS = [];
   // The league comes from the page address. Set this to skip that, e.g. 'lakeosceola'.
   const LEAGUE_SLUG = '';
   // Used when the address has no league in it; the owner's league.

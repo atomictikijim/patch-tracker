@@ -1583,3 +1583,23 @@ with the reason, cancelled prompt logs stopped and no alert. Not checked: a real
 
 **Related metadata:** `import/pull-mvp.js`, `import/README.md` (**MVP pull** section). No app
 change, so no `FEATURES.md` change and no version bump (0.1.18).
+
+### 2026-12-17 — The MVP pull covers every division in the session
+
+**What happened:** The owner ran `import/pull-mvp.js` and it worked, but the file held only the
+five divisions from the roster pull's `DIVISIONS` list (`066`, `682`, `684`, `692`, `694`).
+They want every player in every division of the Lake & Osceola league.
+
+**Resolution / decision:** `DIVISIONS` in `import/pull-mvp.js` now defaults to `[]`, which the
+script already reads as "every division in the session" — the full list the league's
+`divisions(session:)` query returns. A full pull is named `spring-2027-mvp.csv` (no division
+numbers); listing divisions still narrows the pull and puts their numbers in the file name.
+The script still asks for the session first; the divisions are the ones in that session.
+`import/pull-roster.js` was not changed; it keeps the owner's own edit on that line.
+
+**Checked:** `node --check import/pull-mvp.js`. The `[]` path was already covered by the earlier
+stub harness (all divisions chosen, no division numbers in the name), so no new harness was
+written. Not checked: a real logged-in run of the all-divisions pull.
+
+**Related metadata:** `import/pull-mvp.js`, `import/README.md`. No app change, so no
+`FEATURES.md` change and no version bump (0.1.18).

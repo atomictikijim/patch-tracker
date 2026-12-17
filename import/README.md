@@ -93,9 +93,9 @@ script stops and says so. Log in at the site, reload the divisions page, then ru
 
 `pull-mvp.js` works like `pull-roster.js`: log in at the site, open a league page, paste the
 whole file into the browser console and pick the session. It reads the site's MVP standings
-for each division and downloads one file, for example `spring-2027-mvp.csv` (or
-`spring-2027-066-682-684-mvp.csv` when `DIVISIONS` names some, with the same number rules as
-the roster pull).
+for every division in the picked session — the whole league, all Lake & Osceola divisions —
+and downloads one file, for example `spring-2027-mvp.csv` (or `spring-2027-066-682-684-mvp.csv`
+when `DIVISIONS` names some, with the same number rules as the roster pull).
 
 The file lists every qualified player whose rank in their **Skill Level Grouping (tier)** is
 1 or 2 — the Divisional MVP places the site shows on its MVP page. Only the qualified
@@ -112,9 +112,10 @@ division's minimum matches is left out. Each row carries:
 | `tier` | The Skill Level Grouping name, for example `SL 4-5`; `All Skill Levels` only if the site sends no tiers. |
 | `rank` | 1 or 2 within that tier. |
 
-Change the places with `PLACES` at the top of `pull-mvp.js` (`const PLACES = [1, 2];`). Narrow
-the divisions with `DIVISIONS` in the same way as the roster pull; a named division that is
-not in the session is named in a warning and left out.
+Change the places with `PLACES` at the top of `pull-mvp.js` (`const PLACES = [1, 2];`).
+`DIVISIONS` is `[]` by default, so every division in the session is pulled. To narrow it, list
+divisions in the same way as the roster pull; a named division that is not in the session is
+named in a warning and left out.
 
 The MVP standings need the login, like the rosters. If the account cannot see a division's
 MVP page, the script stops on the first division with the site's message and says to log in
