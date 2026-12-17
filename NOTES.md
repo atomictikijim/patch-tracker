@@ -1505,3 +1505,67 @@ reset: the `.ipa` that Codemagic built could not be fetched or attached from her
 
 **Related metadata:** release `v0.1.18` (asset replaced, notes edited), `docs/tester-install.md`. No app change, so no
 version bump (0.1.18 / build 11) and no `FEATURES.md` change.
+
+### 2026-12-17 — An MVP pull script for 1st and 2nd place in each division
+
+**What happened:** The owner asked for a browser script like `import/pull-roster.js` that lists
+the players sitting in the 1st or 2nd place MVP spot in their division: name, player number,
+skill level and division.
+
+**What the site's API has (found live, 2026-12-17):** the MVP tab at
+`/<league>/divisions/<divisionId>/mvp` is rendered from `division(id:) { mvp { … } }`. The
+`MVP` type has `id active programTitle playersToDisplay notes numberOrPercent
+minimumMatchesToQualify`, `tiers { id tierName beginningSkill endingSkill players(qualified,
+limit) }` and `players(qualified, limit)` (the "All Skill Levels" table). Player fields
+`id displayName memberNumber skillLevel matchesPlayed matchesWon member { id }` sit on the
+`Player` interface; `matchesNeededToQualify pa ppm rank` exist only on `EightBallPlayer` and
+`NineBallPlayer`, so they are selected through inline fragments as the site's own query
+does. The site queries with `qualified: true` by default (the "Qualified" view) and
+`qualified: false, limit: 2000` for its "All" filter. `division.mvp` needs the login like the
+rosters: without a token the API validates the query and answers FORBIDDEN at
+`division.mvp` ("You are not allowed to access this data."), which is how the query shape was
+checked from here. Introspection is disabled, so the site's own JS bundle (chunk
+`7d284739c03756578959.js`) was read for the query AST; field names were then checked against
+the live API one by one.
+
+**Decision — rank is per Skill Level Grouping (tier), not per division.** APA Divisional MVPs
+are the top finishers in each skill-level tier in a division (e.g. 8-Ball SL 2-3, 4-5, 6-7;
+9-Ball SL 1-3, 4-5, 6-9), which is exactly what the site's MVP page lists in its tier tables.
+So the script reads `mvp.tiers[].players` only and keeps players whose `rank` is in
+`PLACES` (`[1, 2]`). `mvp.players` (the combined all-skill-levels table) is used only as a
+fallback when a division sends no tiers; mixing it in normally would add players who are not
+1st or 2nd in their tier. Qualified rankings are used (`qualified: true`), matching the
+page's default view, so unqualified players (rank null or not returned) never appear.
+
+**Design choices:**
+- Same shell as `pull-roster.js` (logged-in token from `localStorage`, session picker, gql
+  helper, batches of five divisions, `DIVISIONS` filter with 3-digit padding). The first
+  division is fetched alone so a permission error stops with one clear message instead of a
+  partial file; later division failures are warnings and that division is skipped, as is a
+  division with no active MVP program (`mvp` null or `active === false`).
+- Player numbers use the same 321-strip and 5-digit rule as the roster pull. Unlike the
+  roster pull, a bad member number is kept as sent with a warning, not dropped: the player
+  still holds a 1st/2nd place in the file.
+- Output columns: `name,playerNumber,skillLevel,division,divisionName,tier,rank` (the four
+  asked-for fields plus the division name and the place so the row can be checked). One CSV
+  `spring-2027-mvp.csv`, or `spring-2027-066-682-684-mvp.csv` when `DIVISIONS` narrows it.
+- Rows are de-duplicated per division and player (keeping the better rank), sorted by
+  division, tier starting skill, rank, then player number; CSV escaping and plain-string
+  sorting are copied from the roster pull (no `localeCompare`, so leading zeros stay in
+  order).
+
+**Checked:** `node --check import/pull-mvp.js` and a throwaway Node harness against a stub
+GraphQL API (deleted afterwards) covering: ranks 1 and 2 kept in two tiers, 3rd and null-rank
+players dropped, tier-name fallback from skill numbers, number stripping and leading zeros,
+bad-number warning while keeping the row, inactive program warning, one failing division
+listed in warnings, no-tiers all-levels fallback, CSV quoting of a name with double quotes,
+file name and sort order. The exact MVP query was also sent to the live API and passed
+validation (it returned only the expected FORBIDDEN without a token).
+
+**Not checked:** a real logged-in run. There is no site token on this machine, so the script
+has never seen a live MVP response; the owner should run it once in the browser and compare
+the table against the site's MVP page. If the owner's account cannot open a division's MVP
+tab, the script will stop on the first division and show the site's message.
+
+**Related metadata:** `import/pull-mvp.js`, `import/README.md` (**MVP pull** section). No app
+change, so no `FEATURES.md` change and no version bump (0.1.18).

@@ -4,6 +4,9 @@
 [league.poolplayers.com](https://league.poolplayers.com) and writes the two files the app
 imports, plus a one-page divisions summary to check the pull against the site.
 
+`pull-mvp.js`, in the same folder, lists the 1st and 2nd place MVP players in each division;
+see **MVP pull** below.
+
 ## Run it
 
 1. Log in at <https://league.poolplayers.com> and open the page that lists all the divisions:
@@ -85,3 +88,38 @@ script stops and says so. Log in at the site, reload the divisions page, then ru
 - **Two players share the last 5 digits** — the app's number is not unique any more, so one of
   those rows will be skipped on import.
 - **Teams with more than 8 players** — Patch Tracker holds 8, so only the first 8 go in.
+
+## MVP pull — 1st and 2nd place in each division
+
+`pull-mvp.js` works like `pull-roster.js`: log in at the site, open a league page, paste the
+whole file into the browser console and pick the session. It reads the site's MVP standings
+for each division and downloads one file, for example `spring-2027-mvp.csv` (or
+`spring-2027-066-682-684-mvp.csv` when `DIVISIONS` names some, with the same number rules as
+the roster pull).
+
+The file lists every qualified player whose rank in their **Skill Level Grouping (tier)** is
+1 or 2 — the Divisional MVP places the site shows on its MVP page. Only the qualified
+standings are used (the MVP page's default view), so a player who has not played the
+division's minimum matches is left out. Each row carries:
+
+| Column | Meaning |
+| --- | --- |
+| `name` | The player's display name as the site shows it. |
+| `playerNumber` | The same 5-digit number as the players file: the league part (`321`) is taken off, leading zeros kept. |
+| `skillLevel` | The player's skill level, as the site sends it. |
+| `division` | Always 3 digits, leading zeros kept (`066`). |
+| `divisionName` | The site's name for the division. |
+| `tier` | The Skill Level Grouping name, for example `SL 4-5`; `All Skill Levels` only if the site sends no tiers. |
+| `rank` | 1 or 2 within that tier. |
+
+Change the places with `PLACES` at the top of `pull-mvp.js` (`const PLACES = [1, 2];`). Narrow
+the divisions with `DIVISIONS` in the same way as the roster pull; a named division that is
+not in the session is named in a warning and left out.
+
+The MVP standings need the login, like the rosters. If the account cannot see a division's
+MVP page, the script stops on the first division with the site's message and says to log in
+and reload. A division with no active MVP program is left out and named in a console
+warning. A member number that is not `321` + 5 digits stays in the row as the site sent it
+and is named in a warning, because the player was still in a listed place. The console also
+prints a table of the players found and keeps the same file in `window.mvpPull.files` if a
+download was blocked.
