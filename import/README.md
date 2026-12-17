@@ -123,3 +123,10 @@ warning. A member number that is not `321` + 5 digits stays in the row as the si
 and is named in a warning, because the player was still in a listed place. The console also
 prints a table of the players found and keeps the same file in `window.mvpPull.files` if a
 download was blocked.
+
+The script prints `MVP pull: starting.` before anything else. If it stops, the console shows
+`MVP pull failed: …` and an alert shows the same reason; `window.mvpPull.error` holds it too.
+Cancelling the session prompt prints `MVP pull: stopped. No session picked.` and downloads
+nothing. If nothing at all appears after Enter, the paste did not run: check you are in the
+console of the league page itself (not an extension or another tab) and that the console has
+no red error at the bottom.

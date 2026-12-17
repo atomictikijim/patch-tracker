@@ -1567,5 +1567,19 @@ has never seen a live MVP response; the owner should run it once in the browser 
 the table against the site's MVP page. If the owner's account cannot open a division's MVP
 tab, the script will stop on the first division and show the site's message.
 
+**A silent stop gets a visible reason (2026-12-17):** The owner ran `import/pull-mvp.js` and got
+nothing, not even the session prompt. The top-level async IIFE had no rejection handler, so an
+error thrown before `prompt()` (no token, stale token, network error, wrong league) only made a
+rejected promise, which a console can hide. Fixed with an explicit `.catch` that prints
+`MVP pull failed: <message>` with `console.error`, shows an alert with the same message, and
+stores `window.mvpPull = { error }`. A cancelled prompt (`prompt()` returns null) now stops
+quietly with `MVP pull: stopped. No session picked.` instead of `Session "null" not found.`, an
+unknown session name lists the sessions the league has, and the first lines `MVP pull: starting.`
+and `MVP pull: league "…", session "…".` show that the paste ran. `import/README.md` says what
+each line means and what to check if nothing at all appears (console context, red error at the
+bottom). Checked: `node --check import/pull-mvp.js`, and a throwaway Node harness against a stub
+API (deleted): happy path still 2 rows and the file name, missing token and API error both alert
+with the reason, cancelled prompt logs stopped and no alert. Not checked: a real logged-in run.
+
 **Related metadata:** `import/pull-mvp.js`, `import/README.md` (**MVP pull** section). No app
 change, so no `FEATURES.md` change and no version bump (0.1.18).

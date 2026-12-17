@@ -32,6 +32,9 @@
  */
 
 (async () => {
+  // Printed first so a run that stops early never looks like nothing happened.
+  console.log('MVP pull: starting.');
+
   // Set SESSION to a session name to skip the picker, e.g. 'Fall 2026'.
   const SESSION = '';
   // Only pull these divisions, for a rep who reports in a few of them. Use the 3-digit number;
@@ -84,9 +87,19 @@
   let session = sessions.find((s) => s.name === SESSION);
   if (!session) {
     const wanted = SESSION || prompt('Which session?\n' + sessions.map((s) => s.name).join('\n'), sessions[0].name);
+    if (!wanted) {
+      const cancel = new Error('No session picked.');
+      cancel.cancelled = true;
+      throw cancel;
+    }
     session = sessions.find((s) => s.name === wanted);
-    if (!session) throw new Error('Session "' + wanted + '" not found.');
+    if (!session) {
+      throw new Error(
+        'Session "' + wanted + '" not found. The sessions are: ' + sessions.map((s) => s.name).join(', ') + '.'
+      );
+    }
   }
+  console.log('MVP pull: league "' + league.name + '", session "' + session.name + '".');
 
   const divData = await gql(
     'query divisions($id: Int, $session: Int) { league(id: $id) { divisions(session: $session) { id number name } } }',
@@ -333,4 +346,19 @@
     );
   }
   console.log('Files are also in window.mvpPull.files if a download was blocked.');
-})();
+})().catch((e) => {
+  // Without this handler an error inside the async script is only a rejected promise,
+  // which some consoles hide, so the run ends with no prompt and no visible reason.
+  const msg = (e && e.message) || String(e);
+  window.mvpPull = { error: msg };
+  if (e && e.cancelled) {
+    console.log('MVP pull: stopped. ' + msg);
+    return;
+  }
+  console.error('MVP pull failed:', msg, e);
+  try {
+    alert('MVP pull failed: ' + msg);
+  } catch (_) {
+    // The alert can be blocked; the console error above still says why.
+  }
+});
